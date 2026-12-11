@@ -1,0 +1,24 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "pstack-orca",
+  "name": "pstack-orca",
+  "version": "0.1.0",
+  "description": "Orca-first multi-host port of pstack (Claude Code, Codex, Antigravity, oh-my-pi, zcode) with compile-time upstream sync.",
+  "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
+  "repository": "https://github.com/parkth1026/pstack-orca",
+  "license": "MIT",
+  "engines": { "orca": ">=1.4.248" },
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      { "id": "pstack.install", "title": "pstack: Install or update skills for my agents" },
+      { "id": "pstack.status", "title": "pstack: Show where skills are installed" },
+      { "id": "pstack.uninstall", "title": "pstack: Remove skills from my agents" }
+    ],
+    "statusBarItems": [
+      { "id": "pstack", "text": "pstack", "tooltip": "pstack: Show where skills are installed", "command": "pstack.status" }
+    ]
+  }
+}
