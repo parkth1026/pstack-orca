@@ -3,11 +3,17 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rm
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { installAgentRoles, uninstallAgentRoles } from './agent-placement.mjs'
 
 const TREE = join(dirname(fileURLToPath(import.meta.url)), 'tree')
 const MARKER = '.pstack-orca.json'
 const MODELS_FILE = 'pstack-models.md'
 const CODEX_POLICY = 'agents/openai.yaml'
+// Rename isolation to avoid colliding with parking-agents-manual skills (tdd, teach, unslop).
+const SKILL_ALIASES = { tdd: 'pstack-tdd', teach: 'pstack-teach', unslop: 'pstack-unslop' }
+const REVERSE_ALIASES = Object.fromEntries(Object.entries(SKILL_ALIASES).map(([k, v]) => [v, k]))
+export const placedSkillName = (skill) => SKILL_ALIASES[skill] ?? skill
+export const sourceSkillName = (placed) => REVERSE_ALIASES[placed] ?? placed
 // Why: pstack keeps every skill but setup-pstack typed-only so 59 skill descriptions stay out of every session
 // (cursor/plugins#506). Listing these three in every agent's stubs lets poteto-mode and interrogate load directly from
 // the user's words, and lets poteto-help route any other manual pstack skill by name without bloating the skill list.
@@ -16,14 +22,14 @@ const LISTED = ['poteto-mode', 'interrogate', 'poteto-help']
 const CATALOG_SKILL = 'poteto-help'
 const MAX_DESCRIPTION = 1024
 
-// Same global skill folders Orca's own skill installer uses for these agents.
+// Verified 5-host skill roots: Claude reads ~/.claude/skills only; Codex, Antigravity, OMP and ZCode all read ~/.agents/skills.
 export function agentRoots(home = homedir()) {
   return [
     { agent: 'claude', agentHome: join(home, '.claude'), skills: join(home, '.claude', 'skills'), listed: LISTED },
     { agent: 'codex', agentHome: join(home, '.codex'), skills: join(home, '.agents', 'skills'), listed: LISTED, codexPolicy: true },
-    { agent: 'antigravity', agentHome: join(home, '.gemini'), skills: join(home, '.gemini', 'config', 'skills'), listed: LISTED },
-    { agent: 'cursor', agentHome: join(home, '.cursor'), skills: join(home, '.cursor', 'skills'), listed: LISTED },
-    { agent: 'grok', agentHome: join(home, '.grok'), skills: join(home, '.grok', 'skills'), listed: LISTED }
+    { agent: 'antigravity', agentHome: join(home, '.gemini'), skills: join(home, '.agents', 'skills'), listed: LISTED, codexPolicy: true },
+    { agent: 'omp', agentHome: join(home, '.omp', 'agent'), skills: join(home, '.agents', 'skills'), listed: LISTED, codexPolicy: true },
+    { agent: 'zcode', agentHome: join(home, '.zcode'), skills: join(home, '.agents', 'skills'), listed: LISTED, codexPolicy: true }
   ]
 }
 
@@ -89,7 +95,7 @@ function readMarker(dir) {
 
 // The skills of the installed copy: the names a marker with no `skill` can stand for.
 function copySkills(target) {
-  return isFolder(join(target, 'skills')) ? readdirSync(join(target, 'skills')) : []
+  return isFolder(join(target, 'skills')) ? readdirSync(join(target, 'skills')).map(placedSkillName) : []
 }
 
 // The one ownership test: the marker of a folder that is the installer's, or null for an entry that is the user's.
@@ -159,7 +165,7 @@ function manualSkillNames(tree, listed) {
     const fm = readFileSync(file, 'utf8').match(/^---\r?\n[\s\S]*?\r?\n---/)?.[0]
     if (!fm || !/^disable-model-invocation:\s*true\s*$/m.test(fm)) continue
     if (name.startsWith('principle-')) hasPrinciple = true
-    else names.push(name)
+    else names.push(placedSkillName(name))
   }
   if (hasPrinciple) names.push('principle-*')
   return names
@@ -226,20 +232,21 @@ function appendCatalogToDescription(frontmatter, names) {
   return lines.join('\n')
 }
 
-function stub(skill, frontmatter, target, { isListed, catalogNames = [] }) {
+function stub(skill, frontmatter, target, { isListed, catalogNames = [], placedName = placedSkillName(skill) }) {
+  if (placedName !== skill) frontmatter = frontmatter.replace(/^name:[ \t]*.*$/m, `name: ${placedName}`)
   if (isListed) frontmatter = frontmatter.replace(/^disable-model-invocation:.*\n/m, '')
   if (isListed && skill === CATALOG_SKILL) frontmatter = appendCatalogToDescription(frontmatter, catalogNames)
   const root = forward(target)
   const body =
     isListed && skill === CATALOG_SKILL
       ? `1. Read \`${root}/docs/harness/orca.md\` once per session.
-2. If the user asked for another pstack skill by name (such as \`/unslop\` or \`/correct\`), read \`${root}/skills/<name>/SKILL.md\` in full and follow it instead.
+2. If the user asked for another pstack skill by name (such as \`/pstack-unslop\` or \`/correct\`), read \`${root}/skills/<name>/SKILL.md\` in full and follow it instead.
 3. Otherwise read \`${root}/skills/${skill}/SKILL.md\` in full and follow it. Relative links in that file resolve from its own folder.`
       : `1. Read \`${root}/docs/harness/orca.md\` once per session.
 2. Read \`${root}/skills/${skill}/SKILL.md\` in full and follow it. Relative links in that file resolve from its own folder.`
   return `${frontmatter}
 
-# ${skill}
+# ${placedName}
 
 This is a stub. pstack is installed at \`${root}\`.
 
@@ -274,13 +281,13 @@ export function install({ home = homedir(), tree = TREE, dryRun = false, only } 
   // Why without case: where the file system ignores case, a stub folder reads back with the spelling it was first
   // given. Compared exactly, a skill the tree now spells another way would make the folder install has just
   // written look like a stub of a dropped skill.
-  const shipped = new Set(skills.map((name) => name.toLowerCase()))
+  const shipped = new Set(skills.map((name) => placedSkillName(name).toLowerCase()))
   const current = (name) => shipped.has(name.toLowerCase())
   // The names a marker with no `skill` can stand for here.
   // Why read before the copy is replaced: a dropped skill is in the copy being replaced, not in the new one.
   // Why the tree's skills too: with the pstack home deleted by hand there is no copy to read, and a folder at a path
   // install writes to, holding such a marker, is a stub of that skill all the same.
-  const known = [...copySkills(target), ...skills]
+  const known = [...copySkills(target).map(placedSkillName), ...skills.map(placedSkillName)]
   if (!dryRun) {
     mkdirSync(target, { recursive: true })
     // Why entry by entry: the user's model choices live beside these and must survive a copy that fails halfway.
@@ -290,6 +297,8 @@ export function install({ home = homedir(), tree = TREE, dryRun = false, only } 
     }
   }
   const agents = []
+  const handledRoots = new Map()
+  const rootKey = (p) => (process.platform === 'win32' ? p.toLowerCase() : p)
   for (const { agent, agentHome, skills: root, ...shape } of agentRoots(home)) {
     // A stub of a skill the tree no longer has. Why no other condition: a removal that failed is retried here.
     const dropped = (isFolder(root) ? readdirSync(root) : []).filter((name) => !current(name) && stubMarker(join(root, name), known))
@@ -301,19 +310,26 @@ export function install({ home = homedir(), tree = TREE, dryRun = false, only } 
       agents.push({ agent, root, status: 'not-installed', placed: 0, added: 0, skipped: [], orphans: [] })
       continue
     }
+    const rKey = rootKey(root)
+    if (handledRoots.has(rKey)) {
+      agents.push({ agent, root, status: 'shared', sharedWith: handledRoots.get(rKey), placed: 0, added: 0, skipped: [], orphans: [] })
+      continue
+    }
     if (entryKind(root) !== 'none' && !isFolder(root)) {
       agents.push({ agent, root, status: 'blocked', placed: 0, added: 0, skipped: [], orphans: [] })
       continue
     }
+    handledRoots.set(rKey, agent)
     const skipped = []
     let placed = 0
     let added = 0
     for (const skill of place ? skills : []) {
-      const dir = join(root, skill)
+      const placedName = placedSkillName(skill)
+      const dir = join(root, placedName)
       const kind = entryKind(dir)
       // Why: anything already there that is not our stub of this skill is the user's own; never overwrite it.
       if (kind !== 'none' && !stubMarker(dir, known)) {
-        skipped.push(skill)
+        skipped.push(placedName)
         continue
       }
       placed += 1
@@ -330,7 +346,8 @@ export function install({ home = homedir(), tree = TREE, dryRun = false, only } 
           writeFileSync(path, text)
         }
       }
-      writeFileSync(join(dir, MARKER), `${JSON.stringify({ version, skill })}\n`)
+      const markerObj = placedName === skill ? { version, skill: placedName } : { version, skill: placedName, sourceSkill: skill }
+      writeFileSync(join(dir, MARKER), `${JSON.stringify(markerObj)}\n`)
     }
     // Why removed: the copy no longer has these skills, so a stub left for one sends the agent to a file that is gone.
     const orphans = dropped.map((skill) => {
@@ -345,7 +362,8 @@ export function install({ home = homedir(), tree = TREE, dryRun = false, only } 
     })
     agents.push({ agent, root, status: 'ok', placed, added, skipped, orphans })
   }
-  return { home: target, version, dryRun, only, agents }
+  const roles = installAgentRoles({ home, pstackRoot: target, tree, dryRun, only })
+  return { home: target, version, dryRun, only, agents, roles }
 }
 
 // What the plugin runs when its worker starts: a reinstall when this tree is not the one installed, or null.
@@ -402,7 +420,8 @@ export function uninstall({ home = homedir(), tree = TREE, dryRun = false, only 
     for (const name of readdirSync(tree)) rmSync(join(target, name), { recursive: true, force: true })
     removeIfEmpty(target)
   }
-  return { home: target, dryRun, keptHome, keptModels, agents }
+  const roles = uninstallAgentRoles({ home, dryRun, only })
+  return { home: target, dryRun, keptHome, keptModels, agents, roles }
 }
 
 export function status({ home = homedir(), only } = {}) {
@@ -432,6 +451,7 @@ export function summarize(result) {
   const removed = result.dryRun ? 'would be removed' : 'removed'
   for (const entry of result.agents) {
     if (entry.status === 'not-installed') lines.push(`${entry.agent}: agent not found, nothing placed`)
+    else if (entry.status === 'shared') lines.push(`${entry.agent}: shares ${entry.root} (placed via ${entry.sharedWith})`)
     else if (entry.status === 'blocked') lines.push(`${entry.agent}: ${entry.root} is not a folder, nothing placed`)
     else if ('removed' in entry) lines.push(`${entry.agent}: ${entry.removed} skills ${removed}`)
     else {
@@ -445,6 +465,15 @@ export function summarize(result) {
         entry.skipped?.length > 0 && `kept your own ${entry.skipped.join(', ')}`
       ]
       lines.push([`${entry.agent}: ${entry.placed} skills${split(entry)}`, ...parts.filter(Boolean)].join(', '))
+    }
+  }
+  for (const role of result.roles ?? []) {
+    if (role.status === 'not-installed') continue
+    if ('removed' in role) {
+      if (role.removed > 0) lines.push(`${role.agent} roles: ${role.removed} ${removed}`)
+    } else {
+      const skip = role.skipped?.length ? `, kept your own ${role.skipped.join(', ')}` : ''
+      lines.push(`${role.agent} roles: ${role.placed} placed (${role.dir})${skip}`)
     }
   }
   if (result.keptHome) lines.push('kept the pstack home, which the other agents still read')

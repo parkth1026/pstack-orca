@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { agentRoots, pstackHome, stubFiles, stubMarker, unreadableMarker } from '../skill-placement.mjs'
+import { agentRoots, placedSkillName, pstackHome, sourceSkillName, stubFiles, stubMarker, unreadableMarker } from '../skill-placement.mjs'
 
 const TREE = join(dirname(fileURLToPath(import.meta.url)), '..', 'tree')
 const ADAPTER = join('docs', 'harness', 'orca.md')
@@ -95,7 +95,7 @@ if (installed) {
   }
 }
 // The names a marker with no `skill` can stand for, as in the installer.
-const copySkills = attempt(() => readdirSync(join(target, 'skills'))) ?? []
+const copySkills = (attempt(() => readdirSync(join(target, 'skills'))) ?? []).map(placedSkillName)
 const listed = (names) => names.slice(0, SHOWN).join(', ') + (names.length > SHOWN ? `, +${names.length - SHOWN} more` : '')
 
 let bad = 0
@@ -117,11 +117,12 @@ for (const { agent, skills: root, ...shape } of agentRoots(home)) {
   for (const skill of names) {
     const dir = join(root, skill)
     const pointed = pointedAt(dir)
-    const why = broken(pointed, skill)
+    const srcSkill = markers.get(skill)?.sourceSkill || sourceSkillName(skill)
+    const why = broken(pointed, srcSkill)
     note('broken', why, skill)
     note('stale', stale(clean(attempt(() => JSON.parse(readFileSync(join(dir, MARKER), 'utf8')).version)), installed), skill)
     // Why not when broken: that reason already covers the stub, and it has no pstack home to build from.
-    if (!why) note('outdated', outdated(dir, skill, pointed, shape, 'skill' in markers.get(skill)), skill)
+    if (!why) note('outdated', outdated(dir, srcSkill, pointed, shape, 'skill' in markers.get(skill)), skill)
   }
   bad += counts.broken + counts.stale + counts.outdated
   unreadable += strange.length
