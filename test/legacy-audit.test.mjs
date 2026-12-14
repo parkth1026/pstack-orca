@@ -71,7 +71,7 @@ test('checks exact prefixed role files independently of manifest claims', t => {
 
 test('does not follow junctions or read linked files', t => {
   const { put, home, scan } = fixture(t)
-  const external = put('../private-secret/parking-agents-manual/tdd/SKILL.md', 'private-secret')
+  const external = put('../private-secret/external-skills/tdd/SKILL.md', 'private-secret')
   mkdirSync(join(home, '.agents/skills'), { recursive: true })
   symlinkSync(dirname(external), join(home, '.agents/skills/tdd'), 'junction')
   symlinkSync(dirname(external), join(home, '.claude'), 'junction')
@@ -80,7 +80,7 @@ test('does not follow junctions or read linked files', t => {
   const result = scan()
   assert.equal(result.shared.length, 1)
   assert.equal(result.shared[0].status, 'external-link')
-  assert.equal(result.parkingAgents.linkHints, 1)
+  assert.equal(result.externalLinks, 1)
   assert.equal(result.models.legacy.kind, 'hardlink')
   assert.ok(result.blockers.includes('incomplete-scan'))
   assert.doesNotMatch(JSON.stringify(result), new RegExp('private-secret|' + createHash('sha256').update('private-secret').digest('hex')))

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, parse, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,8 +31,7 @@ function reader(home, blockers) {
         const stat = lstatSync(current)
         if (stat.isSymbolicLink()) {
           if (current !== full || expected !== 'entry') return issue('link')
-          const target = readlinkSync(current).replaceAll('\\', '/')
-          return { kind: 'link', parkingHint: /(?:^|\/)parking-agents(?:-manual)?\//i.test(target) }
+          return { kind: 'link' }
         }
         if (current !== full && !stat.isDirectory()) return issue('invalid-parent')
         if (current !== full) continue
@@ -225,7 +224,7 @@ export function auditLegacy({ home = homedir() } = {}) {
     return state?.entries?.claude?.root !== dir || !claudeStartup(home, dir).registered
   }).length
   if (claudeRegistrations) blockers.add('claude-plugin-review')
-  const parkingAgents = { linkHints: shared.filter(s => s.parkingHint).length, publication: 'NOT_RUN' }
+  const externalLinks = shared.filter(s => s.status === 'external-link').length
   const officialNames = new Set(grok.official.flatMap(plugin => plugin.skills.map(s => s.name)))
   function overlaps(status) {
     const names = shared.filter(entry => entry.status === status).map(entry => entry.dir.split('/').at(-1))
@@ -234,7 +233,7 @@ export function auditLegacy({ home = homedir() } = {}) {
   const nameOverlaps = { suspectedLegacy: overlaps('suspected-legacy'), externalLinks: overlaps('external-link'),
     unattributed: overlaps('unattributed'), userSameName: overlaps('user-same-name') }
   return { readOnly: true, legacy: { version, adapter }, shared, unknownMarkers, manifests, roles, models, orca, nameOverlaps,
-    grok, claudeRegistrations, parkingAgents, blockers: [...blockers] }
+    grok, claudeRegistrations, externalLinks, blockers: [...blockers] }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to `pstack-orca` are documented in this file.
+
+## [0.5.0] - 2026-12-15
+
+### Added
+- **Host-default passthrough routing**: Bare host entries (`codex`, `claude`, `antigravity`, `omp`) and aliases (`auto`, `inherit-parent`, `peer-1`, `peer-2`) now return `{ agent, model: null, effort: null }` so Orca applies the defaults configured in **Settings → Agents** (or each agent's CLI config). Native support for OMP catalogs with zero `isDefault: true` models.
+- **Complementary triad review (`peer-1`, `peer-2`)**: `interrogate reviewers` defaults to `peer-1, peer-2`, dynamically selecting the remaining two hosts from `{codex, claude, antigravity}` outside the active coding host.
+- **`inherit-parent` single-seat defaults**: All 6 single-seat roles (`feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `swarm workers`) default to `inherit-parent`, with deterministic fallback to the first healthy execution host when invoked from `zcode`.
+- **Cross-platform CI**: Added `.github/workflows/ci.yml` testing Ubuntu, macOS, and Windows across Node 22/24.
+- **Bilingual documentation**: Added English primary `README.md`, Simplified Chinese mirror `README.zh-CN.md`, and `CHANGELOG.md`.
+
+### Changed
+- **Strict cross-vendor judge pool**: `arena cross-judge pool` requires explicit, known-vendor model IDs (expanding `vendor()` to recognize Claude short aliases `opus`/`sonnet`/`haiku`/`fable` and Zhipu `glm-*` / Moonshot / Qwen / MiniMax). Legacy 0.4.0 bare-host judges are isolated on read (`needs-attention` in `/setup-pstack`) without blocking other roles.
+- **Shared official rule fixes**: Supported `arena cross-judge pool: disabled` in `@cursor` / `@claude` linked rules and preserved explicit budget changes during shared-rule repair.
+- **Repository hygiene**: Removed 7.2 MB of internal `docs/research/` archives and personal path hints from `main` HEAD so `orca plugin install` stays lightweight and clean.
+- Updated `orca-plugin.json` display name to `pstack for Orca` and version to `0.5.0`.
+
+## [0.4.0] - 2026-12-14
+
+### Changed
+- **Standard Claude Code directories**: Moved Claude Code managed skills and roles back to `~/.claude/skills` and `~/.claude/agents` with unprefixed commands (`/poteto-mode`, `/setup-pstack`, `/poteto-help`).
+- **Auto-sync on plugin activation**: `main.mjs` automatically installs/updates detected ready hosts when the plugin activates while respecting explicit uninstalls.
+- Automatic cleanup of legacy `0.3.2` `~/.parkth1026-pstack-orca/claude-plugin` directories and `~/.claude/settings.json` marketplace entries on upgrade.
+
+## [0.3.2] - 2026-12-14
+
+### Added
+- Resilient first-time setup when one host's model catalog is offline (`model_catalog_unavailable`), skipping only the unavailable host while preserving strict route validation.
+- Per-seat `needs-attention` diagnostics with verified alternatives when a saved host goes offline.
+
+## [0.3.1] - 2026-12-13
+
+### Changed
+- Retired `pstack-tdd`, `pstack-teach`, and `pstack-unslop` aliases in favor of official upstream names (`tdd`, `teach`, `unslop`), skipping user-owned same-name skills without blocking install.
+
+## [0.2.0] - 2026-12-13 (Legacy `9b74317` Migration)
+
+Users upgrading from early pre-0.3.0 installs (`9b74317` shared-root layout) can audit and migrate safely with:
+
+```bash
+node scripts/legacy-audit.mjs
+node scripts/migrate-legacy.mjs          # dry-run verification
+node scripts/migrate-legacy.mjs --apply  # backup old entries and install current layout
+```
