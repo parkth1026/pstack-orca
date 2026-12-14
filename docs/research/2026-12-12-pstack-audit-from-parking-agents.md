@@ -1,5 +1,7 @@
 # pstack / poteto-mode 通用化改造现状深度审查与架构评估
 
+> 2026-12-13 补充核查　[冲突基线](2026-12-13-grok-pstack-isolation.md) · [五宿主隔离方案和复测](2026-12-13-five-host-isolation/README.md) · [Issue #5 实施结论](https://github.com/parkth1026/pstack-orca/issues/5#issuecomment-7660105954)。Grok 也读取共享目录。官方 60 个技能全部重名，其中 57 个来自移植版。本文的共享目录方案已由四个宿主原生目录和 Claude 会话插件取代。[本机已完成切换](2026-12-13-five-host-isolation/deployment.md)，Grok 中移植版入口为 0，剩余 3 个独立技能重名。
+
 - 审查对象：`skills/third-party/pstack`（上游 `cursor/plugins@a19705b938adff9da71d626b13e8c7901370f8ef`，pstack v0.15.51）
 - 审查方式：通过 Orca orchestration 并行调度 **Codex (`gpt-6.1-sol`)** 与 **Claude Code (`claude-opus-5-5`)** 进行独立、只读源码与机制审查，并由协调员交叉核对证据
 - 审查日期：2026-12-12

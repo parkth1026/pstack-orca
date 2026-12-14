@@ -1,0 +1,128 @@
+{
+  "upstream": "bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a",
+  "expected": 61,
+  "privateOnly": {
+    "official": 60,
+    "collisions": 0,
+    "importedClaude": 0,
+    "otherPortNames": 0,
+    "roles": [
+      "pstack:comment-sicko",
+      "pstack:poteto-agent"
+    ],
+    "rule": true
+  },
+  "withIndependent": {
+    "official": 60,
+    "collisions": 3,
+    "importedClaude": 0,
+    "otherPortNames": 0,
+    "roles": [
+      "pstack:comment-sicko",
+      "pstack:poteto-agent"
+    ],
+    "rule": true
+  },
+  "excluded": {
+    "official": 60,
+    "collisions": 0,
+    "importedClaude": 0,
+    "otherPortNames": 0,
+    "roles": [
+      "pstack:comment-sicko",
+      "pstack:poteto-agent"
+    ],
+    "rule": true
+  },
+  "restored": {
+    "official": 60,
+    "collisions": 3,
+    "importedClaude": 0,
+    "otherPortNames": 0,
+    "roles": [
+      "pstack:comment-sicko",
+      "pstack:poteto-agent"
+    ],
+    "rule": true
+  },
+  "codex": {
+    "native": 61,
+    "old": 61,
+    "oldStillEnabled": 0,
+    "roles": [
+      "poteto-agent",
+      "comment-sicko"
+    ],
+    "cursorRule": false
+  },
+  "claude": {
+    "skills": 61,
+    "roles": [
+      "isoprobe:comment-sicko",
+      "isoprobe:poteto-agent"
+    ]
+  },
+  "agy": 61,
+  "zcode": 61,
+  "ompVisible": [
+    "deslop",
+    "interrogate",
+    "poteto-help",
+    "poteto-mode",
+    "setup-pstack"
+  ],
+  "ompLoader": {
+    "native": 61,
+    "hidden": 56,
+    "roles": [
+      [
+        "comment-sicko",
+        null
+      ],
+      [
+        "poteto-agent",
+        [
+          "poteto-mode"
+        ]
+      ]
+    ]
+  },
+  "zcodeLoader": {
+    "roles": [
+      "comment-sicko",
+      "poteto-agent"
+    ],
+    "diagnostics": []
+  },
+  "afterSession": {
+    "official": 60,
+    "collisions": 0,
+    "importedClaude": 0,
+    "otherPortNames": 0,
+    "roles": [
+      "pstack:comment-sicko",
+      "pstack:poteto-agent"
+    ],
+    "rule": true
+  },
+  "claudeInstalled": {
+    "skills": 61,
+    "roles": [
+      "isoprobe:comment-sicko",
+      "isoprobe:poteto-agent"
+    ]
+  },
+  "afterMarketplace": {
+    "official": 60,
+    "collisions": 57,
+    "importedClaude": 61,
+    "otherPortNames": 61,
+    "roles": [
+      "isoprobe:comment-sicko",
+      "isoprobe:poteto-agent",
+      "pstack:comment-sicko",
+      "pstack:poteto-agent"
+    ],
+    "rule": true
+  }
+}

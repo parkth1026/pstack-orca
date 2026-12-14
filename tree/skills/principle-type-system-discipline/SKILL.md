@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Type System Discipline
 
-In Orca, read [the Orca adapter](../../docs/harness/orca.md) once per session before you follow this skill. It maps the Cursor names in pstack skills to Orca.
+Use only the adapter returned by the entry check. `codex-native` [Codex](../../docs/harness/codex.md), `claude-native` [Claude Code](../../docs/harness/claude.md), `antigravity-native` [Antigravity CLI](../../docs/harness/antigravity.md), or [Orca](../../docs/harness/orca.md) for `orca` and `catalog`. Its host isolation and dispatch rules take precedence.
 
 Make the compiler reject impossible states, mismatched primitives, and unhandled variants.
 

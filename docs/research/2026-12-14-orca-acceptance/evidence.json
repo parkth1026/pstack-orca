@@ -1,0 +1,126 @@
+{
+  "release": "79014cce8def8e15c2f14f6e9b42ad6a9c9e7000f1a4c4d55ea317388a41de27",
+  "records": [
+    {
+      "name": "a",
+      "parent": "codex",
+      "dispatch": "ctx_1c13ad7c8266",
+      "run": "run_dc3a77658a16",
+      "state": "succeeded",
+      "requested": {
+        "agent": "codex",
+        "model": "gpt-6-luna",
+        "effort": "high"
+      },
+      "effective": {
+        "agent": "codex",
+        "model": "gpt-6-luna",
+        "effort": "high"
+      },
+      "runtime": {
+        "source": "admitted",
+        "model": "gpt-6-luna",
+        "effort": "high"
+      },
+      "source": "transcript",
+      "entry": "arena",
+      "mode": "orca",
+      "release": "79014cce8def8e15c2f14f6e9b42ad6a9c9e7000f1a4c4d55ea317388a41de27",
+      "outputs": [
+        "a.mjs 8 cases passed"
+      ],
+      "returned": true
+    },
+    {
+      "name": "b",
+      "parent": "codex",
+      "dispatch": "ctx_3e1bcebbe596",
+      "run": "run_dc3a77658a16",
+      "state": "succeeded",
+      "requested": {
+        "agent": "claude",
+        "model": "claude-haiku-5-5",
+        "effort": "low"
+      },
+      "effective": {
+        "agent": "claude",
+        "model": "claude-haiku-5-5",
+        "effort": "low"
+      },
+      "runtime": {
+        "source": "admitted",
+        "model": "claude-haiku-5-5",
+        "effort": "low"
+      },
+      "source": "transcript",
+      "entry": "arena",
+      "mode": "orca",
+      "release": "79014cce8def8e15c2f14f6e9b42ad6a9c9e7000f1a4c4d55ea317388a41de27",
+      "outputs": [
+        "b.mjs 8 cases passed"
+      ],
+      "returned": true
+    },
+    {
+      "name": "judge",
+      "parent": "codex",
+      "dispatch": "ctx_c783f36fcd18",
+      "run": "run_dc3a77658a16",
+      "state": "succeeded",
+      "requested": {
+        "agent": "antigravity",
+        "model": "gemini-4-hydrogen",
+        "effort": "low"
+      },
+      "effective": {
+        "agent": "antigravity",
+        "model": "gemini-4-hydrogen",
+        "effort": "low"
+      },
+      "runtime": null,
+      "source": "transcript",
+      "entry": "arena",
+      "mode": "orca",
+      "release": "79014cce8def8e15c2f14f6e9b42ad6a9c9e7000f1a4c4d55ea317388a41de27",
+      "outputs": [
+        "a.mjs 8 cases passed",
+        "b.mjs 8 cases passed"
+      ],
+      "returned": true,
+      "command": "node verify.mjs a.mjs b.mjs",
+      "exit": 0,
+      "finding": "Ran node verify.mjs a.mjs b.mjs (exit code 0, both printed 8 cases passed) and compared both candidates against contract.md. Found that a.mjs correctly validates plain objects via Object.getPrototypeOf while b.mjs does not, though both share a nested-Map ordering bug when a user's second event appears after another user's event. Recommend a.mjs as the base, with a follow-up fix to preserve flat first-appearance order across (user, event) pairs."
+    },
+    {
+      "name": "fix",
+      "parent": "claude",
+      "dispatch": "ctx_1c94c2210bb4",
+      "run": "run_b6c899e5a28d",
+      "state": "succeeded",
+      "requested": {
+        "agent": "codex",
+        "model": "gpt-6-luna",
+        "effort": "high"
+      },
+      "effective": {
+        "agent": "codex",
+        "model": "gpt-6-luna",
+        "effort": "high"
+      },
+      "runtime": {
+        "source": "admitted",
+        "model": "gpt-6-luna",
+        "effort": "high"
+      },
+      "source": "transcript",
+      "entry": "poteto-mode",
+      "mode": "orca",
+      "release": "79014cce8def8e15c2f14f6e9b42ad6a9c9e7000f1a4c4d55ea317388a41de27",
+      "outputs": [
+        "passed=3 total=6",
+        "passed=6 total=6"
+      ],
+      "returned": true
+    }
+  ]
+}

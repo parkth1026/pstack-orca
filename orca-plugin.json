@@ -1,10 +1,10 @@
 {
   "manifestVersion": 2,
   "execution": "trusted-worker",
-  "id": "pstack-orca",
-  "name": "pstack-orca",
-  "version": "0.1.0",
-  "description": "Orca-first multi-host port of pstack (Claude Code, Codex, Antigravity, oh-my-pi, zcode) with compile-time upstream sync.",
+  "id": "parkth1026-pstack-orca",
+  "name": "parkth1026-pstack-orca",
+  "version": "0.3.2",
+  "description": "Run upstream pstack playbooks in Orca. Share role preferences and dispatch work across Codex, Claude Code and Antigravity.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",
   "license": "MIT",
@@ -13,12 +13,12 @@
   "main": "main.mjs",
   "contributes": {
     "commands": [
-      { "id": "pstack.install", "title": "pstack: Install or update skills for my agents" },
-      { "id": "pstack.status", "title": "pstack: Show where skills are installed" },
-      { "id": "pstack.uninstall", "title": "pstack: Remove skills from my agents" }
+      { "id": "parkth1026-pstack.install", "title": "pstack: Install or update skills for my agents" },
+      { "id": "parkth1026-pstack.status", "title": "pstack: Show installed skills and native roles" },
+      { "id": "parkth1026-pstack.uninstall", "title": "pstack: Remove skills from my agents" }
     ],
     "statusBarItems": [
-      { "id": "pstack", "text": "pstack", "tooltip": "pstack: Show where skills are installed", "command": "pstack.status" }
+      { "id": "parkth1026-pstack", "text": "pstack", "tooltip": "pstack: Show installed skills and native roles", "command": "parkth1026-pstack.status" }
     ]
   }
 }

@@ -1,14 +1,16 @@
 ---
 name: make-bot-ui
 description: >-
-  Use when building a custom UI (page, dashboard, buttons) that should wake a
+  Upstream reference only. Describes building a custom UI (page, dashboard, buttons) that should wake a
   Grok Bot over a webhook, when the user must provide a webhook sender key, or
   when exposing that UI on Tailscale.
 disable-model-invocation: true
 ---
 # How to make a bot UI
 
-In Orca, read [the Orca adapter](../../docs/harness/orca.md) once per session before you follow this skill. It maps the Cursor names in pstack skills to Orca.
+Use only the adapter returned by the entry check. `codex-native` [Codex](../../docs/harness/codex.md), `claude-native` [Claude Code](../../docs/harness/claude.md), `antigravity-native` [Antigravity CLI](../../docs/harness/antigravity.md), or [Orca](../../docs/harness/orca.md) for `orca` and `catalog`. Its host isolation and dispatch rules take precedence.
+
+This upstream recipe is reference only. For local UI work use a mock endpoint. Stop before routine creation, external calls, credential collection or deployment. Do not execute the recipe below.
 
 Build a page the user clicks. A server on this computer POSTs JSON to a webhook routine. The bot wakes with that JSON. Keep the sender key on the server. Do not put the sender key in the browser, in chat, or in this skill.
 

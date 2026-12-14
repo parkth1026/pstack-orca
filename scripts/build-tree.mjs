@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-// Builds tree/ from a cursor/plugins checkout plus adapter/orca.md.
+// Builds tree/ from a cursor/plugins checkout and the host adapters.
 // Adapted from scripts/generate-pstack-harness-trees.mjs in cursor/plugins (MIT, Lauren Tan).
-// Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> <mattpocock-skills-checkout> [--check]
+// Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> [--check]
 
+import { isolate, reviewSource } from "../adapter/isolation.mjs";
+import { TEAM_KIT_SKILLS } from "../bundle-sources.mjs";
+import { nativeHosts } from "../runtime/execution.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve as resolvePath } from "node:path";
@@ -10,20 +13,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = process.argv[2] && !process.argv[2].startsWith("--") ? resolvePath(process.argv[2]) : undefined;
-const MATT = process.argv[3] && !process.argv[3].startsWith("--") ? resolvePath(process.argv[3]) : undefined;
-// The skills from mattpocock/skills that pstack has no equivalent for. Their text is copied unchanged.
-const MATT_SKILLS = [
-  "productivity/grilling",
-  "productivity/writing-for-agents",
-  "engineering/diagnosing-bugs",
-  "engineering/research",
-  "engineering/wizard",
-];
-const TEAM_KIT_SKILLS = ["deslop"];
-const hasMatt = MATT &&MATT_SKILLS.every((path) => existsSync(join(MATT, "skills", path, "SKILL.md")));
 const hasTeamKit = SOURCE && TEAM_KIT_SKILLS.every((name) => existsSync(join(SOURCE, "cursor-team-kit", "skills", name, "SKILL.md")));
-if (!SOURCE || !existsSync(join(SOURCE, "pstack", "skills")) || !hasTeamKit || !hasMatt) {
-  console.log("Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> <mattpocock-skills-checkout> [--check]");
+if (!SOURCE || !existsSync(join(SOURCE, "pstack", "skills")) || !hasTeamKit) {
+  console.log("Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> [--check]");
   process.exit(1);
 }
 const PSTACK = join(SOURCE, "pstack");
@@ -31,6 +23,7 @@ const SKILLS = join(PSTACK, "skills");
 const OUT = join(ROOT, "tree");
 const ADAPTER = "docs/harness/orca.md";
 const ADAPTER_SOURCE = join(ROOT, "adapter", "orca.md");
+const PLAYBOOKS = "skills/poteto-mode/playbooks/";
 const GUIDE = "docs/guide";
 const GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
@@ -51,15 +44,12 @@ const TERMS = [
   { key: "`resume`", re: /`resume`/ },
   { key: "`file_attachments`", re: /file_attachments/ },
   { key: "claude-", re: /\bclaude-[a-z]+-\d/ },
-  { key: "grok-", re: /\bgrok-\d/ },
   { key: "gpt-", re: /\bgpt-\d/ },
   { key: "gemini-", re: /\bgemini-\d/ },
   { key: "inherit-parent", re: /inherit-parent/ },
-  { key: "pstack-models.mdc", re: /pstack-models\.mdc/ },
-  { key: ".cursor/skills/", re: /\.cursor\/skills/ },
-  { key: "~/.cursor/plugins/", re: /\.cursor\/plugins|\.cursor-plugin/ },
-  { key: ".cursor/rules/", re: /\.cursor\/rules|always-applied rule/ },
-  { key: "agent-transcripts", re: /agent-transcripts|\.cursor\/projects/ },
+  { key: "runtime/models.mjs", re: /pstack-models\.mdc/ },
+  { key: ".pstack-orca/skills/", re: /\.cursor\/skills/ },
+  { key: "transcripts", re: /agent-transcripts/ },
   { key: "create-skill", re: /create-skill/ },
   { key: "`/deslop`", re: /\/deslop/ },
   { key: "`control-ui`", re: /control-ui/ },
@@ -132,18 +122,24 @@ function render() {
   const files = new Map(
     copies.map((path) => [rel(path), path]).filter(([name]) => !LEFT_OUT.some((prefix) => name.startsWith(prefix))).map(([name, path]) => [name, readFileSync(path)]),
   );
+  for (const [path, bytes] of files) reviewSource(path, bytes.toString("utf8"));
   files.set(ADAPTER, Buffer.from(adapter));
+  const nativeLinks = Object.entries(nativeHosts).map(([host, name]) => {
+    const path = `docs/harness/${host}.md`;
+    files.set(path, readFileSync(join(ROOT, "adapter", host + ".md")));
+    return `\`${host}-native\` [${name}](../../${path})`;
+  });
   files.set("LICENSE", readFileSync(join(PSTACK, "LICENSE")));
   const line =
-    `In Orca, read [the Orca adapter](../../${ADAPTER}) once per session before you follow this skill. ` +
-    "It maps the Cursor names in pstack skills to Orca.";
+    `Use only the adapter returned by the entry check. ${nativeLinks.join(", ")}, or [Orca](../../${ADAPTER}) for \`orca\` and \`catalog\`. ` +
+    "Its host isolation and dispatch rules take precedence.";
   for (const [skill, { wrap }] of classes) {
     const path = `skills/${skill}/SKILL.md`;
     const text = files.get(path).toString("utf8");
     if (wrap) files.set(path, Buffer.from(text.replace(/^(# .*)(?:\r?\n)+/m, `$1\n\n${line}\n\n`)));
   }
   for (const [path, bytes] of files) {
-    if (!path.endsWith(".md") || path === ADAPTER) continue;
+    if (!path.endsWith(".md") || path === ADAPTER || path.startsWith(PLAYBOOKS)) continue;
     const text = bytes.toString("utf8").replace(LINK, (link, href) => {
       const target = resolve(path, href);
       if (!target || target.split("/")[0] === ".." || has(files, target)) return link;
@@ -154,16 +150,6 @@ function render() {
   }
   const version = JSON.parse(readFileSync(join(PSTACK, "plugin.json"), "utf8")).version;
   const head = (repo) => execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  for (const source of MATT_SKILLS) {
-    const name = source.split("/")[1];
-    if (skills.includes(name)) {
-      console.log(`FAIL ${name} exists in both pstack and mattpocock/skills`);
-      process.exit(1);
-    }
-    const dir = join(MATT, "skills", source);
-    for (const path of walk(dir)) files.set(`skills/${name}/${relative(dir, path).split("\\").join("/")}`, readFileSync(path));
-  }
-  files.set("LICENSE.mattpocock-skills", readFileSync(join(MATT, "LICENSE")));
   // pstack runs these before each commit; they come from cursor-team-kit in the same checkout as pstack.
   for (const name of TEAM_KIT_SKILLS) {
     if (has(files, `skills/${name}`)) {
@@ -174,11 +160,30 @@ function render() {
     for (const path of walk(dir)) files.set(`skills/${name}/${relative(dir, path).split("\\").join("/")}`, readFileSync(path));
   }
   files.set("LICENSE.cursor-team-kit", readFileSync(join(SOURCE, "cursor-team-kit", "LICENSE")));
-  files.set("VERSION", Buffer.from(`pstack ${version}\ncursor/plugins ${head(SOURCE)}\nmattpocock/skills ${head(MATT)}\n`));
+  files.set("VERSION", Buffer.from(`pstack ${version}\ncursor/plugins ${head(SOURCE)}\n`));
   return files;
 }
 
+function compile(path, bytes) {
+  if (bytes.includes(0)) throw new Error("Review non-text input: " + path);
+  if (path.startsWith(PLAYBOOKS)) return bytes;
+  let text = bytes.toString("utf8");
+  if (path === "skills/poteto-help/SKILL.md") {
+    const setup = /^## Get set up\r?\n[\s\S]*?(?=^## Start a task with )/m;
+    if (!setup.test(text)) throw new Error("Review upstream poteto-help setup section");
+    text = text.replace(setup, [
+      "## Get set up", "",
+      "In Orca use **pstack: Install or update skills for my agents**. Preview from the plugin checkout with `node scripts/place.mjs install --dry-run`. Open a new chat. Click **pstack** in the status bar to verify registration. Use **pstack: Remove skills from my agents** to uninstall.",
+      "In Codex use `$setup-pstack` and `$poteto-mode`. In Claude Code use `/pstack-orca:setup-pstack` and `/pstack-orca:poteto-mode`. In Antigravity use `/setup-pstack` and `/poteto-mode`.",
+      "Run [setup](../setup-pstack/SKILL.md) once before delegation in Orca. Existing choices take priority. Review sources, missing choices and warnings. In standalone Codex use `$poteto-mode`. No setup is required in native sessions.", "", ""
+    ].join("\n"))
+      .replace("https://github.com/cursor/plugins/blob/main/pstack/", "https://github.com/parkth1026/pstack-orca/blob/main/tree/");
+  }
+  return Buffer.from(isolate(path, text));
+}
+
 const files = render();
+for (const [path, bytes] of files) files.set(path, compile(path, bytes));
 const dangling = [];
 for (const [path, bytes] of files) {
   if (!path.endsWith(".md") || path === ADAPTER) continue;
@@ -209,5 +214,5 @@ if (process.argv.includes("--check")) {
     writeFileSync(join(OUT, path), bytes);
   }
   const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-  console.log(`${skills.length} pstack skills, ${MATT_SKILLS.length} mattpocock skills, ${TEAM_KIT_SKILLS.length} cursor-team-kit skill, ${wrapped} SKILL.md files with the adapter line, ${files.size} files`);
+  console.log(`${skills.length} pstack skills, ${TEAM_KIT_SKILLS.length} cursor-team-kit skill, ${wrapped} SKILL.md files with the adapter line, ${files.size} files`);
 }

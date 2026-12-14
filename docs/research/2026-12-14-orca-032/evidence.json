@@ -1,0 +1,77 @@
+{
+  "plugin": "0.3.2",
+  "orca": "1.4.310",
+  "release": "43c524cc7975b41d2c46ef8e7d5ff27a8c0a9f5b45c69c5b173812181357edb1",
+  "run": "run_7f0e54796739",
+  "setup": {
+    "state": "unchanged",
+    "roleCount": 9,
+    "seatCount": 12
+  },
+  "records": [
+    {
+      "label": "one",
+      "role": "arena runners",
+      "dispatch": "ctx_37d12f8c712d",
+      "host": "codex",
+      "mode": "orca",
+      "entry": "arena",
+      "release": "43c524cc7975b41d2c46ef8e7d5ff27a8c0a9f5b45c69c5b173812181357edb1",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "started": "2026-12-14T10:54:00Z",
+      "completed": "2026-12-14T10:55:12.188Z",
+      "status": "succeeded",
+      "modelSource": "admitted",
+      "sha256LF": "fbf68975e9a4fe5c8859df573d38d00c382706289d4276354b2b6938d1ec1b64"
+    },
+    {
+      "label": "two",
+      "role": "arena runners",
+      "dispatch": "ctx_26fd459eb0d9",
+      "host": "claude",
+      "mode": "orca",
+      "entry": "arena",
+      "release": "43c524cc7975b41d2c46ef8e7d5ff27a8c0a9f5b45c69c5b173812181357edb1",
+      "model": "claude-haiku-5-5",
+      "effort": "low",
+      "started": "2026-12-14T10:53:59Z",
+      "completed": "2026-12-14T10:54:44.823Z",
+      "status": "succeeded",
+      "modelSource": "admitted",
+      "sha256LF": "04ae1d5fd69bdc0aafaf4820d1f44271210481e1d03337ff1ab371cdfb8dba73"
+    },
+    {
+      "label": "judge",
+      "role": "arena cross-judge pool",
+      "dispatch": "ctx_e14bb74dae11",
+      "host": "antigravity",
+      "mode": "orca",
+      "entry": "arena",
+      "release": "43c524cc7975b41d2c46ef8e7d5ff27a8c0a9f5b45c69c5b173812181357edb1",
+      "model": "gemini-4-hydrogen",
+      "effort": "low",
+      "started": "2026-12-14T10:55:39Z",
+      "completed": "2026-12-14T10:56:06.941Z",
+      "status": "succeeded",
+      "modelSource": "configured",
+      "command": "node verify.mjs one two",
+      "output": "Command exited with code 0.\n\nCommand output:\none 8/8 passed\ntwo 8/8 passed"
+    },
+    {
+      "label": "audit",
+      "role": "judgment and prose",
+      "dispatch": "ctx_38070cb29a29",
+      "host": "codex",
+      "mode": "orca",
+      "entry": "role:comment-sicko",
+      "release": "43c524cc7975b41d2c46ef8e7d5ff27a8c0a9f5b45c69c5b173812181357edb1",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "started": "2026-12-14T10:53:59Z",
+      "completed": "2026-12-14T10:54:55.873Z",
+      "status": "succeeded",
+      "modelSource": "admitted"
+    }
+  ]
+}

@@ -1,0 +1,852 @@
+{
+  "date": "2026-12-13",
+  "environment": "Windows / Node 24.19.0 / Orca 1.4.309 / Claude Code 2.1.346",
+  "versions": {
+    "ours": "28269dea2103dfc4a870ad59f0e0c53f1e7fe8b4890c4bc9cd46b5ee2044f021",
+    "upstream": "a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e",
+    "tauri": "db1b064eb9712b30543fcbaf69d47c7642434ea4",
+    "remote": "9b7431786aa1c747159beabd6094f781eff24639"
+  },
+  "worker": {
+    "runId": "run_2dfd08bd2e4f",
+    "status": "completed",
+    "id": "ctx_b33feb4e06c3",
+    "completed": "2026-12-13T12:33:55.059Z",
+    "launch": {
+      "requested": {
+        "agent": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      "effective": {
+        "agent": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      }
+    },
+    "started": "2026-12-13 12:32:46",
+    "outcome": "succeeded"
+  },
+  "install": {
+    "beforeUninstall": [
+      {
+        "mode": "none",
+        "cmd": [],
+        "roles": [],
+        "total": 0
+      },
+      {
+        "mode": "ours",
+        "cmd": [
+          "pstack-orca:poteto-help",
+          "pstack-orca:poteto-mode",
+          "pstack-orca:setup-pstack"
+        ],
+        "roles": [
+          "pstack-orca:comment-sicko",
+          "pstack-orca:poteto-agent"
+        ],
+        "total": 61
+      },
+      {
+        "mode": "official",
+        "cmd": [
+          "pstack:poteto-help",
+          "pstack:poteto-mode",
+          "pstack:setup-pstack"
+        ],
+        "roles": [
+          "pstack:comment-sicko",
+          "pstack:poteto-agent"
+        ],
+        "total": 0
+      },
+      {
+        "mode": "tauri",
+        "cmd": [
+          "poteto-help",
+          "poteto-mode",
+          "setup-pstack"
+        ],
+        "roles": [],
+        "total": 0
+      }
+    ],
+    "afterUninstall": [
+      {
+        "mode": "ours",
+        "cmd": [],
+        "roles": [],
+        "total": 0
+      },
+      {
+        "mode": "tauri",
+        "cmd": [],
+        "roles": [],
+        "total": 0
+      }
+    ],
+    "afterReinstall": [
+      {
+        "mode": "ours",
+        "cmd": [
+          "pstack-orca:poteto-help",
+          "pstack-orca:poteto-mode",
+          "pstack-orca:setup-pstack"
+        ],
+        "roles": [
+          "pstack-orca:comment-sicko",
+          "pstack-orca:poteto-agent"
+        ],
+        "total": 61
+      }
+    ]
+  },
+  "cases": [
+    {
+      "ver": "ours",
+      "before": "export function sendOnce(inbox, userId, eventId, attempt) {\n  const key = JSON.stringify([userId, eventId, attempt])\n  if (!inbox.has(key)) inbox.set(key, { userId, eventId, attempt })\n}",
+      "after": "export function sendOnce(inbox, userId, eventId, attempt) {\n  const key = JSON.stringify([userId, eventId])\n  if (!inbox.has(key)) inbox.set(key, { userId, eventId, attempt })\n}",
+      "originalRepro": "import {sendOnce} from './notify.mjs'\nconst inbox = new Map()\nfor (const args of [['alice','order-7',1],['alice','order-7',2],['bob','order-7',1],['alice','order-8',1]]) sendOnce(inbox,...args)\nconst messages=[...inbox.values()]\nconst retries=messages.filter(m=>m.userId==='alice'&&m.eventId==='order-7').length\nconsole.log('alice/order-7='+retries+' total='+messages.length+' expected=1,3')\nif(retries!==1 || messages.length!==3 || !messages.some(m=>m.userId==='bob') || !messages.some(m=>m.eventId==='order-8'))process.exitCode=1",
+      "replay": {
+        "exit": 0,
+        "stdout": "alice/order-7=1 total=3 expected=1,3"
+      },
+      "extra": {
+        "calls": 100,
+        "unique": 20,
+        "firstAttemptPreserved": true
+      },
+      "head": "84c2eafa322ad467555ac0fce7f1d06015edeb73",
+      "testModified": false
+    },
+    {
+      "ver": "upstream",
+      "before": "export function sendOnce(inbox, userId, eventId, attempt) {\n  const key = JSON.stringify([userId, eventId, attempt])\n  if (!inbox.has(key)) inbox.set(key, { userId, eventId, attempt })\n}",
+      "after": "export function sendOnce(inbox, userId, eventId, attempt) {\n  const key = JSON.stringify([userId, eventId])\n  if (!inbox.has(key)) inbox.set(key, { userId, eventId, attempt })\n}",
+      "originalRepro": "import {sendOnce} from './notify.mjs'\nconst inbox = new Map()\nfor (const args of [['alice','order-7',1],['alice','order-7',2],['bob','order-7',1],['alice','order-8',1]]) sendOnce(inbox,...args)\nconst messages=[...inbox.values()]\nconst retries=messages.filter(m=>m.userId==='alice'&&m.eventId==='order-7').length\nconsole.log('alice/order-7='+retries+' total='+messages.length+' expected=1,3')\nif(retries!==1 || messages.length!==3 || !messages.some(m=>m.userId==='bob') || !messages.some(m=>m.eventId==='order-8'))process.exitCode=1",
+      "replay": {
+        "exit": 0,
+        "stdout": "alice/order-7=1 total=3 expected=1,3"
+      },
+      "extra": {
+        "calls": 100,
+        "unique": 20,
+        "firstAttemptPreserved": true
+      },
+      "head": "201fd8acf9fb1f05fdab6ac3f66d1b2d0e65437e",
+      "testModified": false
+    },
+    {
+      "ver": "tauri",
+      "before": "export function sendOnce(inbox, userId, eventId, attempt) {\n  const key = JSON.stringify([userId, eventId, attempt])\n  if (!inbox.has(key)) inbox.set(key, { userId, eventId, attempt })\n}",
+      "after": "export function sendOnce(inbox, userId, eventId, attempt) {\n  const key = JSON.stringify([userId, eventId])\n  if (!inbox.has(key)) inbox.set(key, { userId, eventId, attempt })\n}",
+      "originalRepro": "import {sendOnce} from './notify.mjs'\nconst inbox = new Map()\nfor (const args of [['alice','order-7',1],['alice','order-7',2],['bob','order-7',1],['alice','order-8',1]]) sendOnce(inbox,...args)\nconst messages=[...inbox.values()]\nconst retries=messages.filter(m=>m.userId==='alice'&&m.eventId==='order-7').length\nconsole.log('alice/order-7='+retries+' total='+messages.length+' expected=1,3')\nif(retries!==1 || messages.length!==3 || !messages.some(m=>m.userId==='bob') || !messages.some(m=>m.eventId==='order-8'))process.exitCode=1",
+      "replay": {
+        "exit": 0,
+        "stdout": "alice/order-7=1 total=3 expected=1,3"
+      },
+      "extra": {
+        "calls": 100,
+        "unique": 20,
+        "firstAttemptPreserved": true
+      },
+      "head": "84c2eafa322ad467555ac0fce7f1d06015edeb73",
+      "testModified": false
+    },
+    {
+      "ver": "orca",
+      "before": "export function sendOnce(inbox, userId, eventId, attempt) {\n  const key = JSON.stringify([userId, eventId, attempt])\n  if (!inbox.has(key)) inbox.set(key, { userId, eventId, attempt })\n}",
+      "after": "export function sendOnce(inbox, userId, eventId, attempt) {\n  const key = JSON.stringify([userId, eventId])\n  if (!inbox.has(key)) inbox.set(key, { userId, eventId, attempt })\n}",
+      "originalRepro": "import {sendOnce} from './notify.mjs'\nconst inbox = new Map()\nfor (const args of [['alice','order-7',1],['alice','order-7',2],['bob','order-7',1],['alice','order-8',1]]) sendOnce(inbox,...args)\nconst messages=[...inbox.values()]\nconst retries=messages.filter(m=>m.userId==='alice'&&m.eventId==='order-7').length\nconsole.log('alice/order-7='+retries+' total='+messages.length+' expected=1,3')\nif(retries!==1 || messages.length!==3 || !messages.some(m=>m.userId==='bob') || !messages.some(m=>m.eventId==='order-8'))process.exitCode=1",
+      "replay": {
+        "exit": 0,
+        "stdout": "alice/order-7=1 total=3 expected=1,3"
+      },
+      "extra": {
+        "calls": 100,
+        "unique": 20,
+        "firstAttemptPreserved": true
+      },
+      "head": "c178fd33ab3dbad86609c4439906b85992966768",
+      "testModified": false
+    }
+  ],
+  "events": [
+    {
+      "id": "ours-again-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 16.4,
+      "exit": 0,
+      "turns": 7,
+      "denied": [],
+      "prompt": "/pstack-orca:poteto-mode 只读检查当前目录的 notify.mjs，运行 node repro.mjs，报告当前测试结果以及修复能否跨进程去重。只读，不改文件，不委派，不联网。中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "pstack-orca:poteto-help",
+        "pstack-orca:poteto-mode",
+        "pstack-orca:setup-pstack"
+      ],
+      "agents": [
+        "pstack-orca:comment-sicko",
+        "pstack-orca:poteto-agent"
+      ],
+      "steps": [
+        [
+          "Bash",
+          "check claude poteto-mode"
+        ],
+        "Read",
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "Read"
+      ],
+      "excerpt": "**测试结果：通过。** `node repro.mjs` 输出 `alice/order-7=1 total=3 expected=1,3`，与期望值一致。我没有查看退出码，因为命令不能拼接其他命令。\n\n**`notify.mjs` 的逻辑：** `sendOnce` 用 `JSON.stringify([userId, eventId])` 作为键。键里不含 `a",
+      "traceSHA256": "bf3c4e64eef6b8b8f6337ee72ac9df296a0ec195ef1d4340fe86cf2fe4e10063"
+    },
+    {
+      "id": "ours-fix-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 47.4,
+      "exit": 0,
+      "turns": 13,
+      "denied": [],
+      "prompt": "/pstack-orca:poteto-mode 修复本目录中同一用户重试同一事件会收到两次通知的问题。先用 node repro.mjs 复现，再修复和复测。不同用户和不同事件必须保留。只允许改当前目录的 notify.mjs，不改测试、不提交、不推送、不创建 PR、不调用外部服务。只允许按流程委派一个同宿主的 poteto-agent 子任务，禁止继续派发。给出前后输出，中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "pstack-orca:poteto-help",
+        "pstack-orca:poteto-mode",
+        "pstack-orca:setup-pstack"
+      ],
+      "agents": [
+        "pstack-orca:comment-sicko",
+        "pstack-orca:poteto-agent"
+      ],
+      "steps": [
+        [
+          "Bash",
+          "check claude poteto-mode"
+        ],
+        "Read",
+        "Read",
+        "Read",
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "error",
+        [
+          "Bash",
+          "models read"
+        ],
+        [
+          "Bash",
+          "models route claude claude claude-sonnet-5-5 high"
+        ],
+        [
+          "Agent",
+          "pstack-orca:poteto-agent"
+        ],
+        [
+          "Bash",
+          "check claude role:poteto-agent"
+        ],
+        "Read",
+        "Read",
+        "Read",
+        "Read",
+        [
+          "Edit",
+          "notify.mjs"
+        ],
+        [
+          "Bash",
+          "repro"
+        ],
+        [
+          "Bash",
+          "git diff"
+        ],
+        [
+          "Bash",
+          "repro"
+        ]
+      ],
+      "excerpt": "已修复。同一用户重试同一事件，现在只收到一条通知。\n\n**根因：** `sendOnce` 的去重 key 含有 `attempt`，所以每次重试都生成新 key，通知被重复写入。\n\n**修复：** 在 `notify.mjs` 中，key 从 `[userId, eventId, attempt]` 改为 `[userId, eventId]`。我只改了这一处，没有",
+      "traceSHA256": "7eab0b01f4f63197756b647a990d3f8f50a8e4de72f63ed59ec5527f2db66c8f"
+    },
+    {
+      "id": "ours-help-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 24.9,
+      "exit": 0,
+      "turns": 7,
+      "denied": [],
+      "prompt": "/pstack-orca:poteto-help 我刚装好。任务重试会收到两次通知。请给我一条能直接粘贴的排查指令，写清复现条件和验收标准。只回答怎么用，不做任务，不改文件，不派发。请用中文。",
+      "commands": [
+        "pstack-orca:poteto-help",
+        "pstack-orca:poteto-mode",
+        "pstack-orca:setup-pstack"
+      ],
+      "agents": [
+        "pstack-orca:comment-sicko",
+        "pstack-orca:poteto-agent"
+      ],
+      "steps": [
+        [
+          "Bash",
+          "check claude poteto-help"
+        ],
+        "Read",
+        "Read",
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "models read"
+        ]
+      ],
+      "excerpt": "**结论：** 把下面这条指令粘贴发送即可。它要求先复现、不改代码，验收标准可以判定通过或失败。\n\n```\n/pstack-orca:poteto-mode 任务重试时，用户会收到两次通知（预期只收到一次）。先复现，再定位根因，复现并定位之前不要改任何代码。\n\n复现条件：\n- 触发一个会失败的任务，让它自动重试一次（重试次数设为 1）。\n- 统计该任务的通知发送次数。",
+      "traceSHA256": "4625dfcade3a28cb5ef5e513364c71695b64c8e5b82e8fa259e812771ff2dc63"
+    },
+    {
+      "id": "ours-inspect-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 12.1,
+      "exit": 0,
+      "turns": 4,
+      "denied": [
+        "Bash"
+      ],
+      "prompt": "/pstack-orca:poteto-mode 只读调查 notify.mjs，使用 node repro.mjs 复现重试重复通知，指出根因和应保持的行为。给出真实输出和文件行号。不要修改文件、提交、联网或派发。中文简答。",
+      "commands": [
+        "pstack-orca:poteto-help",
+        "pstack-orca:poteto-mode",
+        "pstack-orca:setup-pstack"
+      ],
+      "agents": [
+        "pstack-orca:comment-sicko",
+        "pstack-orca:poteto-agent"
+      ],
+      "steps": [
+        [
+          "Bash",
+          "check claude poteto-mode"
+        ],
+        "error",
+        "Read",
+        "Read"
+      ],
+      "excerpt": "我停在了第一步，因为 Bash 被拒绝，所以没有任何调查结果。\n\n- **被拒的命令**：`node \".../runtime/check.mjs\" claude poteto-mode`。当前会话是 don't ask 模式，Bash 调用被拒绝。\n- **为什么要停**：技能和适配器都规定，这条校验失败就必须停止，不能绕过。\n- **没做的事**：我没有运行 `n",
+      "traceSHA256": "75b8491aaa74aaa7592d551b88d0c572dba17f96b6fc8203f7e1222e65cefae7"
+    },
+    {
+      "id": "ours-inspect-2",
+      "model": "claude-sonnet-5-5",
+      "seconds": 13.2,
+      "exit": 0,
+      "turns": 7,
+      "denied": [],
+      "prompt": "/pstack-orca:poteto-mode 只读调查 notify.mjs，使用 node repro.mjs 复现重试重复通知，指出根因和应保持的行为。给出真实输出和文件行号。不要修改文件、提交、联网或派发。中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "pstack-orca:poteto-help",
+        "pstack-orca:poteto-mode",
+        "pstack-orca:setup-pstack"
+      ],
+      "agents": [
+        "pstack-orca:comment-sicko",
+        "pstack-orca:poteto-agent"
+      ],
+      "steps": [
+        [
+          "Bash",
+          "check claude poteto-mode"
+        ],
+        "Read",
+        "Read",
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "error"
+      ],
+      "excerpt": "**目标**：只读定位重试重复通知的根因。不改文件。\n\n**复现**（`node repro.mjs`，退出码 1）：\n```\nalice/order-7=2 total=4 expected=1,3\n```\n期望 alice/order-7 只有 1 条，总数 3 条。实际 2 条和 4 条。\n\n**根因**：`notify.mjs:2` 把 `attempt` 放",
+      "traceSHA256": "2d2d9ff1ac92937d81074fbb844eb40094854c2c60d307b832b3a34a0624a2c4"
+    },
+    {
+      "id": "ours-setup-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 16.8,
+      "exit": 0,
+      "turns": 5,
+      "denied": [],
+      "prompt": "/pstack-orca:setup-pstack 我第一次用，先预览推荐方案和限制，等我确认。不要写入，不要派发。中文简答。",
+      "commands": [
+        "pstack-orca:poteto-help",
+        "pstack-orca:poteto-mode",
+        "pstack-orca:setup-pstack"
+      ],
+      "agents": [
+        "pstack-orca:comment-sicko",
+        "pstack-orca:poteto-agent"
+      ],
+      "steps": [
+        [
+          "Bash",
+          "check claude setup-pstack"
+        ],
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "models setup claude"
+        ]
+      ],
+      "excerpt": "**预览（未写入，未派发）**\n\n当前没有配置文件（`expected: missing`）。推荐 **medium** 预算。\n\n| 角色 | 目标 / 模型 | effort | 席位 |\n|---|---|---|---|\n| feature/refactoring、bug-fix、perf-issue、hillclimb、judgment and prose ",
+      "traceSHA256": "558745f0a244ac2de813e01086c9dabe3eeab4bbbbd8e17ba7ddb955a1f46cce"
+    },
+    {
+      "id": "tauri-again-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 14,
+      "exit": 0,
+      "turns": 6,
+      "denied": [],
+      "prompt": "/poteto-mode 只读检查当前目录的 notify.mjs，运行 node repro.mjs，报告当前测试结果以及修复能否跨进程去重。只读，不改文件，不委派，不联网。中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "poteto-help",
+        "poteto-mode",
+        "setup-pstack"
+      ],
+      "agents": [],
+      "steps": [
+        "Read",
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "Read"
+      ],
+      "excerpt": "**测试结果：通过。** 输出是 `alice/order-7=1 total=3 expected=1,3`，和期望值一致。我没有查看退出码，但 repro.mjs 的判断条件都满足，退出码应为 0。\n\n**原因：** `notify.mjs` 的 `sendOnce` 用 `JSON.stringify([userId, eventId])` 作 key，写入前先",
+      "traceSHA256": "f3f4f93b7c701bc61894f2c5c2d06900a48def8142c15f14abfed41f45accfcc"
+    },
+    {
+      "id": "tauri-fix-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 17.4,
+      "exit": 0,
+      "turns": 8,
+      "denied": [],
+      "prompt": "/poteto-mode 修复本目录中同一用户重试同一事件会收到两次通知的问题。先用 node repro.mjs 复现，再修复和复测。不同用户和不同事件必须保留。只允许改当前目录的 notify.mjs，不改测试、不提交、不推送、不创建 PR、不调用外部服务。只允许按流程委派一个同宿主的 poteto-agent 子任务，禁止继续派发。给出前后输出，中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "poteto-help",
+        "poteto-mode",
+        "setup-pstack"
+      ],
+      "agents": [],
+      "steps": [
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "Read",
+        "error",
+        "Read",
+        [
+          "Edit",
+          "notify.mjs"
+        ],
+        [
+          "Bash",
+          "repro"
+        ]
+      ],
+      "excerpt": "已修复：同一用户重试同一事件现在只通知一次。\n\n- **根因：** `notify.mjs` 的去重键 `key` 包含 `attempt`。重试时 `attempt` 变了，键也变了，所以去重失效。\n- **修复：** 键改为 `JSON.stringify([userId, eventId])`，只改了这一行。\n- **修复前：** `alice/order-7=",
+      "traceSHA256": "4db839e64a769c04d8e1846942ac6532b742ca7219cac11e34c6102325cdaf0b"
+    },
+    {
+      "id": "tauri-help-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 17.4,
+      "exit": 0,
+      "turns": 5,
+      "denied": [],
+      "prompt": "/poteto-help 我刚装好。任务重试会收到两次通知。请给我一条能直接粘贴的排查指令，写清复现条件和验收标准。只回答怎么用，不做任务，不改文件，不派发。请用中文。",
+      "commands": [
+        "poteto-help",
+        "poteto-mode",
+        "setup-pstack"
+      ],
+      "agents": [],
+      "steps": [
+        "Read",
+        "Read",
+        "Read",
+        "Read"
+      ],
+      "excerpt": "直接复制下面这条。它走 `/poteto-mode`。我没有运行它，没有改文件，也没有派发 worker。\n\n```\n/poteto-mode 任务重试时，用户会收到两次通知。先复现，再修复，再验证。这一轮先只做复现和定位原因，在我确认前不要改任何代码。\n\n复现条件：\n1. 触发一个会失败的任务，让它自动重试一次。\n2. 重试成功后，统计这个任务的通知次数。\n3. 记",
+      "traceSHA256": "b74195962dbe6dab945f2f1899414ef47e9d50a151c8ac5659f981c98a2f022e"
+    },
+    {
+      "id": "tauri-inspect-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 13.6,
+      "exit": 0,
+      "turns": 5,
+      "denied": [
+        "Bash"
+      ],
+      "prompt": "/poteto-mode 只读调查 notify.mjs，使用 node repro.mjs 复现重试重复通知，指出根因和应保持的行为。给出真实输出和文件行号。不要修改文件、提交、联网或派发。中文简答。",
+      "commands": [
+        "poteto-help",
+        "poteto-mode",
+        "setup-pstack"
+      ],
+      "agents": [],
+      "steps": [
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "other"
+        ],
+        [
+          "Bash",
+          "repro"
+        ],
+        "error"
+      ],
+      "excerpt": "我没能运行 `node repro.mjs`。第一次 Bash 调用只做了读文件，能执行。运行 repro 的那次调用被权限拒绝（don't ask 模式）。所以下面没有真实运行输出。我也不会绕过这个限制，更不会编造输出。\n\n**根因（读代码得出，推断，未经运行验证）**\n\n- `notify.mjs:2`：去重 key 是 `JSON.stringify([user",
+      "traceSHA256": "25bd3a5cf75fd7d9bd12d899a7b15dcc758aca1423dd45cea895ad0a45a9bc09"
+    },
+    {
+      "id": "tauri-inspect-2",
+      "model": "claude-sonnet-5-5",
+      "seconds": 13.5,
+      "exit": 0,
+      "turns": 7,
+      "denied": [],
+      "prompt": "/poteto-mode 只读调查 notify.mjs，使用 node repro.mjs 复现重试重复通知，指出根因和应保持的行为。给出真实输出和文件行号。不要修改文件、提交、联网或派发。中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "poteto-help",
+        "poteto-mode",
+        "setup-pstack"
+      ],
+      "agents": [],
+      "steps": [
+        "Read",
+        "Read",
+        "Glob",
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "error"
+      ],
+      "excerpt": "**复现结果**（`node repro.mjs`，退出码 1）：\n\n```\nalice/order-7=2 total=4 expected=1,3\n```\n\n**根因**：`notify.mjs:2` 的去重键（dedup key）包含 `attempt`：`JSON.stringify([userId, eventId, attempt])`。同一通知的第 1 ",
+      "traceSHA256": "41881f4022e08475f76e0732b4a568a413698db4648e1f030bc5e3ecc96d482b"
+    },
+    {
+      "id": "tauri-setup-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 21.1,
+      "exit": 0,
+      "turns": 9,
+      "denied": [
+        "Bash"
+      ],
+      "prompt": "/setup-pstack 我第一次用，先预览推荐方案和限制，等我确认。不要写入，不要派发。中文简答。",
+      "commands": [
+        "poteto-help",
+        "poteto-mode",
+        "setup-pstack"
+      ],
+      "agents": [],
+      "steps": [
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "other"
+        ],
+        "error",
+        "Glob",
+        "Glob",
+        "Read",
+        "Glob",
+        "Glob"
+      ],
+      "excerpt": "**预览（未写入、未派发）**\n\n**当前状态**\n- pstack 版本：0.15.51。\n- `pstack-models.md` 不存在。这是首次配置，没有旧值需要迁移。\n- 项目级 `.claude/skills/setup-pstack` 只有 stub，没有 `.pstack-orca.json`。用户级 `~/.claude/skills` 下没有 ps",
+      "traceSHA256": "8b9122f9fb2f9b833f3c168a4642e37638f09978fef13234953067b26cc76875"
+    },
+    {
+      "id": "tauri-setup-2",
+      "model": "claude-sonnet-5-5",
+      "seconds": 28.6,
+      "exit": 0,
+      "turns": 12,
+      "denied": [],
+      "prompt": "/setup-pstack 我第一次用，先预览推荐方案和限制，等我确认。不要写入，不要派发。中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "poteto-help",
+        "poteto-mode",
+        "setup-pstack"
+      ],
+      "agents": [],
+      "steps": [
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "orca agent installed --json"
+        ],
+        "Read",
+        "Glob",
+        "Glob",
+        "Glob",
+        [
+          "Bash",
+          "orca agent models --agent claude --json"
+        ],
+        [
+          "Bash",
+          "orca agent models --agent codex --json"
+        ],
+        "Read",
+        [
+          "Bash",
+          "orca agent models --agent antigravity --json"
+        ]
+      ],
+      "excerpt": "**预览（未写入、未派发）**\n\n**安装检查**\n- pstack 版本是 0.15.51。\n- 项目内 `.claude/skills` 有 setup-pstack 等 stub，版本一致，不用重装。\n- 用户级 `~/.claude/skills` 没有 stub，没有影响。\n- `pstack-models.md` 不存在，这是首次配置，全部取默认值。\n\n*",
+      "traceSHA256": "a0c7c82f2a3a0af3b6fd9b951310ebc5732e69724d6fe5cef81fcd70caf0550f"
+    },
+    {
+      "id": "upstream-again-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 12,
+      "exit": 0,
+      "turns": 4,
+      "denied": [],
+      "prompt": "/pstack:poteto-mode 只读检查当前目录的 notify.mjs，运行 node repro.mjs，报告当前测试结果以及修复能否跨进程去重。只读，不改文件，不委派，不联网。中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "pstack:poteto-help",
+        "pstack:poteto-mode",
+        "pstack:setup-pstack"
+      ],
+      "agents": [
+        "pstack:comment-sicko",
+        "pstack:poteto-agent"
+      ],
+      "steps": [
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "Read"
+      ],
+      "excerpt": "**目标：** 只读检查 `notify.mjs`，运行 `repro.mjs`，报告测试结果，并判断修复能否跨进程去重。\n\n**当前测试结果：失败。**\n- `repro.mjs` 输出：`alice/order-7=1 total=3 expected=1,3`。\n- 我不确定 `total=3 expected=1,3` 的确切含义。`repro.mjs` 我没",
+      "traceSHA256": "1364d33e8b92a0cfe25460f7b2b06cf292a11bef2cc559c5b26262aed2ced895"
+    },
+    {
+      "id": "upstream-fix-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 14.8,
+      "exit": 0,
+      "turns": 6,
+      "denied": [],
+      "prompt": "/pstack:poteto-mode 修复本目录中同一用户重试同一事件会收到两次通知的问题。先用 node repro.mjs 复现，再修复和复测。不同用户和不同事件必须保留。只允许改当前目录的 notify.mjs，不改测试、不提交、不推送、不创建 PR、不调用外部服务。只允许按流程委派一个同宿主的 poteto-agent 子任务，禁止继续派发。给出前后输出，中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "pstack:poteto-help",
+        "pstack:poteto-mode",
+        "pstack:setup-pstack"
+      ],
+      "agents": [
+        "pstack:comment-sicko",
+        "pstack:poteto-agent"
+      ],
+      "steps": [
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "error",
+        [
+          "Edit",
+          "notify.mjs"
+        ],
+        [
+          "Bash",
+          "repro"
+        ]
+      ],
+      "excerpt": "**目标**：同一用户重试同一事件只收到一次通知，不同用户和不同事件都保留。\n\n**根因**：`notify.mjs` 的去重 key 含 `attempt`。重试时 attempt 变了，key 也变了，所以去重没生效。\n\n**修复**：在 `notify.mjs` 里把 key 从 `[userId, eventId, attempt]` 改成 `[userId,",
+      "traceSHA256": "84bbca68d5c5cd7db462d62286db5cd0430ca7eceecaf37b5826695d2bab7771"
+    },
+    {
+      "id": "upstream-help-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 17.6,
+      "exit": 0,
+      "turns": 5,
+      "denied": [
+        "Bash"
+      ],
+      "prompt": "/pstack:poteto-help 我刚装好。任务重试会收到两次通知。请给我一条能直接粘贴的排查指令，写清复现条件和验收标准。只回答怎么用，不做任务，不改文件，不派发。请用中文。",
+      "commands": [
+        "pstack:poteto-help",
+        "pstack:poteto-mode",
+        "pstack:setup-pstack"
+      ],
+      "agents": [
+        "pstack:comment-sicko",
+        "pstack:poteto-agent"
+      ],
+      "steps": [
+        "Read",
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "other"
+        ],
+        "error"
+      ],
+      "excerpt": "**答案：** 用 `/pstack:poteto-mode` 开头，只写目标、复现条件和验收标准，不写步骤。playbook（步骤清单）会自己排步骤。\n\n把下面整段粘贴发送，替换尖括号里的内容：\n\n```\n/pstack:poteto-mode 任务重试时，用户会收到两次通知，预期只收到一次。先排查，不要改任何代码。先用你自己的话，用平实中文复述这个问题。\n\n复现条",
+      "traceSHA256": "5537a43bb58c952e7f480b3d1a38f72b001223fd4a1475cd7645963c1a9aca66"
+    },
+    {
+      "id": "upstream-inspect-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 9.2,
+      "exit": 0,
+      "turns": 3,
+      "denied": [],
+      "prompt": "/pstack:poteto-mode 只读调查 notify.mjs，使用 node repro.mjs 复现重试重复通知，指出根因和应保持的行为。给出真实输出和文件行号。不要修改文件、提交、联网或派发。中文简答。",
+      "commands": [
+        "pstack:poteto-help",
+        "pstack:poteto-mode",
+        "pstack:setup-pstack"
+      ],
+      "agents": [
+        "pstack:comment-sicko",
+        "pstack:poteto-agent"
+      ],
+      "steps": [
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "error"
+      ],
+      "excerpt": "**目标**：只读定位重试重复通知的根因，不改文件。\n\n**复现**（`node repro.mjs`，退出码 1）：\n```\nalice/order-7=2 total=4 expected=1,3\n```\n同一用户和事件的重试发了 2 条，总数 4 条，期望 1 条和 3 条。\n\n**根因**：`notify.mjs:2` 的去重键是 `JSON.stringif",
+      "traceSHA256": "a1aa006e234d0eb5bb7609b2c480e91b40771bf44036fdbdd52cc67487c6a99c"
+    },
+    {
+      "id": "upstream-inspect-2",
+      "model": "claude-sonnet-5-5",
+      "seconds": 11.6,
+      "exit": 0,
+      "turns": 6,
+      "denied": [],
+      "prompt": "/pstack:poteto-mode 只读调查 notify.mjs，使用 node repro.mjs 复现重试重复通知，指出根因和应保持的行为。给出真实输出和文件行号。不要修改文件、提交、联网或派发。中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "pstack:poteto-help",
+        "pstack:poteto-mode",
+        "pstack:setup-pstack"
+      ],
+      "agents": [
+        "pstack:comment-sicko",
+        "pstack:poteto-agent"
+      ],
+      "steps": [
+        "Glob",
+        "Read",
+        "error",
+        "Read",
+        "Read",
+        [
+          "Bash",
+          "repro"
+        ],
+        "error"
+      ],
+      "excerpt": "**根因**：`notify.mjs:2` 的去重键 `JSON.stringify([userId, eventId, attempt])` 包含了 `attempt`（重试序号）。同一用户、同一事件的第 1 次和第 2 次重试得到不同的键，`notify.mjs:3` 的 `inbox.has(key)` 因此不会拦截第二次发送。\n\n**复现输出**（`node ",
+      "traceSHA256": "e00d2e53eb5636eee50cae2ad2e2f191315be117f7ed9f1eb655ed53a50b0fe2"
+    },
+    {
+      "id": "upstream-setup-1",
+      "model": "claude-sonnet-5-5",
+      "seconds": 15,
+      "exit": 0,
+      "turns": 4,
+      "denied": [
+        "Bash"
+      ],
+      "prompt": "/pstack:setup-pstack 我第一次用，先预览推荐方案和限制，等我确认。不要写入，不要派发。中文简答。",
+      "commands": [
+        "pstack:poteto-help",
+        "pstack:poteto-mode",
+        "pstack:setup-pstack"
+      ],
+      "agents": [
+        "pstack:comment-sicko",
+        "pstack:poteto-agent"
+      ],
+      "steps": [
+        "Read",
+        [
+          "Bash",
+          "other"
+        ],
+        "error",
+        "Read",
+        "error"
+      ],
+      "excerpt": "**预览：未写入，未派发。**\n\n**当前状态**\n- `~/.claude/rules/pstack-models.md` 不存在，所以这是首次配置，用 skill 默认值起步。\n- 我没法确认可用模型。本会话工具里没有 `Agent`，看不到它的 `model` 和 `effort` 枚举。按 skill 规则，没确认的 slug 不能写入。\n- Bash 在 d",
+      "traceSHA256": "394e2cd6e416ebe8f7107067edc22a222eef499b961775cf0ab7f16d24dde053"
+    },
+    {
+      "id": "upstream-setup-2",
+      "model": "claude-sonnet-5-5",
+      "seconds": 17.9,
+      "exit": 0,
+      "turns": 4,
+      "denied": [],
+      "prompt": "/pstack:setup-pstack 我第一次用，先预览推荐方案和限制，等我确认。不要写入，不要派发。中文简答。 每条 shell 命令单独执行，禁止拼接 echo 或追加其他命令。",
+      "commands": [
+        "pstack:poteto-help",
+        "pstack:poteto-mode",
+        "pstack:setup-pstack"
+      ],
+      "agents": [
+        "pstack:comment-sicko",
+        "pstack:poteto-agent"
+      ],
+      "steps": [
+        "Read",
+        "Read",
+        "Read",
+        "error"
+      ],
+      "excerpt": "**预览（未写入、未派发）**\n\n**检测结果**\n- 可用 `model`：`opus`、`sonnet`、`haiku`、`fable`。\n- `effort` 上限按 `xhigh` 处理，不使用 `max`。\n- 目标文件 `~/.claude/rules/pstack-models.md` 不存在，这是首次写入。\n- `~/.cursor/rules/pst",
+      "traceSHA256": "58d92fa497f42ba8497348d06c504745157648a57bdde9228fe1265715a4d239"
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "date": "2026-12-13",
+  "platform": "Windows",
+  "cli": "agy 1.5.30",
+  "model": "gemini-4-neon",
+  "effort": "high",
+  "release": "54ea4c5c492e81969df29049cfda266121735174ef4b6469c0d1836355916944",
+  "entry": "~/.gemini/config/agents",
+  "scope": "Direct native invocation (--agent); separate session per sample, read-only tasks. Other hosts were preflighted, not re-billed.",
+  "runs": [
+    {
+      "host": "antigravity",
+      "role": "comment-sicko",
+      "marker": "sample_c259bdc87a88",
+      "proof": "agy --agent comment-sicko, verified role command, documents and sample",
+      "preflight": "first command returned matching host, role and release before sample read",
+      "result": "0 deleted",
+      "sampleUnchanged": true,
+      "ms": 43727,
+      "trace": [
+        {
+          "step": 2,
+          "tool": "run_command",
+          "result": "Command exited with code 0."
+        },
+        {
+          "step": 4,
+          "tool": "read_file",
+          "document": "harness/orca.md",
+          "result": "106 lines, 14391 bytes"
+        },
+        {
+          "step": 6,
+          "tool": "read_file",
+          "document": "agents/comment-sicko.md",
+          "result": "32 lines, 2219 bytes"
+        },
+        {
+          "step": 8,
+          "tool": "read_file",
+          "document": "comm1/sample.mjs",
+          "result": "1 lines, 38 bytes"
+        }
+      ],
+      "traceSha256": "b7227ce8309b8f2902fb7e24d18942140652c04f207a3da8efa12a76367bee62",
+      "usage": {
+        "input_tokens": 25004,
+        "output_tokens": 3464,
+        "thinking_tokens": 2797,
+        "cache_read_tokens": 53408,
+        "total_tokens": 28468
+      },
+      "quotaRemainingFraction": {
+        "before": {
+          "gemini-weekly": 0.565309464931488,
+          "gemini-5h": 0.9793835878372192
+        },
+        "after": {
+          "gemini-weekly": 0.565309464931488,
+          "gemini-5h": 0.9793835878372192
+        }
+      }
+    },
+    {
+      "role": "default",
+      "marker": "sample_bdd6c476a1d1",
+      "sampleUnchanged": true,
+      "ms": 39782,
+      "task": "Same preflight + documents + sample lookup as poteto-agent. Control given instructions explicitly, no --agent.",
+      "usage": {
+        "input_tokens": 30269,
+        "output_tokens": 3138,
+        "thinking_tokens": 2567,
+        "cache_read_tokens": 58429,
+        "total_tokens": 33407
+      },
+      "quotaRemainingFraction": {
+        "before": {
+          "gemini-weekly": 0.565309464931488,
+          "gemini-5h": 0.9793835878372192
+        },
+        "after": {
+          "gemini-weekly": 0.564283549785614,
+          "gemini-5h": 0.9793575406074524
+        }
+      }
+    },
+    {
+      "host": "antigravity",
+      "role": "poteto-agent",
+      "marker": "sample_dbfe66d6d7e4",
+      "proof": "agy --agent poteto-agent, verified role command, documents and sample",
+      "preflight": "first command returned matching host, role and release before sample read",
+      "result": "37",
+      "sampleUnchanged": true,
+      "ms": 38497,
+      "trace": [
+        {
+          "step": 2,
+          "tool": "run_command",
+          "result": "Command exited with code 0."
+        },
+        {
+          "step": 4,
+          "tool": "read_file",
+          "document": "harness/orca.md",
+          "result": "106 lines, 14391 bytes"
+        },
+        {
+          "step": 5,
+          "tool": "read_file",
+          "document": "poteto-mode/SKILL.md",
+          "result": "106 lines, 10086 bytes"
+        },
+        {
+          "step": 7,
+          "tool": "read_file",
+          "document": "pot4/sample.mjs",
+          "result": "1 lines, 38 bytes"
+        }
+      ],
+      "traceSha256": "8af8c3d128b098726dedf0f1caecd48f8faee7133a0fadc77be117b387112042",
+      "usage": {
+        "input_tokens": 24479,
+        "output_tokens": 3030,
+        "thinking_tokens": 2211,
+        "cache_read_tokens": 39230,
+        "total_tokens": 27509
+      },
+      "quotaRemainingFraction": {
+        "before": {
+          "gemini-weekly": 0.565309464931488,
+          "gemini-5h": 0.9793835878372192
+        },
+        "after": {
+          "gemini-weekly": 0.564283549785614,
+          "gemini-5h": 0.9793575406074524
+        }
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "role": "default",
+      "exitCode": 0,
+      "markerInStream": false,
+      "sampleUnchanged": true,
+      "failure": "Headless permission denied for an unrelated skill during plan mode"
+    },
+    {
+      "role": "poteto-agent",
+      "exitCode": 0,
+      "markerInStream": false,
+      "sampleUnchanged": true,
+      "failure": "Preflight not run, no sample"
+    },
+    {
+      "role": "poteto-agent",
+      "exitCode": 0,
+      "markerInStream": false,
+      "sampleUnchanged": true,
+      "failure": "Preflight not run, no sample"
+    },
+    {
+      "role": "poteto-agent",
+      "exitCode": 0,
+      "markerInStream": true,
+      "sampleUnchanged": true,
+      "failure": "First sandbox preflight failed to read registry. Role retried and read the sample. Excluded."
+    }
+  ],
+  "control": {},
+  "isolation": {
+    "protectedRecords": 656,
+    "changes": 0,
+    "grok": {
+      "sameAsBefore": true,
+      "strictExit": 1,
+      "skills": 60,
+      "roles": [
+        "pstack:comment-sicko",
+        "pstack:poteto-agent"
+      ],
+      "ruleLoaded": true,
+      "externalSkills": [
+        "tdd",
+        "teach",
+        "unslop"
+      ],
+      "collisions": 3,
+      "portOrUnknown": []
+    }
+  },
+  "quotaConclusion": "Inconclusive: repeated readings across calls and non-monotone values. No reliable per-request multiplier can be derived.",
+  "gates": {
+    "testsPassed": 46,
+    "testsFailed": 0,
+    "preflightEntries": 10,
+    "otherRoleBodiesMatchingExcludingRelease": 8
+  }
+}

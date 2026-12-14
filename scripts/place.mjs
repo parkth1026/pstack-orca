@@ -1,27 +1,32 @@
 #!/usr/bin/env node
 // Runs the plugin's commands without Orca.
-import { agentRoots, install, status, summarize, uninstall } from '../skill-placement.mjs'
+import { agentRoots, install, status, summarize, summarizeImpact, uninstall } from '../skill-placement.mjs'
 
 const USAGE = `Usage: node scripts/place.mjs <install|uninstall|status> [--dry-run] [--json] [--home <dir>] [--agent <name>]...
 --agent: install gives first stubs to the named agents alone and still updates every agent that has stubs;
          uninstall and status handle the named agents alone.`
-const commands = new Map([['install', install], ['uninstall', uninstall], ['status', status]])
+const commands = new Map([
+  ['install', install],
+  ['uninstall', uninstall],
+  ['status', status],
+])
 
 function fail(message) {
-  console.error(`${message}\n${USAGE}`)
+  if (json) console.log(JSON.stringify({ error: message, usage: USAGE }))
+  else console.error(`${message}\n${USAGE}`)
   process.exit(1)
 }
 
 const [command, ...rest] = process.argv.slice(2)
+const json = rest.includes('--json')
 const run = commands.get(command)
 if (!run) fail(`Unknown command: ${command ?? '(none)'}`)
 
 const options = {}
-let json = false
 for (let index = 0; index < rest.length; index += 1) {
   const flag = rest[index]
   if (flag === '--dry-run') options.dryRun = true
-  else if (flag === '--json') json = true
+  else if (flag === '--json') continue
   else if (flag === '--home') {
     const value = rest[(index += 1)]
     // Why: a missing value must never fall back to the real home folder.
@@ -36,5 +41,14 @@ for (let index = 0; index < rest.length; index += 1) {
   } else fail(`Unknown option: ${flag}`)
 }
 
-const result = run(options)
-console.log(json ? JSON.stringify(result, null, 2) : summarize(result))
+try {
+  if (!json && !options.dryRun) options.onImpact = impact => console.log(summarizeImpact(impact))
+  const result = run(options)
+  console.log(json ? JSON.stringify(result, null, 2) : summarize(result, { includeImpact: !!options.dryRun }))
+  if (result.agents.some((a) => a.skipped?.length) || result.roles?.some((r) => r.skipped?.length))
+    process.exitCode = 1
+} catch (error) {
+  if (json) console.log(JSON.stringify({ error: error.message }))
+  else console.error(error.message)
+  process.exitCode = 1
+}

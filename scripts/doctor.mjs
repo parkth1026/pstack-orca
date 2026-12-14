@@ -2,15 +2,32 @@
 // Checks an install without writing: each stub must point at a pstack home that has its skill, carry the installed version,
 // and hold what the installer would write now from the pstack home it names, and the installed Orca adapter must match
 // what this checkout ships. A marker the installer did not write is reported too.
+import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { agentRoots, placedSkillName, pstackHome, sourceSkillName, stubFiles, stubMarker, unreadableMarker } from '../skill-placement.mjs'
+import {
+  agentRoots,
+  nativeRoleCount,
+  nativeRoleStatus,
+  pstackHome,
+  recovery,
+  registry,
+  sharedConflicts,
+  stubFiles,
+  stubMarker,
+  unreadableMarker,
+} from '../skill-placement.mjs'
+
+import { managedPath } from '../runtime/integrity.mjs'
+import { executionMode } from '../runtime/execution.mjs'
+import { claudeStartup, startupHint } from '../claude-settings.mjs'
+import { checkDir, digest, kind, verifyRelease, readOptional } from '../deployment.mjs'
 
 const TREE = join(dirname(fileURLToPath(import.meta.url)), '..', 'tree')
 const ADAPTER = join('docs', 'harness', 'orca.md')
 const USAGE = 'Usage: node scripts/doctor.mjs --home <dir>'
-const MARKER = '.pstack-orca.json'
+const MARKER = '.parkth1026-pstack-orca.json'
 const SHOWN = 5
 
 // Why 2: exit code 1 means a broken, stale or outdated stub, or an unreadable marker.
@@ -40,7 +57,8 @@ function pointedAt(dir) {
 function broken(pointed, skill) {
   if (!pointed) return 'names no pstack home'
   if (!isFolder(pointed)) return `points at ${pointed}, which does not exist`
-  if (attempt(() => statSync(join(pointed, 'skills', skill, 'SKILL.md')).isFile()) !== true) return `${pointed} does not have this skill`
+  if (attempt(() => statSync(join(pointed, 'skills', skill, 'SKILL.md')).isFile()) !== true)
+    return `${pointed} does not have this skill`
   return null
 }
 
@@ -67,18 +85,68 @@ function outdated(dir, skill, pointed, shape, named) {
   for (const [file, want] of Object.entries(expected)) {
     const have = attempt(() => readFileSync(join(dir, file), 'utf8')) ?? null
     if (have === want) continue
-    reasons.push(want === null ? `${file} should not be there` : have === null ? `${file} is missing` : `${file} differs from what the installer writes`)
+    reasons.push(
+      want === null
+        ? `${file} should not be there`
+        : have === null
+          ? `${file} is missing`
+          : `${file} differs from what the installer writes`,
+    )
   }
   return reasons.join(' and ') || null
 }
 
 // Why no default: a check must never land on the real home folder by accident.
 const [flag, value, ...extra] = process.argv.slice(2)
-if (flag !== '--home' || !value || value.startsWith('-') || extra.length) fail('--home needs a folder, and is the only option')
+if (flag !== '--home' || !value || value.startsWith('-') || extra.length)
+  fail('--home needs a folder, and is the only option')
 const home = resolve(value)
 if (!isFolder(home)) fail(`Not a folder: ${home}`)
 
-const target = pstackHome(home)
+const state = registry(home)
+const base = pstackHome(home)
+const target = state.release ? join(base, 'releases', state.release) : base
+let issues = 0
+function issue(text) {
+  console.log(text)
+  issues++
+}
+if (!state.hosts.length) issue('No active private installation.')
+if (kind(join(base, '.install.lock')) !== 'none') issue('Deployment or configuration lock present.')
+if (state.hosts.length) {
+  try {
+    verifyRelease(target, state.release)
+    const modelFile = join(base, 'config/pstack-models.md')
+    checkDir(dirname(modelFile))
+    for (const agent of state.hosts) {
+      const mode = executionMode(agent)
+      console.log(`${agent}: mode ${mode}.${mode.endsWith('-native') ? ' No setup required.' : ''}`)
+    }
+    console.log('Host loading, execution and delegation were not checked.')
+    if (kind(modelFile) === 'none') console.log('Orca catalog: no model settings saved.')
+    else {
+      const cli = join(target, 'runtime/models.mjs')
+      if (digest(readFileSync(cli)) !== digest(readFileSync(join(TREE, '../runtime/models.mjs'))))
+        issue('Models: different runtime version, validation skipped.')
+      else {
+        const read = spawnSync(process.execPath, [cli, 'read'], {
+          encoding: 'utf8',
+          timeout: 10000,
+          windowsHide: true,
+        })
+        if (read.status !== 0) issue('Models: configuration rejected.')
+        else console.log('Models: valid private configuration.')
+      }
+    }
+  } catch (error) {
+    issue(error.message)
+  }
+}
+const shared = sharedConflicts(home, readdirSync(join(TREE, 'skills')))
+if (shared.length)
+  issue('Shared or legacy entries: ' + shared.length + '. Run scripts/legacy-audit.mjs before migration.')
+const wanted =
+  state.hosts.length && kind(join(target, 'skills')) === 'dir' ? readdirSync(join(target, 'skills')) : []
 const installed = clean(attempt(() => readFileSync(join(target, 'VERSION'), 'utf8')))
 console.log(`pstack home: ${target} (${installed.split('\n')[0] || 'no VERSION'})`)
 const norm = (text) => (typeof text === 'string' ? text.replace(/\r\n/g, '\n') : undefined)
@@ -94,13 +162,40 @@ if (installed) {
     console.log('adapter: docs/harness/orca.md differs from what this checkout ships')
   }
 }
-// The names a marker with no `skill` can stand for, as in the installer.
-const copySkills = (attempt(() => readdirSync(join(target, 'skills'))) ?? []).map(placedSkillName)
-const listed = (names) => names.slice(0, SHOWN).join(', ') + (names.length > SHOWN ? `, +${names.length - SHOWN} more` : '')
+const listed = (names) =>
+  names.slice(0, SHOWN).join(', ') + (names.length > SHOWN ? `, +${names.length - SHOWN} more` : '')
 
 let bad = 0
 let unreadable = 0
 for (const { agent, skills: root, ...shape } of agentRoots(home)) {
+  if (!state.hosts.includes(agent)) {
+    console.log(agent + ': not registered')
+    continue
+  }
+  const managed = state.entries[agent]
+  checkDir(root)
+  const changed = []
+  for (const [key, hash] of Object.entries(managed.files)) {
+    const file = managedPath(agent, managed.root, key)
+    checkDir(dirname(file))
+    const actual = readOptional(file)
+    if (!actual || digest(actual) !== hash) changed.push(file)
+  }
+  if (changed.length) issue(agent + ': missing or modified inventory: ' + listed(changed))
+  const roles = attempt(() => nativeRoleStatus(agent, managed, target))
+  if (roles === undefined) issue(agent + ': cannot render roles from installed release')
+  for (const [name, problem] of Object.entries(roles?.issues ?? {})) {
+    issue(agent + ': native role ' + name + ' (' + problem + ') ' + roles.paths[name])
+  }
+  const roleCount = roles === undefined ? 'native roles unknown' : nativeRoleCount(roles)
+  if (agent === 'claude') {
+    const manifest = join(managed.root, '.claude-plugin/plugin.json')
+    if (attempt(() => JSON.parse(readFileSync(manifest, 'utf8')).name) !== 'pstack-orca')
+      issue('Claude plugin manifest missing or invalid: ' + manifest)
+    const startup = claudeStartup(home, managed.root)
+    if (startup.registered) console.log(startupHint(startup))
+    else issue(startupHint(startup))
+  }
   const counts = { broken: 0, stale: 0, outdated: 0 }
   const found = new Map()
   const note = (kind, reason, skill) => {
@@ -110,32 +205,50 @@ for (const { agent, skills: root, ...shape } of agentRoots(home)) {
   }
   const entries = isFolder(root) ? readdirSync(root) : []
   // Why the installer's own test: a link the user made, or a stub they copied under another name, is never counted as a stub.
-  const markers = new Map(entries.map((name) => [name, stubMarker(join(root, name), copySkills)]).filter(([, marker]) => marker))
+  const markers = new Map(
+    entries.map((name) => [name, stubMarker(join(root, name))]).filter(([, marker]) => marker),
+  )
   const names = [...markers.keys()]
   // Why apart: the installer takes such a folder as the user's, so running it again changes nothing.
   const strange = entries.filter((name) => unreadableMarker(join(root, name)))
+  const missing = wanted.filter((s) => !markers.has(s))
+  if (missing.length) issue(agent + ': missing or foreign skills: ' + listed(missing) + ' under ' + root)
   for (const skill of names) {
+    const marker = markers.get(skill)
+    if (
+      marker.release !== state.release ||
+      marker.agent !== agent ||
+      !managed.files['skills/' + skill + '/' + MARKER]
+    )
+      issue(agent + ': wrong release or owner: ' + join(root, skill))
     const dir = join(root, skill)
     const pointed = pointedAt(dir)
-    const srcSkill = markers.get(skill)?.sourceSkill || sourceSkillName(skill)
-    const why = broken(pointed, srcSkill)
+    const why = pointed && resolve(pointed) !== target ? 'unexpected release path' : broken(pointed, skill)
     note('broken', why, skill)
-    note('stale', stale(clean(attempt(() => JSON.parse(readFileSync(join(dir, MARKER), 'utf8')).version)), installed), skill)
+    note(
+      'stale',
+      stale(clean(attempt(() => JSON.parse(readFileSync(join(dir, MARKER), 'utf8')).version)), installed),
+      skill,
+    )
     // Why not when broken: that reason already covers the stub, and it has no pstack home to build from.
-    if (!why) note('outdated', outdated(dir, srcSkill, pointed, shape, 'skill' in markers.get(skill)), skill)
+    if (!why)
+      note('outdated', outdated(dir, skill, pointed, { ...shape, agent }, 'skill' in markers.get(skill)), skill)
   }
   bad += counts.broken + counts.stale + counts.outdated
   unreadable += strange.length
   const also = strange.length ? `, ${strange.length} unreadable marker${strange.length > 1 ? 's' : ''}` : ''
-  console.log(`${agent}: ${names.length} stubs, ${counts.broken} broken, ${counts.stale} stale, ${counts.outdated} outdated${also}`)
+  console.log(
+    `${agent}: ${names.length} stubs, ${counts.broken} broken, ${counts.stale} stale, ${counts.outdated} outdated${also}, ${roleCount}`,
+  )
   // Why capped: one changed VERSION makes every stub stale, and sixty names say nothing the count does not.
   for (const [problem, skills] of found) {
     const all = skills.length === names.length && names.length > 1
-    console.log(`  ${problem}: ${all ? `all ${names.length}` : listed(skills)}`)
+    console.log(`  ${problem}: ${all ? `all ${names.length}` : listed(skills)} under ${root}`)
   }
-  if (strange.length) console.log(`  unreadable marker, ${MARKER} is not one the installer writes: ${listed(strange)}`)
+  if (strange.length)
+    console.log(`  unreadable marker, ${MARKER} is not one the installer writes: ${listed(strange)}`)
 }
-if (bad) console.log('Run the installer again to fix broken, stale or outdated stubs.')
-if (adapterOutdated) console.log('Run the installer again to update docs/harness/orca.md.')
-if (unreadable) console.log('Check or delete each folder with an unreadable marker. The installer takes it as yours and leaves it alone.')
-if (bad || unreadable || adapterOutdated) process.exitCode = 1
+if (bad || unreadable || adapterOutdated || issues) console.log(recovery)
+if (unreadable)
+  console.log('Check each folder with an unreadable marker. The installer takes it as yours and leaves it alone.')
+if (bad || unreadable || adapterOutdated || issues) process.exitCode = 1

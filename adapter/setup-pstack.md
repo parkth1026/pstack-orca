@@ -1,0 +1,41 @@
+## Standalone hosts
+
+If the entry check returned `codex-native`, `claude-native` or `antigravity-native`, explain that native roles inherit the parent session model and effort. Change these in the host. No setup is required. Give the matching task command with a goal and acceptance check.
+
+- Codex uses `$poteto-mode`.
+- Start `claude` and use `/pstack-orca:poteto-mode`.
+- Antigravity CLI uses `/poteto-mode`.
+
+Stop here in native mode without querying a catalog or reading or writing settings. The remaining instructions apply only to `orca` and `catalog`.
+
+## Check or preview
+
+Use the user's language. Run `node "<pstack>/runtime/models.mjs" setup <actual-host>` from the task directory. Append `small`, `medium` or `large` if requested. Existing Orca choices win. On first use the runtime reads compatible fields from official Cursor and Claude rules. It recommends replacements for missing or incompatible fields. Show sources, differences, warnings and the actual routes. The default budget when none exists is medium. The runtime never writes official rules. No model call is needed.
+
+- `choose-source` — Show the conflicting values. Ask once which source takes priority. Rerun setup with `cursor` or `claude` as the mode. Use nonconflicting fields from both.
+- `needs-attention` — Keep the saved table. Group `unavailable` by cause. List each affected role, seat number, saved choice and reason. Distinguish a missing backup judge from a blocked panel. Show which routes still work. Offer to restore the host and retry, keep the settings, or use **Customize** with the verified `alternatives`. Change only the seats the user selects. A replacement judge still needs a different vendor from the parent. Never treat this result as a successful check or a proposal to save.
+- `unchanged` — Say the current budget and how many roles passed. Relay any warnings. Skip confirmation and writing. Offer the next task command. Stop unless the user requested edits.
+- `preview` — Give the budget and a short table in one message. Group identical choices, cover all nine roles, and name the target, model, effort and seat count. Distinguish parallel seats from the ordered judge pool, where only one judge runs. Include any warnings. Explain that shared fields follow future official edits. Only Orca differences and references are saved. A disabled judge pool blocks Arena alone. Do not show tokens or the full catalog.
+- Error — Name the failing route or host and a specific recovery step. Keep the file intact. For an unavailable choice, use `node "<pstack>/runtime/models.mjs" read` to keep the other roles and offer a replacement from the live catalog. Never reset a user's table automatically.
+
+If a catalog is unavailable during first setup, name the skipped host and tell the user how to retry. Continue with the remaining verified models. For parallel seats, show each alias's actual host and model. If seats share a model, state how many and offer **Customize** to select different models. Keep the requested seat count and order.
+
+## One confirmation
+
+Offer **Use this plan**, **Change budget**, **Customize** and **Cancel**. The default preview is the budget choice. Do not ask about each role. If the user requested a preview only, stop there. A different budget or custom selection needs a fresh preview. Cancel leaves settings untouched.
+
+| Budget | Main tasks and judges | Parallel work and reviewers |
+| --- | --- | --- |
+| small | medium | low |
+| medium (recommended) | high | medium |
+| large | xhigh | high |
+
+These are effort ceilings. The preview shows the actual values. Existing choices stay in place. Changing the budget adjusts explicit efforts. Entries without effort keep their host defaults. A judge must be from a different vendor than the actual parent model. If no eligible judge exists, explain the Arena limitation before any fan-out.
+
+For **Customize** only, start from the resolved roles and budget, never from reference markers. Ask only about the requested changes. Use the adapter's catalog commands for the affected models. Supply the complete UTF-8 table on stdin to `node "<pstack>/runtime/models.mjs" setup <actual-host> custom`. Keep `# defaults: 3`, the matching budget line (for example `# budget: medium (high)`) and all nine labels. Each line has `label: agent model effort` with comma-separated entries for panels. Keep at least two Arena runners. Aliases cannot judge. Keep the exact input for confirmation.
+
+## Save and check
+
+After explicit acceptance, run `node "<pstack>/runtime/models.mjs" setup <actual-host> <mode> --confirm <token>`. Use the returned mode and token from the accepted preview. For custom, send the same bytes on stdin. The runtime repeats discovery, checks the proposal against the original revision, writes atomically, then reads back. On conflict preview again and ask only about the changed proposal. Never force a write.
+
+Report success only for `saved` or `unchanged` with matching release, sha256 and roles. Distinguish catalog validation from a live task. Finish with `/poteto-mode <goal and acceptance check>` or `/pstack-orca:poteto-mode` in Claude Code. Project verification is optional. Mention `/create-verification-skill` or `/create-formal-verification-skill` only when relevant, without adding setup questions.

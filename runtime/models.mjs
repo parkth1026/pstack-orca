@@ -1,0 +1,565 @@
+import { execFileSync } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { basename, dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { executionMode, nativeHosts, supportedHosts as hosts } from './execution.mjs'
+import { officialRules, mapModel } from './shared.mjs'
+
+const aliases = ['auto', 'inherit-parent']
+const panels = ['arena runners', 'arena cross-judge pool', 'interrogate reviewers']
+const parallelPanels = panels.filter(label => label !== 'arena cross-judge pool')
+const labels = [
+  ...panels,
+  'feature, refactoring',
+  'bug-fix',
+  'perf-issue',
+  'hillclimb',
+  'judgment and prose',
+  'swarm workers',
+]
+const efforts = ['low', 'medium', 'high', 'xhigh']
+const budgets = { small: 'medium', medium: 'high', large: 'xhigh' }
+const digest = /^[a-f0-9]{64}$/
+
+const source = fileURLToPath(import.meta.url)
+const version = dirname(dirname(source))
+const release = basename(version)
+const root = dirname(dirname(version))
+const registry = join(root, '.hosts.json')
+const lock = join(root, '.install.lock')
+const directory = join(root, 'config')
+const config = join(directory, 'pstack-models.md')
+
+function check(ok, message) {
+  if (!ok) throw new Error(message)
+}
+
+function present(path, type = 'file') {
+  const stat = lstatSync(path, { throwIfNoEntry: false })
+  if (!stat) return false
+  check(type === 'dir' ? stat.isDirectory() : stat.isFile() && stat.nlink === 1, 'Unsafe path: ' + path)
+  return true
+}
+
+function registration(writing = false) {
+  check(
+    basename(root) === '.parkth1026-pstack-orca' &&
+      digest.test(release) &&
+      source === join(root, 'releases', release, 'runtime', 'models.mjs') &&
+      !relative(source, resolve(process.argv[1])),
+    'Unsafe runtime path',
+  )
+  for (const path of [root, dirname(version), version, dirname(source)]) {
+    check(present(path, 'dir'), 'Missing release directory')
+  }
+  check(present(source) && present(registry), 'Missing registration')
+  if (!writing) check(!present(lock), 'Installation locked')
+  const state = JSON.parse(readFileSync(registry, 'utf8'))
+  check(
+    state.owner === 'parkth1026/pstack-orca' &&
+      state.release === release &&
+      Array.isArray(state.hosts) &&
+      state.hosts.length > 0 &&
+      state.hosts.every((id) => hosts.includes(id)),
+    'Invalid registration or inactive release',
+  )
+  return state.hosts
+}
+
+function allowedModel(id) {
+  return typeof id === 'string' && /^[\w][\w.:+-]*(\/[\w][\w.:+-]*)*$/.test(id) && !/grok|cursor|x-?ai/i.test(id)
+}
+
+function entry(value) {
+  const parts = value.split(/\s+/)
+  const [target, model, effort] = parts
+  check(
+    aliases.includes(target)
+      ? parts.length === 1
+      : hosts.includes(target) &&
+          parts.length <= 3 &&
+          (!model || allowedModel(model)) &&
+          (!effort || efforts.includes(effort)),
+    'Invalid role value',
+  )
+  return parts.join(' ')
+}
+
+const judgePool = 'arena cross-judge pool'
+const official = () => officialRules(dirname(root), labels, budgets)
+
+function role(label, values) {
+  if (label === judgePool && values.length === 1 && values[0] === 'disabled') return []
+  const choices = values.map(entry)
+  check(panels.includes(label) || choices.length === 1, 'Invalid role list')
+  if (label === 'arena runners') check(choices.length >= 2, 'Invalid runner count')
+  if (label === judgePool) check(!choices.some(v => aliases.includes(v)), 'Invalid judge')
+  return choices
+}
+
+function fromRule(rules, catalog, label, source) {
+  const raw = rules.fields[label][source]
+  check(raw, 'Missing or invalid field')
+  if (label === 'budget') return raw
+  const values = raw.split(',').map(v => mapModel(source, v.trim(), catalog))
+  return role(label, values)
+}
+
+function parse(data, shared) {
+  const markdown = new TextDecoder('utf-8', { fatal: true }).decode(data)
+  const roles = {}
+  const sources = {}
+  const warnings = []
+  function linked(label, source) {
+    check(shared && ['cursor', 'claude'].includes(source), 'Invalid reference')
+    sources[label] = source
+    try {
+      return fromRule(shared.rules, shared.catalog, label, source)
+    } catch (error) {
+      warnings.push(source + ' ' + label + ': ' + error.message + '. Run setup-pstack.')
+      return label === 'budget' ? 'unavailable' : []
+    }
+  }
+  let budget, defaults
+  for (const line of markdown.split(/\r?\n/).map((s) => s.trim())) {
+    if (!line) continue
+    if (line.startsWith('#')) {
+      if (/^#\s*defaults\b/i.test(line)) {
+        check(!defaults && line === '# defaults: 3', 'Invalid defaults')
+        defaults = true
+      } else if (/^#\s*budget\b/i.test(line)) {
+        const label = line.split(' ')[2]
+        if (line.startsWith('# budget: @')) {
+          check(!budget, 'Invalid budget')
+          budget = linked('budget', line.slice(11))
+          continue
+        }
+        check(
+          !budget && Object.hasOwn(budgets, label) && line === '# budget: ' + label + ' (' + budgets[label] + ')',
+          'Invalid budget',
+        )
+        budget = label
+      }
+      continue
+    }
+    const split = line.indexOf(':')
+    const label = line.slice(0, split)
+    check(split > 0 && labels.includes(label) && !roles[label], 'Invalid or duplicate role')
+    const raw = line.slice(split + 1).trim()
+    roles[label] = raw.startsWith('@')
+      ? linked(label, raw.slice(1))
+      : role(label, raw.split(',').map(value => value.trim()))
+  }
+  check(defaults && budget && labels.every((label) => roles[label]), 'Invalid or incomplete settings')
+  const hash = createHash('sha256').update(data)
+  if (Object.keys(sources).length) {
+    hash.update(JSON.stringify([budget, roles]))
+    return { sha256: hash.digest('hex'), markdown, budget, roles, sources, warnings }
+  }
+  return { sha256: hash.digest('hex'), markdown, budget, roles }
+}
+
+function read() {
+  if (!present(directory, 'dir') || !present(config)) return { sha256: 'missing', markdown: null }
+  const data = readFileSync(config)
+  if (!data.includes('@cursor') && !data.includes('@claude')) return parse(data)
+  return parse(data, { rules: official(), catalog: discovery(registration(true)) })
+}
+
+function write(expected, data, registered, shared) {
+  const next = parse(data, shared)
+  const fd = openSync(lock, 'wx', 0o600)
+  const temp = join(directory, randomUUID() + '.tmp')
+  try {
+    const current = registration(true)
+    if (registered) check(current.join() === registered.join(), 'Registration changed. Preview again.')
+    if (!present(directory, 'dir')) mkdirSync(directory, { mode: 0o700 })
+    writeFileSync(temp, data, { flag: 'wx', mode: 0o600 })
+    try {
+      if (shared) check(official().revision === shared.rules.revision, 'Configuration changed. Preview again.')
+      check(read().sha256 === expected, 'Configuration changed. Read again.')
+      renameSync(temp, config)
+    } catch (error) {
+      unlinkSync(temp)
+      throw error
+    }
+    return next
+  } finally {
+    closeSync(fd)
+    unlinkSync(lock)
+  }
+}
+
+function query(...args) {
+  const cli =
+    process.env.ORCA_CLI_COMMAND ||
+    (process.env.ORCA_DEV_REPO_ROOT
+      ? 'orca-dev'
+      : process.platform === 'linux' && !process.env.ORCA_TERMINAL_HANDLE
+        ? 'orca-ide'
+        : 'orca')
+  let output
+  let failed = false
+  try {
+    output = execFileSync(cli, ['agent', ...args, '--worktree', 'current', '--json'], {
+      encoding: 'utf8',
+      timeout: 30000,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch (error) {
+    failed = true
+    output = error.stdout
+    check(output, error.code ? 'Orca unavailable: ' + error.code : 'Orca unavailable')
+  }
+  let result
+  try {
+    result = JSON.parse(output)
+  } catch {
+    throw new Error('Invalid Orca response')
+  }
+  const code = result?.error?.code
+  check(!failed && result?.ok === true, typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : 'Orca unavailable')
+  return result.result
+}
+
+function discovery(registered, actual) {
+  if (actual !== undefined) check(registered.includes(actual), 'Host unavailable')
+  const { agents } = query('installed')
+  const targets = hosts.filter(id => id !== 'zcode' && registered.includes(id) && agents.some(a => a.id === id))
+  const cache = new Map()
+  const failures = new Map()
+  function candidates(agent) {
+    check(targets.includes(agent), 'Host unavailable in Orca: ' + agent)
+    if (!cache.has(agent)) {
+      try {
+        const catalog = query('models', '--agent', agent)
+        check(catalog?.agent === agent && Array.isArray(catalog.models) &&
+          catalog.models.every(m => typeof m?.id === 'string' &&
+            (m.efforts == null || Array.isArray(m.efforts) && m.efforts.every(e => typeof e?.value === 'string'))),
+          'Invalid model catalog')
+        check(catalog.models.length, 'Empty model catalog')
+        cache.set(agent, catalog.models)
+      } catch (error) {
+        failures.set(agent, agent + ': ' + error.message)
+        cache.set(agent, [])
+      }
+    }
+    return cache.get(agent)
+  }
+  function models(agent) {
+    const result = candidates(agent)
+    check(!failures.has(agent), failures.get(agent))
+    return result
+  }
+  function resolveChoice(choice) {
+    const [target, model, effort = null] = choice.split(' ')
+    const agent = aliases.includes(target) ? actual : target
+    const matches = models(agent).filter(m => model ? m.id === model : m.isDefault === true)
+    check(matches.length === 1 && allowedModel(matches[0].id), choice + ': Model unavailable or invalid default')
+    if (effort) check(matches[0].efforts?.some(e => e.value === effort), choice + ': Unsupported effort')
+    return { agent, model: matches[0].id, effort }
+  }
+  return { targets, models, candidates, resolveChoice, failures }
+}
+
+function route(registered, actual, label, target, model = null, effort = null) {
+  const settings = read()
+  check(settings.roles, 'Run setup-pstack before dispatch')
+  const choice = [target, model, effort].filter(v => v !== null).join(' ')
+  const choices = label ? settings.roles[label] : Object.values(settings.roles).flat()
+  check(choices?.includes(choice), 'Route not configured' + (label ? ' for ' + label : ''))
+  if (label === judgePool) check(!aliases.includes(choice), 'Invalid judge')
+  const result = discovery(registered, actual).resolveChoice(choice)
+  const current = registration()
+  check(
+    [actual, result.agent].every(id => current.includes(id)) && read().sha256 === settings.sha256,
+    'Configuration changed',
+  )
+  return { ...result, release, sha256: settings.sha256 }
+}
+
+const preferred = {
+  codex: 'gpt-6.3-astra',
+  claude: 'claude-sonnet-5-5',
+  antigravity: 'gemini-4-neon',
+  omp: 'deepseek/deepseek-flash',
+}
+
+function vendor(id) {
+  const name = id.split('/').at(-1)
+  if (/^gpt-/.test(name)) return 'OpenAI'
+  if (/^claude-/.test(name)) return 'Anthropic'
+  if (/^gemini-/.test(name)) return 'Google'
+  if (/^deepseek-/.test(name)) return 'DeepSeek'
+  return null
+}
+
+function level(model, ceiling) {
+  if (!model.efforts?.length) return null
+  return efforts.slice(0, efforts.indexOf(ceiling) + 1).findLast(v => model.efforts.some(e => e.value === v))
+}
+
+function optionsFor(catalog, core, parallel) {
+  const options = []
+  for (const agent of catalog.targets) {
+    const list = catalog.candidates(agent)
+    const exact = list.filter(m => m.id === preferred[agent])
+    const matches = exact.length ? exact : list.filter(m => m.isDefault === true)
+    if (matches.length !== 1 || !allowedModel(matches[0].id) ||
+        list.filter(m => m.id === matches[0].id).length !== 1) continue
+    const model = matches[0]
+    const primary = level(model, core)
+    const worker = level(model, parallel)
+    if (primary === undefined || worker === undefined) continue
+    const base = agent + ' ' + model.id
+    options.push({
+      agent, vendor: vendor(model.id),
+      core: primary ? base + ' ' + primary : base,
+      parallel: worker ? base + ' ' + worker : base,
+    })
+  }
+  return options
+}
+
+function recommend(catalog, core, parallel) {
+  const options = optionsFor(catalog, core, parallel)
+  check(options.length, ['No supported model for this budget. Check installation and efforts or choose custom.',
+    ...catalog.failures.values()].join(' '))
+  const first = options[0]
+  const second = options.find(o => o.vendor && o.vendor !== first.vendor) ?? options[1] ?? first
+  const runners = [first.parallel, second.parallel]
+  const judges = []
+  for (const agent of ['antigravity', 'claude', 'codex', 'omp']) {
+    const candidate = options.find(o => o.agent === agent)
+    if (candidate?.vendor && !judges.some(j => j.vendor === candidate.vendor)) judges.push(candidate)
+  }
+  return {
+    'feature, refactoring': [first.core],
+    'bug-fix': [first.core],
+    'perf-issue': [first.core],
+    hillclimb: [first.core],
+    'judgment and prose': [first.core],
+    'arena runners': runners,
+    'arena cross-judge pool': judges.slice(0, 2).map(j => j.core),
+    'swarm workers': [first.parallel],
+    'interrogate reviewers': runners,
+  }
+}
+
+function proposal(catalog, current, mode) {
+  if (mode === 'custom') return parse(readFileSync(0))
+  const budget = mode ?? current.budget ?? 'medium'
+  check(Object.hasOwn(budgets, budget), 'Invalid budget')
+  if (budget === current.budget) return current
+  const core = budgets[budget]
+  const parallel = efforts[efforts.indexOf(core) - 1]
+  if (!current.roles) {
+    const roles = recommend(catalog, core, parallel)
+    const lines = Object.entries(roles).map(([label, choices]) => label + ': ' + (choices.join(', ') || 'disabled'))
+    return parse(Buffer.from(['# defaults: 3', '# budget: ' + budget + ' (' + core + ')', ...lines, ''].join('\n')))
+  }
+  const text = current.markdown.replace(/[^\r\n]+/g, line => {
+    if (line.trim().startsWith('# budget:')) return '# budget: ' + budget + ' (' + core + ')'
+    if (!line.trim() || line.trim().startsWith('#')) return line
+    const label = line.slice(0, line.indexOf(':')).trim()
+    const ceiling = ['swarm workers', 'arena runners', 'interrogate reviewers'].includes(label) ? parallel : core
+    const values = current.roles[label].map(choice => {
+      const [agent, id, effort] = choice.split(' ')
+      if (!effort) return choice
+      const model = catalog.models(agent).find(m => m.id === id)
+      const next = model && level(model, ceiling)
+      check(next, choice + ': No supported effort for this budget')
+      return agent + ' ' + id + ' ' + next
+    })
+    return label + ': ' + (values.join(', ') || 'disabled')
+  })
+  return parse(Buffer.from(text))
+}
+
+function plan(shared, current, mode) {
+  const { rules, catalog } = shared
+  const warnings = [...rules.warnings]
+  const differences = []
+  const conflicts = []
+  const sources = {}
+  const refs = {}
+  const preferredSource = ['cursor', 'claude'].includes(mode) ? mode : null
+  const custom = mode === 'custom'
+  const budget = preferredSource || custom ? undefined : mode
+  if (budget) check(Object.hasOwn(budgets, budget), 'Invalid budget')
+  const repair = !!current.warnings?.length
+  for (const [label, values] of Object.entries(rules.fields)) {
+    const existing = label === 'budget' ? current.budget : current.roles?.[label]
+    const linked = current.sources?.[label]
+    if (existing && !linked) {
+      sources[label] = 'orca'
+      if (Object.values(values).some(raw => raw !== (label === 'budget' ? existing : existing.join(', '))))
+        differences.push(label)
+      continue
+    }
+    if (!linked && !preferredSource && !custom && new Set(Object.values(values)).size > 1) {
+      conflicts.push(label)
+      continue
+    }
+    const source = linked || (values[preferredSource] ? preferredSource : Object.keys(values)[0])
+    if (!source) continue
+    try {
+      const value = fromRule(rules, catalog, label, source)
+      if (label !== 'budget') {
+        for (const choice of value) catalog.resolveChoice(choice)
+      }
+      if (label === 'budget' && budget && value !== budget) continue
+      refs[label] = { source, value }
+      sources[label] = source
+    } catch (error) {
+      warnings.push(source + ' ' + label + ': ' + (values[source] ?? 'missing') + ' (' + error.message + '). Review replacement.')
+    }
+  }
+  if (conflicts.length) return { state: 'choose-source', conflicts, choices: Object.fromEntries(
+    conflicts.map(label => [label, rules.fields[label]])), warnings }
+  const selected = budget ?? refs.budget?.value ?? (current.budget === 'unavailable' ? 'medium' : current.budget)
+  const base = custom ? proposal(catalog, current, 'custom')
+    : proposal(catalog, repair ? {} : current, selected)
+  const info = { sources, differences, warnings }
+  if (base === current && !repair) return { ...info, next: current }
+  const lines = ['# defaults: 3']
+  for (const label of ['budget', ...labels]) {
+    const ref = refs[label]
+    const isBudget = label === 'budget'
+    let value = isBudget ? base.budget : base.roles[label]
+    if (repair && !custom && sources[label] === 'orca')
+      value = isBudget ? current.budget : current.roles[label]
+    const changing = custom || (current.roles && budget && budget !== current.budget)
+    if (ref && (!changing || JSON.stringify(ref.value) === JSON.stringify(value))) {
+      lines.push((isBudget ? '# ' : '') + label + ': @' + ref.source)
+    } else {
+      sources[label] = custom || sources[label] === 'orca' ? 'orca' : 'recommendation'
+      lines.push(isBudget ? '# budget: ' + value + ' (' + budgets[value] + ')'
+        : label + ': ' + (value.join(', ') || 'disabled'))
+    }
+  }
+  const next = !Object.keys(refs).length && !repair ? base : parse(Buffer.from(lines.join('\n') + '\n'), shared)
+  return { ...info, next }
+}
+
+function inspectSeats(catalog, next, recheck) {
+  const resolved = new Map()
+  const unavailable = []
+  let options
+  for (const [label, choices] of Object.entries(next.roles)) {
+    for (const [index, choice] of choices.entries()) {
+      if (resolved.has(choice)) continue
+      try {
+        resolved.set(choice, catalog.resolveChoice(choice))
+      } catch (error) {
+        if (!recheck) throw error
+        const core = budgets[next.budget]
+        options ??= optionsFor(catalog, core, efforts[efforts.indexOf(core) - 1])
+        const parallel = parallelPanels.includes(label) || label === 'swarm workers'
+        const alternatives = options.filter(o => label !== judgePool || o.vendor)
+          .map(o => parallel ? o.parallel : o.core).filter(c => !choices.includes(c))
+        unavailable.push({ label, seat: index + 1, choice, reason: error.message, alternatives })
+      }
+    }
+  }
+  return { resolved, unavailable }
+}
+
+function setup(registered, actual, mode, flag, confirm) {
+  check(flag === undefined || (flag === '--confirm' && digest.test(confirm)), 'Invalid confirmation')
+  const current = read()
+  const catalog = discovery(registered, actual)
+  const shared = { catalog, rules: official() }
+  const proposed = plan(shared, current, mode)
+  if (proposed.conflicts) {
+    check(!confirm, 'Proposal changed. Preview again.')
+    return proposed
+  }
+  const { next, sources, differences, warnings } = proposed
+  check(!next.warnings?.length, 'Shared roles changed. Preview again.')
+  const choices = Object.values(next.roles).flat()
+  const { resolved, unavailable } = inspectSeats(catalog, next, next === current && !confirm)
+  for (const failure of catalog.failures.values())
+    warnings.push(failure + '. Check the provider connection and retry setup.')
+  const routes = [...resolved.values()]
+  const judges = next.roles[judgePool].filter(c => resolved.has(c)).map(c => vendor(resolved.get(c).model))
+  if (choices.some(v => aliases.includes(v)))
+    warnings.push('auto and inherit-parent select this host’s catalog default, which can differ from the parent model.')
+  if (new Set(judges.filter(Boolean)).size < 2)
+    warnings.push('Check Arena before fan-out. A judge must have a known vendor different from the parent.')
+  if (routes.some(r => !r.effort))
+    warnings.push('Entries without an explicit effort use the host default.')
+  for (const label of parallelPanels) {
+    const grouped = new Map()
+    for (const choice of next.roles[label]) {
+      const route = resolved.get(choice)
+      if (!route) continue
+      const key = route.agent + ' ' + route.model
+      grouped.set(key, (grouped.get(key) ?? 0) + 1)
+    }
+    for (const [model, count] of grouped) if (count > 1)
+      warnings.push(`${label}: ${count} parallel seats use ${model}. Choose Customize to use different models.`)
+  }
+  const expected = current.sha256
+  check(registration().join() === registered.join() && read().sha256 === expected, 'Configuration changed. Preview again.')
+  const summary = {
+    release, actual, targets: catalog.targets, expected, sha256: next.sha256, budget: next.budget,
+    roles: next.roles, seats: choices.length, routes, sources, differences, warnings, mode: mode ?? next.budget,
+  }
+  if (unavailable.length) return { ...summary, state: 'needs-attention', unavailable }
+  const token = createHash('sha256').update(JSON.stringify([release, actual, registered, expected, next.sha256, routes, shared.rules.revision])).digest('hex')
+  if (confirm) check(confirm === token, 'Proposal changed. Preview again.')
+  if (expected === next.sha256) return { ...summary, state: 'unchanged' }
+  if (!confirm) return { ...summary, state: 'preview', confirm: token }
+  write(expected, Buffer.from(next.markdown), registered, shared)
+  registration()
+  check(read().sha256 === next.sha256, 'Readback changed. Check configuration.')
+  return { ...summary, state: 'saved' }
+}
+
+function main(command, ...args) {
+  const registered = registration()
+  const [agent] = args
+  const mode = executionMode(agent)
+  if (['setup', 'route'].includes(command) && mode.endsWith('-native')) {
+    check(registered.includes(agent), 'Host unavailable: ' + agent)
+    const native = { mode, agent, model: null, effort: null, policy: 'inherit-parent', release }
+    if (command === 'setup' && args.length === 1) return { ...native, state: 'native' }
+    if (command === 'route' && args.length === 2 && args[1] === native.policy) return native
+    throw Error(`Standalone ${nativeHosts[agent]} inherits its session model. Use route ${agent} inherit-parent. Open an Orca session for configured budgets or cross-host routes.`)
+  }
+  if (command === 'read' && !args.length) return read()
+  if (
+    command === 'write' &&
+    args.length === 2 &&
+    args[0] === '--expected' &&
+    (args[1] === 'missing' || digest.test(args[1]))
+  )
+    return write(args[1], readFileSync(0))
+  if (command === 'setup' && [1, 2, 4].includes(args.length)) return setup(registered, ...args)
+  if (command === 'route') {
+    const label = args[1] === '--role' ? args.splice(1, 2)[1] : null
+    check(label === null || labels.includes(label), 'Invalid role')
+    if (args.length >= 2 && args.length <= 4 && args.every(v => v && !/\s/.test(v)))
+      return route(registered, agent, label, ...args.slice(1))
+  }
+  throw new Error('Usage: read | setup <actual> [small|medium|large|cursor|claude|custom] [--confirm <token>] | write --expected <sha256|missing> | route <actual> [--role <label>] <target> [model [effort]]')
+}
+
+try {
+  console.log(JSON.stringify(main(...process.argv.slice(2))))
+} catch (error) {
+  console.error(error.message)
+  process.exitCode = 1
+}
