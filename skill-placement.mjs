@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { managedPath, hasNestedAgent } from './runtime/integrity.mjs'
 import { executionMode } from './runtime/execution.mjs'
 import { roleFiles } from './agent-placement.mjs'
-import { claudeStartup, market, planClaudeSettings, startupHint } from './claude-settings.mjs'
+import { planClaudeSettings } from './claude-settings.mjs'
 import { TEAM_KIT_SKILLS } from './bundle-sources.mjs'
 import {
   checkDir,
@@ -49,6 +49,8 @@ export function pstackHome(home = homedir()) {
   return join(resolve(home), '.parkth1026-pstack-orca')
 }
 
+const legacyClaudePluginRoot = (home) => join(pstackHome(home), 'claude-plugin')
+
 export function agentRoots(home = homedir()) {
   home = resolve(home)
   const cli = join(home, '.gemini', 'antigravity-cli')
@@ -74,7 +76,7 @@ export function agentRoots(home = homedir()) {
     codexPolicy: agent === 'codex',
   })
   return [
-    host('claude', join(home, '.claude'), join(pstackHome(home), 'claude-plugin')),
+    host('claude', join(home, '.claude')),
     host('codex', codex),
     host('antigravity', cli, agy),
     host('omp', join(home, '.omp', 'agent')),
@@ -246,7 +248,7 @@ In Orca only, give each worker the full absolute path for each input. Keep role 
 
 # ${skill}
 
-Expected host: ${agent}. Stop if your actual host differs or is unknown. From the task directory run \`node "${root}/runtime/check.mjs" ${agent} ${skill}\`. Stop on failure. Use this release only.${agent === 'claude' ? ' Invoke private commands and roles with the pstack-orca: prefix.' : ''}\nThis is a stub. pstack is installed at \`${root}\`.
+Expected host: ${agent}. Stop if your actual host differs or is unknown. From the task directory run \`node "${root}/runtime/check.mjs" ${agent} ${skill}\`. Stop on failure. Use this release only.\nThis is a stub. pstack is installed at \`${root}\`.
 
 ${body}${review}${agent === 'claude' ? claudeInstructions(skill, root) : ''}
 `
@@ -273,93 +275,107 @@ const skillFile = /^skills\/([a-z0-9][a-z0-9-]*)\/(SKILL\.md|\.parkth1026-pstack
 const roleFile = /^agents\/(poteto-agent|comment-sicko)\.(md|toml)$/
 
 export function registry(home) {
+  home = resolve(home)
   const base = pstackHome(home)
-  if (checkDir(base) === 'none') return { hosts: [], entries: {} }
+  if (checkDir(base) === 'none') return { hosts: [], removed: [], hasRemoved: false, exists: false, entries: {} }
   const path = join(base, HOSTS)
   const bytes = readOptional(path)
   if (!bytes) {
-    if (readdirSync(base).length) throw Error('Unmanaged bundle: ' + base)
-    return { hosts: [], entries: {} }
+    const names = readdirSync(base)
+    if (names.some((name) => !['releases', 'config'].includes(name)))
+      throw Error('Unmanaged bundle: ' + base)
+    if (names.includes('config') && readdirSync(join(base, 'config')).some((name) => name !== 'pstack-models.md'))
+      throw Error('Unmanaged bundle: ' + base)
+    return { hosts: [], removed: [], hasRemoved: false, exists: false, entries: {} }
   }
   const state = JSON.parse(bytes)
   const roots = agentRoots(home)
+  const hasRemoved = state.removed !== undefined
   if (
     state?.owner !== OWNER ||
     state.schema !== 2 ||
     !Array.isArray(state.hosts) ||
     !isDigest(state.release) ||
     typeof state.version !== 'string' ||
-    new Set(state.hosts).size !== state.hosts.length
+    new Set(state.hosts).size !== state.hosts.length ||
+    (hasRemoved && (
+      !Array.isArray(state.removed) ||
+      new Set(state.removed).size !== state.removed.length ||
+      !state.removed.every((id) => roots.some((x) => x.agent === id))
+    ))
   )
     throw Error('Invalid host registry: ' + path)
+  const legacyClaudeRoot = legacyClaudePluginRoot(home)
   for (const id of state.hosts) {
     const host = roots.find((x) => x.agent === id)
     const entry = state.entries?.[id]
+    const legacyClaude = id === 'claude' && entry?.root === legacyClaudeRoot
     if (
       !host ||
-      entry?.root !== host.root ||
+      (!legacyClaude && entry?.root !== host.root) ||
       !entry.files ||
       typeof entry.files !== 'object' ||
       Array.isArray(entry.files)
     )
       throw Error('Missing or changed host root: ' + id)
     for (const [key, hash] of Object.entries(entry.files)) {
-      if (!isDigest(hash) || !(skillFile.test(key) || roleFile.test(key) || (id === 'claude' && [PLUGIN, MARKETPLACE].includes(key))))
+      if (!isDigest(hash) || !(skillFile.test(key) || roleFile.test(key) || (legacyClaude && [PLUGIN, MARKETPLACE].includes(key))))
         throw Error('Invalid host inventory: ' + key)
     }
-    if (entry.startup !== undefined && (id !== 'claude' || !Array.isArray(entry.startup) ||
+    if (entry.startup !== undefined && (!legacyClaude || !Array.isArray(entry.startup) ||
         !entry.startup.every(k => typeof k === 'string')))
       throw Error('Invalid Claude startup registration: ' + path)
   }
-  return { ...state, checksum: digest(bytes) }
+  const fallbackRemoved = !hasRemoved && state.hosts.length === 0 ? roots.map((r) => r.agent) : []
+  return { removed: fallbackRemoved, ...state, hasRemoved, exists: true, checksum: digest(bytes) }
 }
 
 export function sharedConflicts(home, names) {
+  home = resolve(home)
+  const state = (() => {
+    try {
+      return registry(home)
+    } catch {
+      return { entries: {} }
+    }
+  })()
+  const claudeFiles = state.entries?.claude?.root === join(home, '.claude') ? state.entries.claude.files : null
   const hits = []
   for (const root of ['.claude/skills', '.agents/skills']) {
     const path = join(home, root)
     if (!existsSync(path)) continue
-    for (const name of names) if (kind(join(path, name)) !== 'none') hits.push(join(path, name))
+    for (const name of names) {
+      if (root === '.claude/skills' && claudeFiles?.['skills/' + name + '/' + MARKER]) continue
+      if (kind(join(path, name)) !== 'none') hits.push(join(path, name))
+    }
   }
   for (const role of ['poteto-agent', 'comment-sicko']) {
+    if (claudeFiles?.['agents/' + role + '.md']) continue
     const file = join(home, '.claude/agents', role + '.md')
     if (kind(file) !== 'none') hits.push(file)
   }
   return hits
 }
 
-function expectedFiles(host, release, tree, skills, prior) {
+function expectedFiles(home, host, release, tree, skills, prior) {
   const { agent, root } = host
   const files = new Map()
   const skipped = []
   const skippedRoles = []
-  if (agent === 'claude') {
-    if (
-      !prior &&
-      kind(root) !== 'none' &&
-      readdirSync(root).some(
-        (name) =>
-          !['skills', 'agents'].includes(name) ||
-          kind(join(root, name)) !== 'dir' ||
-          readdirSync(join(root, name)).length,
-      )
-    )
-      throw Error('Unmanaged Claude plugin: ' + root + '. ' + recovery)
-    const author = { name: 'parkth1026' }
-    const plugin = { name: 'pstack-orca', version: pluginVersion, description: 'Private pstack skills and agents for Claude Code' }
-    files.set(PLUGIN, json({ ...plugin, author }))
-    files.set(MARKETPLACE, json({
-      name: market, owner: author, description: plugin.description,
-      plugins: [{ ...plugin, source: './' }],
-    }))
-  }
+  const conflictPaths = []
   for (const skill of skills) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(skill)) throw Error('Invalid skill: ' + skill)
     const prefix = 'skills/' + skill + '/'
     const folder = join(root, prefix)
     if (!prior?.[prefix + MARKER] && kind(folder) !== 'none') {
-      if (agent === 'claude') throw Error('Unmanaged Claude skill: ' + folder + '. ' + recovery)
       skipped.push(skill)
+      conflictPaths.push(join(host.skills, skill))
+      continue
+    }
+    const sharedFolder = agent !== 'claude' ? join(home, '.agents/skills', skill) : null
+    if (sharedFolder && kind(sharedFolder) !== 'none') {
+      skipped.push(skill)
+      conflictPaths.push(sharedFolder)
       continue
     }
     checkDir(folder)
@@ -381,11 +397,11 @@ function expectedFiles(host, release, tree, skills, prior) {
     const shadow = agent === 'antigravity' && hasNestedAgent(file)
     if (shadow && prior?.[key]) throw Error('Ambiguous Antigravity role: ' + file + '. ' + recovery)
     if (shadow || (!prior?.[key] && kind(file) !== 'none')) {
-      if (agent === 'claude') throw Error('Unmanaged Claude role: ' + file + '. ' + recovery)
       skippedRoles.push(key)
+      conflictPaths.push(file)
     } else files.set(key, text)
   }
-  return { files, skipped, skippedRoles, roleCount: Object.keys(roles).length - skippedRoles.length }
+  return { files, skipped, skippedRoles, conflictPaths, roleCount: Object.keys(roles).length - skippedRoles.length }
 }
 
 function removeEmptyParents(changes, roots) {
@@ -416,7 +432,7 @@ function compareVersions(previous, target) {
     targetPluginVersion: target.pluginVersion ?? null,
     releaseMatch,
     rendererMatch,
-    upgradeAvailable: installed && (!releaseMatch || !rendererMatch),
+    upgradeAvailable: installed && (!releaseMatch || !rendererMatch || Boolean(previous.entries?.claude?.files?.[PLUGIN])),
   }
 }
 
@@ -428,13 +444,51 @@ function verifyInstalledRelease(root, release) {
   }
 }
 
-function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact } = {}, remove = false) {
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
+}
+
+function acquireLock(target) {
+  const lock = join(target, '.install.lock')
+  const payload = JSON.stringify({ pid: process.pid, startedAt: Date.now() }) + '\n'
+  try {
+    writeFileSync(lock, payload, { flag: 'wx' })
+    return lock
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    try {
+      const raw = readFileSync(lock, 'utf8').trim()
+      const parsed = raw.startsWith('{') ? JSON.parse(raw) : (/^\d+$/.test(raw) ? { pid: Number(raw) } : null)
+      if (parsed && Number.isInteger(parsed.pid) && !isPidAlive(parsed.pid)) {
+        rmSync(lock, { force: true })
+        writeFileSync(lock, payload, { flag: 'wx' })
+        return lock
+      }
+    } catch {
+      /* Preserve unparseable or actively held lock files. */
+    }
+    throw error
+  }
+}
+
+function deploy(
+  { home = homedir(), tree = TREE, dryRun = false, only, onImpact, intent = 'manual', expectedChecksum } = {},
+  remove = false,
+) {
   home = resolve(home)
   const target = pstackHome(home)
   const all = agentRoots(home)
   const selected = all.filter((h) => !only || only.includes(h.agent))
   if (only?.some((name) => !all.some((h) => h.agent === name))) throw Error('Unknown agent')
   const previous = registry(home)
+  if (expectedChecksum !== undefined && previous.checksum !== expectedChecksum)
+    throw Error('Registry changed during installation')
   const hosts = new Set(previous.hosts)
   const changes = []
   const agents = []
@@ -443,29 +497,29 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
   const hostChanges = new Map()
   if (!remove) {
     for (const host of selected) {
-      if (kind(host.agentHome) !== 'none') hosts.add(host.agent)
-      else if (only || hosts.has(host.agent))
+      const present = kind(host.agentHome) !== 'none'
+      const agyReady = host.agent !== 'antigravity' || kind(join(home, '.gemini/config/.migrated')) === 'file'
+      if (present && agyReady) hosts.add(host.agent)
+      else if ((intent !== 'auto' && only) || hosts.has(host.agent)) {
+        if (!present && intent === 'auto' && kind(host.root) === 'none') {
+          hosts.delete(host.agent)
+          continue
+        }
+        if (present && !agyReady)
+          throw Error('Initialize Antigravity CLI first. Migration status unknown. Run "agy agents" to check the profile.')
         throw Error(`${hostNames[host.agent]} profile missing: ${host.agentHome}. Start ${hostNames[host.agent]} and sign in or check --home.`)
+      }
     }
-    if (!hosts.size)
+    if (!hosts.size && intent !== 'auto')
       throw Error('No supported host profiles found under ' + home + '. Start a supported host and sign in, then check --home and --agent.')
   }
-  const release = remove
-    ? { ...previous, releaseRoot: previous.release && join(target, 'releases', previous.release) }
+  const release = remove && previous.release
+    ? { ...previous, releaseRoot: join(target, 'releases', previous.release) }
     : prepare(tree, target)
   const skills = remove ? [] : readdirSync(join(tree, 'skills')).sort()
-  if (!remove) {
-    const conflicts = sharedConflicts(home, skills)
-    if (conflicts.length)
-      throw Error(
-        'Shared or legacy entries need review (' +
-          conflicts.length +
-          '): ' +
-          conflicts.slice(0, 3).join(', ') +
-          '. Run node scripts/legacy-audit.mjs',
-      )
-  }
+  const legacyClaudeRoot = legacyClaudePluginRoot(home)
   const scope = all.filter(h => selected.includes(h) || previous.hosts.includes(h.agent))
+  const blockedErrors = []
   for (const host of remove ? selected : scope) {
     const { agent, root } = host
     const report = { agent, root: host.skills, placed: 0, added: 0, skipped: [], orphans: [] }
@@ -473,21 +527,44 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
       agents.push(remove ? { agent, root: host.skills, removed: 0 } : { ...report, status: 'not-installed' })
       continue
     }
-    checkRoot(home, host)
-    if (!remove && kind(host.agentHome) !== 'dir')
-      throw Error(`${hostNames[agent]} profile missing: ${host.agentHome}. Restore the registered profile or check --home.`)
-    const prior = previous.hosts.includes(agent) ? previous.entries[agent].files : undefined
-    const planned = remove ? { files: new Map() } : expectedFiles(host, release, tree, skills, prior)
+    const explicit = intent !== 'auto' && Boolean(only?.includes(agent))
+    const canDegrade = !remove && !explicit && !previous.hosts.includes(agent)
+    const legacyClaudeEntry = agent === 'claude' && previous.entries.claude?.root === legacyClaudeRoot
+      ? previous.entries.claude
+      : null
+    const prior = previous.hosts.includes(agent) && !legacyClaudeEntry ? previous.entries[agent].files : undefined
+    let planned
+    try {
+      checkRoot(home, host)
+      if (!remove && kind(host.agentHome) !== 'dir')
+        throw Error(`${hostNames[agent]} profile missing: ${host.agentHome}. Restore the registered profile or check --home.`)
+      planned = remove ? { files: new Map(), skipped: [] } : expectedFiles(home, host, release, tree, skills, prior)
+      if (!remove && ! [...planned.files.keys()].some(k => k.endsWith('/' + MARKER)))
+        throw Error('No skills can be installed under ' + host.skills + '. ' + recovery)
+    } catch (error) {
+      if (!canDegrade) throw error
+      hosts.delete(agent)
+      blockedErrors.push(error)
+      agents.push({
+        ...report,
+        status: 'blocked',
+        reason: error.message,
+        skipped: planned?.skipped ?? [],
+        conflicts: planned?.conflictPaths?.length ? planned.conflictPaths : [host.skills],
+      })
+      roles.push({ agent, dir: managedPath(agent, root, 'agents'), status: 'not-installed' })
+      continue
+    }
     const changed = new Set()
     hostChanges.set(agent, changed)
-    const plan = (key, text) => {
+    const plan = (key, text, targetRoot = root, expectedHash = prior?.[key], changeKey = key) => {
       const count = changes.length
       try {
-        planChange(changes, managedPath(agent, root, key), text, prior?.[key])
+        planChange(changes, managedPath(agent, targetRoot, key), text, expectedHash)
       } catch (error) {
         throw Error(error.message + '. ' + recovery, { cause: error })
       }
-      if (changes.length > count) changed.add(key)
+      if (changes.length > count) changed.add(changeKey)
     }
     const hashes = {}
     for (const [key, text] of planned.files) {
@@ -495,7 +572,7 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
       hashes[key] = digest(text)
       if (key.endsWith('/' + MARKER)) {
         report.placed++
-        if (!prior?.[key]) report.added++
+        if (!prior?.[key] && !legacyClaudeEntry?.files?.[key]) report.added++
       }
     }
     let removed = 0,
@@ -507,7 +584,21 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
       if (roleFile.test(key)) roleRemovals++
       if (key.endsWith('/' + MARKER)) {
         removed++
-        report.orphans.push({ skill: key.split('/')[1], outcome: 'removed' })
+        if (!planned.skipped.includes(key.split('/')[1])) {
+          report.orphans.push({ skill: key.split('/')[1], outcome: 'removed' })
+        }
+      }
+    }
+    if (legacyClaudeEntry) {
+      for (const [key, hash] of Object.entries(legacyClaudeEntry.files)) {
+        plan(key, null, legacyClaudeEntry.root, hash, 'legacy:' + key)
+        if (!changed.has('legacy:' + key)) continue
+        if (remove) {
+          if (roleFile.test(key)) roleRemovals++
+          if (key.endsWith('/' + MARKER)) removed++
+        } else if (key.endsWith('/' + MARKER) && !planned.files.has(key) && !planned.skipped.includes(key.split('/')[1])) {
+          report.orphans.push({ skill: key.split('/')[1], outcome: 'removed' })
+        }
       }
     }
     if (remove) {
@@ -515,20 +606,15 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
       agents.push({ agent, root: host.skills, removed })
       roles.push({ agent, dir: managedPath(agent, root, 'agents'), removed: roleRemovals })
     } else {
-      if (!report.placed)
-        throw Error('No skills can be installed under ' + host.skills + '. ' + recovery)
       const updated = new Set()
       for (const key of changed) {
         const skill = key.match(skillFile)?.[1]
         const marker = 'skills/' + skill + '/' + MARKER
-        if (skill && prior?.[marker] && hashes[marker]) updated.add(skill)
+        if (skill && (prior?.[marker] || legacyClaudeEntry?.files?.[marker]) && hashes[marker]) updated.add(skill)
       }
       report.updated = updated.size
       report.mode = executionMode(agent)
-      report.conflicts = [
-        ...planned.skipped.map(skill => join(host.skills, skill)),
-        ...planned.skippedRoles.map(key => managedPath(agent, root, key)),
-      ]
+      report.conflicts = planned.conflictPaths
       entries[agent] = { root, files: hashes }
       agents.push({ ...report, status: 'ok', skipped: planned.skipped })
       roles.push({
@@ -537,22 +623,23 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
       })
     }
   }
+  if (!remove && !hosts.size && intent !== 'auto' && blockedErrors.length) throw blockedErrors[0]
   if (remove) for (const id of hosts) entries[id] = previous.entries[id]
-  const claude = selected.find(h => h.agent === 'claude')
-  const owned = previous.entries.claude?.startup
+  const legacyClaude = previous.entries.claude?.root === legacyClaudeRoot &&
+    (remove ? selected.some(h => h.agent === 'claude') : hosts.has('claude'))
+    ? previous.entries.claude
+    : null
   let claudeSettings
-  if (claude && (remove ? previous.hosts.includes('claude') : hosts.has('claude'))) {
-    const plan = planClaudeSettings(home, claude.root, remove ? 'uninstall' : 'install', owned)
-    const { path, registered } = plan
+  if (legacyClaude) {
+    const plan = planClaudeSettings(home, legacyClaude.root, 'uninstall', legacyClaude.startup)
     for (const change of plan.changes) {
       changes.push(change)
-      hostChanges.get('claude').add(change.path)
+      hostChanges.get('claude')?.add(change.path)
     }
-    if (!remove && plan.owned.length) entries.claude.startup = plan.owned
     const files = plan.changes.map(change => change.path)
-    claudeSettings = { path, wasRegistered: plan.wasRegistered, registeredAfter: registered,
-      files, action: files.length ? (remove ? 'remove' : 'add') : 'keep' }
-  } else if (!remove && entries.claude && owned) entries.claude.startup = owned
+    claudeSettings = { path: plan.path, wasRegistered: plan.wasRegistered, registeredAfter: plan.registered,
+      files, action: files.length ? 'remove' : 'keep' }
+  }
   const result = {
     home: target,
     pluginVersion,
@@ -562,9 +649,8 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
     roles,
     dryRun,
     only,
-    claudeSettings: claudeSettings && { ...claudeSettings, registered: dryRun ? claudeSettings.wasRegistered : claudeSettings.registeredAfter },
+    ...(claudeSettings ? { claudeSettings: { ...claudeSettings, registered: dryRun ? claudeSettings.wasRegistered : claudeSettings.registeredAfter } } : {}),
   }
-  if (hosts.has('claude')) result.claudePlugin = join(target, 'claude-plugin')
   checkDir(join(target, 'config'))
   const config = join(target, MODELS_FILE)
   if (!['file', 'none'].includes(kind(config))) throw Error('Unsafe private config: ' + config)
@@ -575,23 +661,43 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
       keptModels: kind(config) === 'file',
       retainedReleases: Boolean(previous.release),
     })
+  const priorRemoved = new Set(previous.removed ?? [])
+  if (remove) {
+    for (const host of selected) priorRemoved.add(host.agent)
+  } else if (intent === 'auto') {
+    if (previous.exists && !previous.hasRemoved) {
+      for (const host of readyHosts(home)) {
+        if (!hosts.has(host.agent)) priorRemoved.add(host.agent)
+      }
+    }
+  } else if (!only) {
+    priorRemoved.clear()
+  } else {
+    for (const id of only) priorRemoved.delete(id)
+  }
+  for (const id of hosts) priorRemoved.delete(id)
+  const persistRegistry = Boolean(previous.checksum || hosts.size || (remove && priorRemoved.size))
+  const removedList = persistRegistry
+    ? all.map(h => h.agent).filter(id => priorRemoved.has(id))
+    : []
   const state = {
     schema: 2,
     owner: OWNER,
-    renderer: remove ? previous.renderer : renderer,
-    pluginVersion: remove ? previous.pluginVersion : pluginVersion,
+    renderer: remove && previous.renderer ? previous.renderer : renderer,
+    pluginVersion: remove && previous.pluginVersion ? previous.pluginVersion : pluginVersion,
     release: release.release,
     version: release.version,
     hosts: [...hosts],
+    removed: removedList,
     entries,
   }
   const count = changes.length
-  if (previous.hosts.length || hosts.size) planChange(changes, join(target, HOSTS), json(state), previous.checksum)
-  const publishRelease = !remove && checkDir(release.releaseRoot) !== 'dir'
-  if (!remove && !publishRelease) verifyInstalledRelease(release.releaseRoot, release.release)
+  if (persistRegistry) planChange(changes, join(target, HOSTS), json(state), previous.checksum)
+  const publishRelease = !remove && hosts.size > 0 && checkDir(release.releaseRoot) !== 'dir'
+  if (!remove && hosts.size > 0 && !publishRelease) verifyInstalledRelease(release.releaseRoot, release.release)
   result.impact = {
     ...compareVersions(previous, state),
-    claudeSettings,
+    ...(claudeSettings ? { claudeSettings } : {}),
     registryChanged: changes.length > count,
     publishRelease,
     hosts: scope.map(host => {
@@ -613,22 +719,40 @@ function deploy({ home = homedir(), tree = TREE, dryRun = false, only, onImpact 
   if (dryRun) return result
   onImpact?.(result.impact)
   if (!changes.length && !publishRelease) return result
+  const targetExisted = kind(target) === 'dir'
+  const configDir = join(target, 'config')
+  const configExisted = kind(configDir) === 'dir'
   mkdirSync(target, { recursive: true })
-  const lock = join(target, '.install.lock')
-  writeFileSync(lock, String(process.pid), { flag: 'wx' })
+  const lock = acquireLock(target)
+  const rollbackRoots = new Set([target, ...all.flatMap((h) => [h.agentHome, h.root])])
+  const cleanupRoots = new Set([target, ...all.flatMap((h) => [h.agentHome, h.root, h.skills, managedPath(h.agent, h.root, 'agents')])])
+  let publishedNow = false
   try {
     const current = readOptional(join(target, HOSTS))
-    if ((current ? digest(current) : undefined) !== previous.checksum)
+    const currentHash = current ? digest(current) : undefined
+    if (currentHash !== previous.checksum || (expectedChecksum !== undefined && currentHash !== expectedChecksum))
       throw Error('Registry changed during installation')
-    if (!remove) {
-      mkdirSync(join(target, 'config'), { recursive: true })
-      publish(release)
+    if (!remove && hosts.size > 0) {
+      mkdirSync(configDir, { recursive: true })
+      if (publishRelease) {
+        publish(release)
+        publishedNow = true
+      }
     }
-    commit(changes)
-    removeEmptyParents(changes, new Set(all.flatMap((h) => [h.agentHome, h.root, h.skills, managedPath(h.agent, h.root, 'agents')])))
-  } finally {
-    rmSync(lock)
+    commit(changes, rollbackRoots)
+    removeEmptyParents(changes, cleanupRoots)
+  } catch (error) {
+    if (publishedNow && !previous.checksum) {
+      rmSync(release.releaseRoot, { recursive: true, force: true })
+      emptyDir(dirname(release.releaseRoot))
+    }
+    if (!configExisted) emptyDir(configDir)
+    rmSync(lock, { force: true })
+    if (!targetExisted) emptyDir(target)
+    throw error
   }
+  rmSync(lock, { force: true })
+  if (!targetExisted) emptyDir(target)
   return result
 }
 
@@ -639,11 +763,57 @@ export function uninstall(options) {
   return deploy(options, true)
 }
 
+export function readyHosts(home = homedir()) {
+  home = resolve(home)
+  return agentRoots(home).filter(host =>
+    kind(host.agentHome) === 'dir' &&
+    (host.agent !== 'antigravity' || kind(join(home, '.gemini/config/.migrated')) === 'file'),
+  )
+}
+
+export function autoSync({ home = homedir(), tree = TREE } = {}) {
+  home = resolve(home)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const state = registry(home)
+    const removed = new Set(state.removed ?? [])
+    const added = state.exists && !state.hasRemoved
+      ? []
+      : readyHosts(home)
+          .map(h => h.agent)
+          .filter(id => !state.hosts.includes(id) && !removed.has(id))
+    if (!state.hosts.length && !added.length) return null
+    const incoming = prepare(tree, pstackHome(home))
+    const outdated = state.hosts.length > 0 && (
+      state.renderer !== renderer ||
+      state.release !== incoming.release ||
+      !state.hasRemoved ||
+      state.entries.claude?.root === legacyClaudePluginRoot(home)
+    )
+    if (!added.length && !outdated) {
+      verifyInstalledRelease(incoming.releaseRoot, state.release)
+      return null
+    }
+    try {
+      return deploy({ home, tree, only: added, intent: 'auto', expectedChecksum: state.checksum })
+    } catch (error) {
+      if (attempt === 0 && /Registry changed during installation/.test(error.message)) continue
+      throw error
+    }
+  }
+  return null
+}
+
 export function autoUpdate({ home = homedir(), tree = TREE } = {}) {
+  home = resolve(home)
   const state = registry(home)
   if (!state.hosts.length) return null
   const incoming = prepare(tree, pstackHome(home))
-  if (state.renderer !== renderer || state.release !== incoming.release) return install({ home, tree, only: [] })
+  if (
+    state.renderer !== renderer ||
+    state.release !== incoming.release ||
+    state.entries.claude?.root === legacyClaudePluginRoot(home)
+  )
+    return install({ home, tree, only: [] })
   verifyInstalledRelease(incoming.releaseRoot, state.release)
   return null
 }
@@ -662,7 +832,7 @@ function fileIssue(entry, key, agent) {
 }
 
 function manifestIssue(agent, entry) {
-  if (agent !== 'claude') return null
+  if (agent !== 'claude' || !entry?.files?.[PLUGIN]) return null
   return fileIssue(entry, PLUGIN) || (entry.files[MARKETPLACE] && fileIssue(entry, MARKETPLACE))
 }
 
@@ -673,8 +843,9 @@ export function nativeRoleStatus(agent, entry, releaseRoot, manifest = manifestI
   const valid = []
   const issues = {}
   const paths = {}
+  const legacyPrefix = agent === 'claude' && entry?.files?.[PLUGIN] ? 'pstack-orca:' : ''
   for (const key of keys) {
-    const name = (agent === 'claude' ? 'pstack-orca:' : '') + key.slice('agents/'.length, key.lastIndexOf('.'))
+    const name = legacyPrefix + key.slice('agents/'.length, key.lastIndexOf('.'))
     const issue = manifest ? 'plugin manifest ' + manifest : fileIssue(entry, key, agent)
     if (issue) issues[name] = issue
     else if (entry.files[key] !== digest(files[key])) issues[name] = 'outdated'
@@ -688,10 +859,10 @@ export function nativeRoleCount(roles) {
   return roles ? roles.valid.length + '/' + roles.expected + ' native roles' : 'native roles N/A'
 }
 
-function hostStatus(host, entry, releaseRoot, skills, versions) {
+function hostStatus(home, host, entry, releaseRoot, skills, versions) {
   const { agent } = host
   const result = {
-    agent, root: host.skills, registered: !!entry, placed: 0,
+    agent, root: entry ? join(entry.root, 'skills') : host.skills, registered: !!entry, placed: 0,
     installedVersion: entry ? versions.installedVersion : null,
     checkoutVersion: versions.targetVersion,
     installedPluginVersion: entry ? versions.installedPluginVersion : null,
@@ -711,7 +882,19 @@ function hostStatus(host, entry, releaseRoot, skills, versions) {
   } else {
     for (const skill of skills) {
       const prefix = 'skills/' + skill + '/'
-      for (const key of [prefix + MARKER, prefix + 'SKILL.md', prefix + CODEX_POLICY]) {
+      const shared = agent !== 'claude' ? join(home, '.agents/skills', skill) : null
+      if (shared && kind(shared) !== 'none') {
+        issues[skill] ??= 'shadowed'
+        result.conflicts.push(shared)
+        continue
+      }
+      const skillDir = join(entry.root, 'skills', skill)
+      if (!entry.files[prefix + MARKER] && kind(skillDir) !== 'none') {
+        issues[skill] ??= 'unmanaged'
+        result.conflicts.push(skillDir)
+        continue
+      }
+      for (const key of [prefix + 'SKILL.md', prefix + MARKER, prefix + CODEX_POLICY]) {
         const issue = fileIssue(entry, key, agent)
         if (key.endsWith(CODEX_POLICY) && !entry.files[key] && issue === 'missing') continue
         if (issue) {
@@ -738,7 +921,6 @@ export function status({ home = homedir(), only, tree = TREE } = {}) {
   const versions = compareVersions(state, { ...prepare(tree, target), renderer, pluginVersion })
   const skills = releaseRoot ? readdirSync(join(releaseRoot, 'skills')).sort() : []
   const extraSkills = TEAM_KIT_SKILLS.filter((name) => skills.includes(name))
-  const claudePlugin = state.hosts.includes('claude') && (!only || only.includes('claude')) ? join(target, 'claude-plugin') : undefined
   const config = join(target, MODELS_FILE)
   if (releaseRoot) checkDir(dirname(config))
   return {
@@ -761,11 +943,9 @@ export function status({ home = homedir(), only, tree = TREE } = {}) {
             .map((f) => f.slice(0, -3))
         : [],
     },
-    claudePlugin,
-    claudeSettings: claudePlugin && claudeStartup(home, claudePlugin),
     agents: agentRoots(home)
       .filter((h) => !only || only.includes(h.agent))
-      .map((h) => hostStatus(h, state.hosts.includes(h.agent) && state.entries[h.agent], releaseRoot, skills, versions)),
+      .map((h) => hostStatus(resolve(home), h, state.hosts.includes(h.agent) && state.entries[h.agent], releaseRoot, skills, versions)),
   }
 }
 
@@ -845,7 +1025,7 @@ export function summarize(result, { includeImpact = true, inOrca = false } = {})
     if (result.bundle) lines.push(statusLine(entry, result.bundle))
     else if (entry.status === 'not-installed') lines.push(`${entry.agent}: agent not found, nothing placed`)
     else if (entry.status === 'blocked')
-      lines.push(`${entry.agent}: ${entry.root} is not a folder, nothing placed`)
+      lines.push(`${entry.agent}: ${entry.reason ?? `${entry.root} is not a folder`}, nothing placed`)
     else if ('removed' in entry) lines.push(`${entry.agent}: ${entry.removed} skills ${removed}`)
     else {
       const orphans = (outcome) =>
@@ -873,23 +1053,19 @@ export function summarize(result, { includeImpact = true, inOrca = false } = {})
   }
   if (result.keptHome) lines.push('kept the pstack home, which the other agents still read')
   if (result.keptModels) lines.push(`kept your model choices: ${join(result.home, MODELS_FILE)}`)
-  if (result.claudePlugin && result.claudeSettings && !result.dryRun &&
-      !result.agents.find(a => a.agent === 'claude')?.conflicts?.length)
-    lines.push(startupHint(result.claudeSettings))
   if (result.models && !result.dryRun) {
-    const active = agents.filter(a => (a.registered || a.status === 'ok') && !a.conflicts.length &&
-      (a.agent !== 'claude' || result.claudeSettings?.registered))
+    const active = agents.filter(a => (a.registered || a.status === 'ok') && !a.conflicts.length)
     const orca = active.filter(a => a.mode === 'orca')
     if (orca.length) {
       lines.push('In Orca open a new chat. Use help, check settings before delegation, then start a task.')
       for (const { agent } of orca) {
-        const prefix = agent === 'claude' ? '/pstack-orca:' : agent === 'codex' ? '$' : '/'
+        const prefix = agent === 'codex' ? '$' : '/'
         lines.push(`  ${hostNames[agent]}: ${prefix}poteto-help  ${prefix}setup-pstack  ${prefix}poteto-mode <goal and check>`)
       }
     }
     const native = {
       'codex-native': '$poteto-mode',
-      'claude-native': '/pstack-orca:poteto-mode',
+      'claude-native': '/poteto-mode',
       'antigravity-native': '/poteto-mode',
     }
     for (const { agent, mode } of active) {
@@ -900,12 +1076,10 @@ export function summarize(result, { includeImpact = true, inOrca = false } = {})
     const catalog = active.filter(a => a.mode === 'catalog')
     if (result.models === 'unsafe') lines.push('Unsafe model settings path. Check the private configuration directory.')
     else if (catalog.length) {
-      const commands = ['/setup-pstack']
-      if (active.some(a => a.agent === 'claude')) commands.push('/pstack-orca:setup-pstack (Claude Code in Orca only)')
       const hint = result.models === 'missing'
         ? 'Before delegation, review the recommended budget once with '
         : 'Model settings found. Verify or change them with '
-      lines.push('Orca or catalog-based sessions only: ' + hint + commands.join(' or ') + '.')
+      lines.push('Orca or catalog-based sessions only: ' + hint + '/setup-pstack.')
     }
   }
   if (result.retainedReleases) lines.push('Retained private releases for rollback.')

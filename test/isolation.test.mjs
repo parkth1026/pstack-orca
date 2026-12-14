@@ -39,7 +39,7 @@ function fixture(t) {
   return home
 }
 
-test('private plugin plus four native roots, no changes to Grok discovery directories', (t) => {
+test('five standard native roots, uniform unprefixed commands and untouched Claude settings.json', (t) => {
   const home = fixture(t)
   const roots = agentRoots(home)
   assert.equal(new Set(roots.map((x) => x.skills)).size, 5)
@@ -50,24 +50,23 @@ test('private plugin plus four native roots, no changes to Grok discovery direct
   assert.ok(!existsSync(pstackHome(home)))
   const r = install({ home })
   assert.match(summarize(r), /\/setup-pstack/)
-  assert.match(summarize(status({ home })), /\/pstack-orca:setup-pstack/)
+  assert.doesNotMatch(summarize(status({ home })), /pstack-orca:/)
   assert.match(r.releaseRoot, /releases[\\/][a-f0-9]{64}$/)
   assert.ok(existsSync(join(r.releaseRoot, 'runtime/models.mjs')))
-  assert.equal(JSON.parse(read(join(r.claudePlugin, '.claude-plugin/plugin.json'))).name, 'pstack-orca')
+  assert.equal(existsSync(join(pstackHome(home), 'claude-plugin')), false)
+  assert.equal(existsSync(join(home, '.claude/settings.json')), false)
   for (const path of [
+    '.claude',
     '.codex',
     '.gemini/antigravity-cli',
     '.omp/agent',
     '.zcode',
-    '.parkth1026-pstack-orca/claude-plugin',
   ]) {
     const file = join(home, path, 'skills/poteto-mode/SKILL.md')
     assert.ok(read(file).includes(r.releaseRoot.replaceAll('\\', '/')))
+    assert.doesNotMatch(read(file), /pstack-orca:/)
   }
-  assert.deepEqual(readdirSync(join(home, '.claude')), ['settings.json'])
-  const settings = JSON.parse(read(join(home, '.claude/settings.json')))
-  assert.equal(settings.extraKnownMarketplaces['pstack-orca-private'].source.path, r.claudePlugin)
-  assert.equal(settings.enabledPlugins['pstack-orca@pstack-orca-private'], true)
+  assert.deepEqual(readdirSync(join(home, '.claude')).sort(), ['agents', 'skills'])
   assert.deepEqual(readdirSync(join(home, '.agents/skills')), [])
   assert.deepEqual(readdirSync(join(home, '.grok')), [])
   assert.equal(read(join(home, '.cursor/rules/pstack-models.mdc')), 'official')
@@ -78,10 +77,12 @@ test('private plugin plus four native roots, no changes to Grok discovery direct
     true,
   )
   uninstall({ home, only: ['claude'] })
-  assert.ok(!existsSync(join(r.claudePlugin, '.claude-plugin/plugin.json')))
+  assert.ok(!existsSync(join(home, '.claude/skills/poteto-mode/SKILL.md')))
+  assert.ok(!existsSync(join(home, '.claude/agents/poteto-agent.md')))
   assert.ok(existsSync(join(home, '.codex/skills/poteto-mode/SKILL.md')))
   install({ home, only: ['claude'] })
-  assert.ok(existsSync(join(r.claudePlugin, '.claude-plugin/plugin.json')))
+  assert.ok(existsSync(join(home, '.claude/skills/poteto-mode/SKILL.md')))
+  assert.ok(existsSync(join(home, '.claude/agents/poteto-agent.md')))
 })
 
 test('status distinguishes active bundle, native roles, and Orca routing in text and JSON', (t) => {
@@ -105,7 +106,7 @@ test('status distinguishes active bundle, native roles, and Orca routing in text
   assert.equal(response.status, 0, response.stderr)
   const { agents } = JSON.parse(response.stdout)
   assert.equal(agents.length, 1)
-  assert.deepEqual(agents[0].nativeRoles.valid, ['pstack-orca:comment-sicko', 'pstack-orca:poteto-agent'])
+  assert.deepEqual(agents[0].nativeRoles.valid, ['comment-sicko', 'poteto-agent'])
   assert.deepEqual(result.agents.find(x => x.agent === 'antigravity').nativeRoles.valid, ['comment-sicko', 'poteto-agent'])
 })
 
@@ -142,25 +143,53 @@ test('status never counts a foreign, edited, missing or linked role as installed
   assert.match(report(), /0\/2 native roles.*unsafe/)
 })
 
-test('status checks skill content and Claude plugin manifest, not just markers', (t) => {
+test('status checks skill content and role files, not just markers', (t) => {
   const home = fixture(t)
-  const { claudePlugin } = install({ home, only: ['codex', 'claude'] })
+  install({ home, only: ['codex', 'claude'] })
   rmSync(join(home, '.codex/skills/poteto-mode/SKILL.md'))
-  writeFileSync(join(claudePlugin, '.claude-plugin/plugin.json'), '{}')
+  writeFileSync(join(home, '.claude/agents/poteto-agent.md'), 'edited')
   const text = summarize(status({ home }))
   assert.match(text, /codex: 60\/61 skills.*poteto-mode/)
-  assert.match(text, /claude: 0\/61 skills, 0\/2 native roles.*manifest/)
+  assert.match(text, /claude: 61\/61 skills, 1\/2 native roles.*poteto-agent \(modified\)/)
 })
 
-test('foreign legacy installations are a migration blocker, never overwritten or adopted', (t) => {
+test('user-owned entries in ~/.agents/skills or ~/.claude/skills are skipped consistently across install, status and runtime check', (t) => {
   const home = fixture(t)
-  const dest = join(home, '.agents/skills/poteto-mode')
-  mkdirSync(dest)
-  writeFileSync(join(dest, 'SKILL.md'), 'old')
-  writeFileSync(join(dest, '.pstack-orca.json'), '{}')
-  assert.throws(() => install({ home }), /shared|legacy/i)
-  assert.ok(!existsSync(pstackHome(home)))
-  assert.equal(read(join(dest, 'SKILL.md')), 'old')
+  const shared = join(home, '.agents/skills/tdd')
+  mkdirSync(shared, { recursive: true })
+  writeFileSync(join(shared, 'SKILL.md'), 'old-shared')
+  const claudeOwned = join(home, '.claude/skills/teach')
+  mkdirSync(claudeOwned, { recursive: true })
+  writeFileSync(join(claudeOwned, 'SKILL.md'), 'my-claude-teach')
+  const result = install({ home })
+  assert.equal(read(join(shared, 'SKILL.md')), 'old-shared')
+  assert.equal(read(join(claudeOwned, 'SKILL.md')), 'my-claude-teach')
+  const claude = result.agents.find((a) => a.agent === 'claude')
+  assert.equal(claude.placed, 60)
+  assert.deepEqual(claude.skipped, ['teach'])
+  const codex = result.agents.find((a) => a.agent === 'codex')
+  assert.equal(codex.placed, 60)
+  assert.deepEqual(codex.skipped, ['tdd'])
+  assert.equal(existsSync(join(home, '.codex/skills/tdd')), false)
+  const reportText = summarize(status({ home }))
+  assert.match(reportText, /codex: 60\/61 skills.*tdd \(shadowed\)/)
+  assert.match(reportText, /claude: 60\/61 skills.*teach \(unmanaged\)/)
+  const check = (host, name) =>
+    spawnSync(process.execPath, [join(result.releaseRoot, 'runtime/check.mjs'), host, name], { cwd: home, encoding: 'utf8' })
+  assert.equal(check('codex', 'poteto-mode').status, 0)
+  assert.notEqual(check('codex', 'tdd').status, 0)
+  assert.equal(check('claude', 'tdd').status, 0)
+})
+
+test('a blocked or fully occupied single host degrades without blocking autoSync for other hosts', async (t) => {
+  const { autoSync } = await import('../skill-placement.mjs')
+  const home = fixture(t)
+  const claudeSkills = join(home, '.claude/skills')
+  symlinkSync(join(home, '.agents/skills'), claudeSkills, 'junction')
+  const synced = autoSync({ home })
+  assert.ok(synced)
+  assert.equal(synced.agents.find((a) => a.agent === 'claude').status, 'blocked')
+  assert.equal(synced.agents.find((a) => a.agent === 'codex').placed, 61)
 })
 
 test('linked parent, linked policy subdirectory and unmanaged Claude plugin are not write targets', (t) => {
@@ -179,11 +208,10 @@ test('linked parent, linked policy subdirectory and unmanaged Claude plugin are 
   assert.throws(() => uninstall({ home }), /link|unsafe/i)
   assert.deepEqual(readdirSync(shared), [])
   rmSync(dir)
-  const folder = join(pstackHome(home), 'claude-plugin')
-  mkdirSync(folder)
-  writeFileSync(join(folder, 'foreign'), 'keep')
-  assert.throws(() => install({ home, only: ['claude'] }), /unmanaged|foreign/i)
-  assert.equal(read(join(folder, 'foreign')), 'keep')
+  const claudeSkills = join(home, '.claude/skills')
+  symlinkSync(shared, claudeSkills, 'junction')
+  assert.throws(() => install({ home, only: ['claude'] }), /link|unsafe/i)
+  assert.deepEqual(readdirSync(shared), [])
 })
 
 test('AGY keeps roles in config while CLI skills stay private, checks shadowing and uninstalls independently', (t) => {
@@ -311,6 +339,12 @@ test('runtime refuses project shadowing, a modified entry, inactive host and cha
   mkdirSync(shadow, { recursive: true })
   writeFileSync(join(shadow, 'SKILL.md'), 'project')
   assert.match(verify('poteto-mode').stderr, /ambiguous/i)
+  install({ home, only: ['claude'] })
+  const codexOnlyProjectSkill = join(home, 'repo/.codex/skills/teach')
+  mkdirSync(codexOnlyProjectSkill, { recursive: true })
+  writeFileSync(join(codexOnlyProjectSkill, 'SKILL.md'), 'codex-project-only')
+  assert.match(verify('teach', 'codex').stderr, /ambiguous/i)
+  assert.equal(verify('teach', 'claude').status, 0)
   assert.equal(verify('setup-pstack').status, 0)
   uninstall({ home, only: ['omp'] })
   assert.match(verify('setup-pstack', 'omp').stderr, /inactive/i)

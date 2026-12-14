@@ -1,6 +1,5 @@
-import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import { checkDir, digest, kind, planChange, readOptional } from './deployment.mjs'
+import { checkDir, digest, planChange, readOptional } from './deployment.mjs'
 
 export const market = 'pstack-orca-private'
 export const pluginId = 'pstack-orca@' + market
@@ -36,7 +35,6 @@ function checkIndexes(dir, root, action, owned, changes) {
   const plugins = join(dir, 'plugins')
   const cache = join(plugins, 'cache', market, 'pstack-orca')
   checkDir(dirname(cache))
-  if (kind(cache) !== 'none') throw Error('Claude plugin cache may be visible to Grok. Review ' + cache)
   const known = document(join(plugins, 'known_marketplaces.json'), changes)
   const installed = document(join(plugins, 'installed_plugins.json'), changes)
   const entry = known.data[market]
@@ -56,42 +54,27 @@ function checkIndexes(dir, root, action, owned, changes) {
       delete known.data[market]
       known.save()
     }
-  } else if (action === 'install') {
-    if (!entry && owned.includes(market) && !owned.includes('index')) owned.push('index')
-    if (!records && owned.includes(pluginId) && !owned.includes('registration')) owned.push('registration')
   }
 }
 
 export function planClaudeSettings(home, root, action, prior = []) {
   const dir = resolve(home, '.claude')
   const path = join(dir, 'settings.json')
-  const override = process.env.CLAUDE_CONFIG_DIR
-  if (action !== 'uninstall' && resolve(home) === resolve(homedir()) && override && relative(override, dir))
-    throw Error('Custom CLAUDE_CONFIG_DIR does not match ' + dir)
   const changes = []
   const owned = [...prior]
-  const { data, exists, save } = document(path, changes)
+  const { data, save } = document(path, changes)
   const wasRegistered = local(data.extraKnownMarketplaces?.[market], root) && data.enabledPlugins?.[pluginId] === true
   const fields = [
-    ['extraKnownMarketplaces', market, { source: { source: 'directory', path: root }, autoUpdate: false }],
-    ['enabledPlugins', pluginId, true],
+    ['extraKnownMarketplaces', market],
+    ['enabledPlugins', pluginId],
   ]
-  if (!exists && action === 'install' && !owned.includes('file')) owned.push('file')
   let changed = false
-  for (const [section, key, value] of fields) {
+  for (const [section, key] of fields) {
     if (section in data && !record(data[section])) throw Error('Invalid ' + section + ' in ' + path)
     const current = data[section]?.[key]
     if (current !== undefined && !(key === market ? local(current, root) : typeof current === 'boolean'))
       throw Error('Conflicting ' + key + ' in ' + path)
-    if (action === 'install') {
-      if (current === false) throw Error(pluginId + ' is disabled in ' + path + '. Review it before installing.')
-      if (current !== undefined) continue
-      if (!data[section] && !owned.includes(section)) owned.push(section)
-      data[section] ??= {}
-      data[section][key] = value
-      if (!owned.includes(key)) owned.push(key)
-      changed = true
-    } else if (action === 'uninstall' && owned.includes(key) && current !== undefined && current !== false) {
+    if (action === 'uninstall' && owned.includes(key) && current !== undefined && current !== false) {
       delete data[section][key]
       if (owned.includes(section) && !Object.keys(data[section]).length) delete data[section]
       changed = true
@@ -110,10 +93,4 @@ export function claudeStartup(home, root) {
   } catch (error) {
     return { registered: false, error: error.message }
   }
-}
-
-export function startupHint({ registered, error }) {
-  if (error) return 'Claude Code startup check failed. ' + error
-  if (!registered) return 'Claude Code startup registration missing or disabled. Review settings and run node scripts/place.mjs install --agent claude'
-  return 'Claude Code private directory registered. Start claude in a new session and type /pstack-orca:poteto-help'
 }

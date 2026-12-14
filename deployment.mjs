@@ -108,7 +108,14 @@ function replace(path, before, after) {
   }
 }
 
-export function commit(changes) {
+export function commit(changes, stopRoots = new Set()) {
+  const missingParents = new Set()
+  for (const { path, after } of changes) {
+    if (!after) continue
+    for (let d = dirname(path); !stopRoots.has(d) && d !== dirname(d); d = dirname(d)) {
+      if (kind(d) === 'none') missingParents.add(d)
+    }
+  }
   const done = []
   try {
     for (const change of changes) {
@@ -122,6 +129,13 @@ export function commit(changes) {
         replace(path, after, before)
       } catch (error) {
         errors.push(error)
+      }
+    }
+    for (const d of [...missingParents].sort((a, b) => b.length - a.length)) {
+      try {
+        emptyDir(d)
+      } catch {
+        /* Best-effort empty directory cleanup after rollback. */
       }
     }
     if (errors.length > 1)

@@ -134,3 +134,16 @@ test('flags Orca publisher registrations even without a plugin folder and exclud
   assert.ok(result.blockers.includes('orca-plugin-review'))
   assert.doesNotMatch(JSON.stringify(result), /private-secret/)
 })
+
+test('does not misclassify current 0.4.0 managed Claude skills or five-host native roles as legacy or unattributed', async t => {
+  const { install } = await import('../skill-placement.mjs')
+  const { home, put, scan } = fixture(t)
+  for (const dir of ['.claude', '.codex', '.omp/agent', '.zcode']) mkdirSync(join(home, dir), { recursive: true })
+  put('.cursor/rules/pstack-models.mdc', 'official')
+  install({ home })
+  const report = scan()
+  assert.deepEqual(report.shared, [])
+  assert.deepEqual(report.roles, [])
+  assert.ok(!report.blockers.includes('shared-entry-review'))
+  assert.ok(!report.blockers.includes('role-review'))
+})

@@ -43,7 +43,9 @@ function verify(host, entry, ...extra) {
   const name = role ? entry.slice(5) : entry
   const suffix = role ? 'agents/' + name + (host === 'codex' ? '.toml' : '.md') : 'skills/' + name + '/SKILL.md'
   const keys = role ? [suffix] : [suffix, 'skills/' + name + '/.parkth1026-pstack-orca.json']
-  if (host === 'claude') keys.push('.claude-plugin/plugin.json', '.claude-plugin/marketplace.json')
+  if (host === 'claude' && active.files['.claude-plugin/plugin.json']) {
+    keys.push('.claude-plugin/plugin.json', '.claude-plugin/marketplace.json')
+  }
   for (const key of keys) {
     const path = managedPath(host, active.root, key)
     checkDir(dirname(path))
@@ -53,15 +55,28 @@ function verify(host, entry, ...extra) {
   const selected = managedPath(host, active.root, suffix)
   const agyRole = role && host === 'antigravity'
   if (agyRole && hasNestedAgent(selected)) throw Error('Ambiguous source: ' + selected)
-  const roots = role
-    ? ['.claude', '.codex', '.omp/agent', '.zcode', ...(agyRole ? ['.agents', '.agent', '_agents', '_agent'] : [])]
-    : ['.agents', '.claude', '.codex', '.gemini', '.gemini/antigravity-cli', '.omp/agent', '.zcode']
+  const hostSkillRoots = {
+    claude: ['.claude'],
+    codex: ['.agents', '.codex'],
+    antigravity: ['.agents', '.gemini', '.gemini/antigravity-cli'],
+    omp: ['.agents', '.claude', '.omp/agent'],
+    zcode: ['.agents', '.zcode'],
+  }
+  const hostRoleRoots = {
+    claude: ['.claude'],
+    codex: ['.codex'],
+    antigravity: ['.agents', '.agent', '_agents', '_agent'],
+    omp: ['.omp/agent'],
+    zcode: ['.zcode'],
+  }
+  const roots = role ? hostRoleRoots[host] : hostSkillRoots[host]
   const checkCandidate = (dir) => {
     const path = join(dir, suffix)
     if (relative(path, selected) !== '' && (kind(path) !== 'none' || (agyRole && hasNestedAgent(path))))
       throw Error('Ambiguous source: ' + path)
   }
-  for (const dir of ['.claude', '.agents']) checkCandidate(join(home, dir))
+  const homeDirs = host === 'claude' ? ['.claude'] : role ? [] : ['.agents']
+  for (const dir of homeDirs) checkCandidate(join(home, dir))
   for (let dir = process.cwd(); dir !== dirname(dir) && relative(home, dir) !== ''; dir = dirname(dir)) {
     for (const prefix of roots) checkCandidate(join(dir, prefix))
     if (kind(join(dir, '.git')) !== 'none') break

@@ -90,7 +90,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 The parent owns the playbook and every dispatch. In `codex-native` / `claude-native` / `antigravity-native` mode verify the role before dispatch and follow only the selected adapter. Inherit model and effort. Skip all catalog defaults. A delegate never starts another agent.
 
 - Standalone Codex uses `spawn_agent` with `agent_type="poteto-agent"` and `fork_turns="none"`.
-- Standalone Claude Code uses `Agent` with `subagent_type: "pstack-orca:poteto-agent"`.
+- Standalone Claude Code uses `Agent` with `subagent_type: "poteto-agent"`.
 - Standalone Antigravity CLI uses `invoke_subagent` with the registered `poteto-agent`.
 
 **Catalog-based sessions only.** Use poteto-agent for playbook delegates. Routed skills set their own role. **Defaults for every `Task` call.** `run_in_background: true`, agent mode (readonly strips MCP), file pointers not inlined context, and an explicit model per role, Project workers included. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `swarm workers`. In `orca` or `catalog` mode run `node "<pstack>/runtime/models.mjs" read` for this role. Before each catalog dispatch run `node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|auto|inherit-parent> [model [effort]]` with its exact configured entry. Use only the returned agent, model and effort. Stop on failure or mismatch. Panel seats keep their configured level. Verification uses `swarm workers`. To change the catalog configuration, run `/setup-pstack` and confirm the new table first.

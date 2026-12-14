@@ -45,7 +45,10 @@ try {
   if (!json && !options.dryRun) options.onImpact = impact => console.log(summarizeImpact(impact))
   const result = run(options)
   console.log(json ? JSON.stringify(result, null, 2) : summarize(result, { includeImpact: !!options.dryRun }))
-  if (result.agents.some((a) => a.skipped?.length) || result.roles?.some((r) => r.skipped?.length))
+  if (
+    result.agents.some((a) => a.skipped?.length || a.status === 'blocked') ||
+    result.roles?.some((r) => r.skipped?.length)
+  )
     process.exitCode = 1
 } catch (error) {
   if (json) console.log(JSON.stringify({ error: error.message }))

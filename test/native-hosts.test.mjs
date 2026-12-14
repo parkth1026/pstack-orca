@@ -32,7 +32,7 @@ function json(result) {
 }
 
 for (const [host, tool, command] of [
-  ['claude', 'Agent', '/pstack-orca:poteto-mode'],
+  ['claude', 'Agent', '/poteto-mode'],
   ['antigravity', 'invoke_subagent', '/poteto-mode'],
 ]) {
   test(host + ' selects its own adapter and inherits without a catalog', t => {
@@ -60,9 +60,10 @@ for (const [host, tool, command] of [
     assert.match(guidance, /Never substitute a direct edit/)
     if (host === 'claude') {
       assert.match(guidance, /start `claude`/)
-      for (const text of [guidance, read(join(releaseRoot, 'skills/poteto-help/SKILL.md')), read(join(releaseRoot, 'skills/setup-pstack/SKILL.md'))])
-        assert.doesNotMatch(text, /--plugin-dir/)
-      assert.match(guidance, /subagent_type.*pstack-orca:poteto-agent/)
+      for (const text of [guidance, read(join(releaseRoot, 'skills/poteto-help/SKILL.md')), read(join(releaseRoot, 'skills/setup-pstack/SKILL.md'))]) {
+        assert.doesNotMatch(text, /--plugin-dir|pstack-orca:/)
+      }
+      assert.match(guidance, /subagent_type.*"poteto-agent"/)
     } else assert.match(guidance, /invoke_subagent.*registered `poteto-agent`/)
     for (const entry of ['poteto-mode', 'poteto-help', 'setup-pstack', 'role:poteto-agent', 'role:comment-sicko']) {
       const result = json(run('check', [host, entry]))
@@ -86,10 +87,12 @@ test('native instructions precede catalog setup, editing triggers and panel work
     assert.ok(skill('setup-pstack').split('## Check or preview')[0].includes(mode))
     assert.ok(read(join(releaseRoot, 'skills/poteto-mode/worker.md')).includes(mode))
   }
-  for (const command of ['$poteto-mode', '/pstack-orca:poteto-mode', '/poteto-mode']) {
+  for (const command of ['$poteto-mode', '/poteto-mode']) {
     assert.ok(skill('poteto-help').includes('`' + command + '`'))
     assert.ok(skill('setup-pstack').includes('`' + command + '`'))
   }
+  assert.doesNotMatch(skill('poteto-help'), /pstack-orca:/)
+  assert.doesNotMatch(skill('setup-pstack'), /pstack-orca:/)
   for (const name of ['poteto-mode', 'interrogate']) {
     const first = skill(name).split('## ')[0]
     assert.match(first, /read-only.*requested scope.*file, line, evidence.*simulate reviewers/)

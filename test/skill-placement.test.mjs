@@ -82,7 +82,7 @@ test('exactly the three listed entrypoints are visible across all five agents an
     assert.equal(existsSync(join(home, '.gemini', 'config', 'skills')), false, 'must not shadow ~/.agents/skills')
 
     assert.ok(existsSync(join(home, '.gemini/config/agents/poteto-agent.md')))
-    assert.equal(existsSync(join(res.claudePlugin, 'agents', 'poteto-agent.md')), true)
+    assert.equal(existsSync(join(home, '.claude', 'agents', 'poteto-agent.md')), true)
     assert.equal(existsSync(join(home, '.codex', 'agents', 'poteto-agent.toml')), true)
     assert.equal(existsSync(join(home, '.omp', 'agent', 'agents', 'poteto-agent.md')), true)
     assert.doesNotMatch(
@@ -148,7 +148,7 @@ test('poteto-help stub acts as compact routing catalog for remaining manual skil
     const { listed, manual, alwaysListed } = classifyTreeSkills()
     const placement = install({ home })
     const target = placement.releaseRoot.split('\\').join('/')
-    for (const root of [join(placement.claudePlugin, 'skills'), join(home, '.codex', 'skills')]) {
+    for (const root of [join(home, '.claude', 'skills'), join(home, '.codex', 'skills')]) {
       const md = readFileSync(join(root, 'poteto-help', 'SKILL.md'), 'utf8')
       const fm = extractFrontmatter(md)
       const descMatch = fm.match(/^description:\s*(".*")$/m)
@@ -262,8 +262,8 @@ test('poteto-help description truncates cleanly at <= 1024 chars when a tree has
 test('doctor detects edited stubs and foreign policy, install leaves both alone', () => {
   const home = makeScratchHome(['claude', 'codex'])
   try {
-    const { claudePlugin } = install({ home })
-    const claudeStub = join(claudePlugin, 'skills', 'poteto-mode', 'SKILL.md')
+    install({ home })
+    const claudeStub = join(home, '.claude', 'skills', 'poteto-mode', 'SKILL.md')
     const original = readFileSync(claudeStub, 'utf8')
     writeFileSync(claudeStub, original.replace('icon: crown', 'disable-model-invocation: true\nicon: crown'))
     const codexPolicyDir = join(home, '.codex', 'skills', 'poteto-mode', 'agents')
@@ -430,7 +430,8 @@ test('upgrading five hosts retires managed prefixes and verifies official names 
   const shared = join(home, '.agents/skills/tdd')
   mkdirSync(shared, { recursive: true })
   writeFileSync(join(shared, 'SKILL.md'), 'independent')
-  assert.throws(() => install({ home }), /Shared or legacy entries/)
+  const checkWithShared = install({ home, dryRun: true })
+  assert.equal(checkWithShared.impact.installedRelease, prior.impact.targetRelease)
   assert.equal(readFileSync(join(shared, 'SKILL.md'), 'utf8'), 'independent')
   renameSync(shared, join(home, 'independent'))
   const preview = install({ home, dryRun: true })

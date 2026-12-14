@@ -12,7 +12,7 @@ Use only the adapter returned by the entry check. `codex-native` [Codex](../../d
 If the entry check returned `codex-native`, `claude-native` or `antigravity-native`, explain that native roles inherit the parent session model and effort. Change these in the host. No setup is required. Give the matching task command with a goal and acceptance check.
 
 - Codex uses `$poteto-mode`.
-- Start `claude` and use `/pstack-orca:poteto-mode`.
+- Start `claude` and use `/poteto-mode`.
 - Antigravity CLI uses `/poteto-mode`.
 
 Stop here in native mode without querying a catalog or reading or writing settings. The remaining instructions apply only to `orca` and `catalog`.
@@ -47,4 +47,4 @@ For **Customize** only, start from the resolved roles and budget, never from ref
 
 After explicit acceptance, run `node "<pstack>/runtime/models.mjs" setup <actual-host> <mode> --confirm <token>`. Use the returned mode and token from the accepted preview. For custom, send the same bytes on stdin. The runtime repeats discovery, checks the proposal against the original revision, writes atomically, then reads back. On conflict preview again and ask only about the changed proposal. Never force a write.
 
-Report success only for `saved` or `unchanged` with matching release, sha256 and roles. Distinguish catalog validation from a live task. Finish with `/poteto-mode <goal and acceptance check>` or `/pstack-orca:poteto-mode` in Claude Code. Project verification is optional. Mention `/create-verification-skill` or `/create-formal-verification-skill` only when relevant, without adding setup questions.
+Report success only for `saved` or `unchanged` with matching release, sha256 and roles. Distinguish catalog validation from a live task. Finish with `/poteto-mode <goal and acceptance check>` (`$poteto-mode` in Codex). Project verification is optional. Mention `/create-verification-skill` or `/create-formal-verification-skill` only when relevant, without adding setup questions.

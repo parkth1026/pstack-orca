@@ -9,8 +9,8 @@ const catalog = 'In `orca` or `catalog` mode run ' + read + ' for this role. Bef
 const dispatch = native + ' follow the verified adapter, check the native role and inherit the parent model and effort. Skip all catalog instructions. ' + catalog;
 const review = 'For a plain review, stay read-only and local. Skip no-comments and all editing steps. Respect the requested scope. Report findings with file, line, evidence and impact, or say no verified findings. Do not start Arena, require another vendor or simulate reviewers.';
 const history = 'Use only transcripts explicitly supplied by the user or current session for this workspace, verified actual host and identical private release. Stop the history step if provenance is unknown. Never search session stores.';
-const install = 'Use the Orca plugin command **pstack: Install or update skills for my agents**. Open a new Orca chat. Codex uses `$poteto-mode`, Claude Code uses `/pstack-orca:poteto-mode` and Antigravity CLI uses `/poteto-mode`.';
-const config = 'In Orca run `/setup-pstack` once (`/pstack-orca:setup-pstack` in Claude Code). Review the recommended budget and grouped roles, or customize them. Repeat to check existing settings without rewriting them. Run setup before the first dispatch. If a shared role becomes unavailable, stop only that role.';
+const install = 'Enable the pstack Orca plugin (or run **pstack: Install or update skills for my agents**). Open a new Orca chat. Codex uses `$poteto-mode`; Claude Code, Antigravity CLI, OMP and ZCode use `/poteto-mode`.';
+const config = 'In Orca run `/setup-pstack` once (`$setup-pstack` in Codex). Review the recommended budget and grouped roles, or customize them. Repeat to check existing settings without rewriting them. Run setup before the first dispatch. If a shared role becomes unavailable, stop only that role.';
 const setup = readFileSync(new URL('./setup-pstack.md', import.meta.url), 'utf8').trimEnd();
 
 const rules = {
@@ -34,7 +34,7 @@ const rules = {
     [/^\*\*Use `subagent_type:.*?^(\*\*Defaults for every .*?Project workers included\.).*?(Each code playbook .*?`swarm workers`\.).*?^You own every subagent/ms,
       'The parent owns the playbook and every dispatch. ' + native + ' verify the role before dispatch and follow only the selected adapter. Inherit model and effort. Skip all catalog defaults. A delegate never starts another agent.\n\n' +
       '- Standalone Codex uses `spawn_agent` with `agent_type="poteto-agent"` and `fork_turns="none"`.\n' +
-      '- Standalone Claude Code uses `Agent` with `subagent_type: "pstack-orca:poteto-agent"`.\n' +
+      '- Standalone Claude Code uses `Agent` with `subagent_type: "poteto-agent"`.\n' +
       '- Standalone Antigravity CLI uses `invoke_subagent` with the registered `poteto-agent`.\n\n' +
       '**Catalog-based sessions only.** Use poteto-agent for playbook delegates. Routed skills set their own role. $1 $2 ' + catalog + ' Panel seats keep their configured level. Verification uses `swarm workers`. To change the catalog configuration, run `/setup-pstack` and confirm the new table first.\n\nYou own every subagent'],
     [/^## Non-negotiables/m, native + ' apply the following rules before all triggers below. ' + review + ' For bug fixes and features follow the original playbook with the verified host adapter determining tool, model and delegation rules.\n\n$&'],
@@ -112,7 +112,7 @@ const rules = {
     [/^Run:\s+```text[\s\S]*?(?=^## Accept)/m, config + '\n\nUse `large` for xhigh, `medium` for high and `small` for medium reasoning. Verify aliases and each panel seat through the adapter before dispatch.\n\n'],
     [/^## Accept the verification offers[\s\S]*?(?=^## Keep the cost)/m, '## Optional verification\n\nYou can add a project check later with `/create-verification-skill` or a formal check with `/create-formal-verification-skill`. See [Verify and ship](./06-verify-and-ship.md).\n\n'],
     ["so it runs on the chat's own model.", "to use the verified host default, which may differ from this chat's model."],
-    [/^From here you can type normal follow-ups\..*$/m, 'Use the same command again in a new chat. In Claude Code use `/pstack-orca:poteto-mode`.'],
+    [/^From here you can type normal follow-ups\..*$/m, 'Use the same command again in a new chat.'],
   ],
   'docs/guide/07-overnight.md': [[/Point an agent at its .*?to set it up\./, 'This upstream automation is unavailable in this release.']],
   'docs/guide/09-make-it-yours.md': [[/through Cursor's built-in `create-skill` flow/, 'in this project']],

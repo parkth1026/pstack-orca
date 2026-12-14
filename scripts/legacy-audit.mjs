@@ -139,6 +139,17 @@ export function auditLegacy({ home = homedir() } = {}) {
   const pointsHere = file => text(file)?.includes('`' + root + '/docs/harness/orca.md`')
   const names = new Set([...legacyAliases.keys(), ...readdirSync(new URL('../tree/skills/', import.meta.url)),
     ...grok.official.flatMap(plugin => plugin.skills.map(skill => skill.name))])
+  const activeState = json(inspect(privateRoot + '/.hosts.json'))
+  const activeOwned = activeState?.owner === 'parkth1026/pstack-orca' && activeState?.schema === 2 ? activeState : null
+  const isCurrentManaged = (hostId, hostRelDir, relKey, inspected) => {
+    const entry = activeOwned?.entries?.[hostId]
+    return Boolean(
+      entry &&
+      entry.root === join(home, hostRelDir) &&
+      inspected?.kind === 'file' &&
+      entry.files?.[relKey] === inspected.sha256,
+    )
+  }
   const shared = []
   let unknownMarkers = 0
   for (const parent of ['.agents/skills', '.claude/skills']) {
@@ -158,6 +169,13 @@ export function auditLegacy({ home = homedir() } = {}) {
         continue
       }
       const file = inspect(dir + '/SKILL.md')
+      if (
+        parent === '.claude/skills' &&
+        marker.kind === 'missing' &&
+        isCurrentManaged('claude', '.claude', 'skills/' + name + '/.parkth1026-pstack-orca.json', newer) &&
+        isCurrentManaged('claude', '.claude', 'skills/' + name + '/SKILL.md', file)
+      )
+        continue
       const claim = json(marker)
       const source = legacyAliases.get(name) ?? name
       const target = inspect(legacy + '/skills/' + source + '/SKILL.md')
@@ -171,6 +189,7 @@ export function auditLegacy({ home = homedir() } = {}) {
   if (unknownMarkers || shared.length) blockers.add('shared-entry-review')
   const roles = []
   const manifests = []
+  const hostMap = { '.claude': 'claude', '.codex': 'codex', '.omp/agent': 'omp', '.zcode': 'zcode' }
   for (const host of hosts) {
     const dir = host + '/agents'
     const ext = host === '.codex' ? '.toml' : '.md'
@@ -185,6 +204,7 @@ export function auditLegacy({ home = homedir() } = {}) {
       const file = inspect(dir + '/' + name)
       const listed = Array.isArray(claim?.files) && claim.files.includes(name)
       if (!listed && file.kind === 'missing') continue
+      if (!listed && isCurrentManaged(hostMap[host], host, 'agents/' + name, file)) continue
       const id = name.slice(0, -ext.length)
       const declared = text(file)?.match(/^name\s*[:=]\s*["']?([a-z-]+)["']?\s*$/m)?.[1]
       const consistent = listed && valid && pointsHere(file) && id === declared

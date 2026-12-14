@@ -14,7 +14,7 @@ fork it. improve it. make it yours. PRs are welcome!
 
 ## install
 
-Use the Orca plugin command **pstack: Install or update skills for my agents**. Open a new Orca chat. Codex uses `$poteto-mode`, Claude Code uses `/pstack-orca:poteto-mode` and Antigravity CLI uses `/poteto-mode`.
+Enable the pstack Orca plugin (or run **pstack: Install or update skills for my agents**). Open a new Orca chat. Codex uses `$poteto-mode`; Claude Code, Antigravity CLI, OMP and ZCode use `/poteto-mode`.
 
 ## get started
 
@@ -263,7 +263,7 @@ cursor already has a great plan mode which works great with pstack. but personal
 
 type [`/automate-me`](./skills/automate-me/SKILL.md). it mines your recent transcripts, drafts a `<your-name>-mode` skill from how you've actually worked, and routes through pstack underneath. you keep pstack as the base and end up with your own routing skill alongside `poteto-mode`.
 
-In Orca run `/setup-pstack` once (`/pstack-orca:setup-pstack` in Claude Code). Review the recommended budget and grouped roles, or customize them. Repeat to check existing settings without rewriting them. Run setup before the first dispatch. If a shared role becomes unavailable, stop only that role.
+In Orca run `/setup-pstack` once (`$setup-pstack` in Codex). Review the recommended budget and grouped roles, or customize them. Repeat to check existing settings without rewriting them. Run setup before the first dispatch. If a shared role becomes unavailable, stop only that role.
 
 ## automations
 

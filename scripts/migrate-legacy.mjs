@@ -177,8 +177,16 @@ export async function migrate(home, mode = 'preview') {
           kind(path) !== 'none' &&
           !state.hosts.some((id) => {
             const entry = state.entries[id]
-            const hash = entry.files[forward(relative(entry.root, path))]
-            return hash && kind(path) === 'file' && digest(readFileSync(path)) === hash
+            const relPath = forward(relative(entry.root, path))
+            if (kind(path) === 'file') {
+              const hash = entry.files[relPath]
+              return hash && digest(readFileSync(path)) === hash
+            }
+            if (kind(path) === 'dir') {
+              const files = contents(path)
+              return files.size > 0 && [...files].every(([file, bytes]) => entry.files[relPath + '/' + file] === digest(bytes))
+            }
+            return false
           })
         )
           throw Error('Rollback conflict: ' + key)
@@ -208,7 +216,7 @@ export async function migrate(home, mode = 'preview') {
         flag: 'wx',
       })
       execFileSync(process.execPath, [join(repo, 'scripts/doctor.mjs'), '--home', home], { windowsHide: true })
-      return { ...report, releaseRoot: result.releaseRoot, claudePlugin: result.claudePlugin }
+      return { ...report, releaseRoot: result.releaseRoot }
     } catch (error) {
       if (result) uninstall({ home })
       move(keys, backup, home)

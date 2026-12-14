@@ -1,29 +1,28 @@
 # pstack-orca
 
-pstack-orca 把 [pstack 0.15.51](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 的 22 份原版流程带进 Orca。你可以在 Codex 提出任务，让 Claude Code 生成另一份方案，再由 Antigravity 独立评审。Orca 负责派发和收回结果。Grok 和 Cursor 继续使用官方版本。
+pstack-orca 把 [pstack 0.15.51](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 的 22 份原版流程带进 Orca。你可以在 Codex 提出任务，让 Claude Code 生成另一份方案，再由 Antigravity 独立评审。Orca 负责派发和收回结果。五个受支持宿主均使用各自的标准全局技能与角色目录。
 
-当前版本为 **0.3.2**。60 个 pstack 技能全部使用官方名称。另带 `deslop`。[0.3.2 跨宿主实测](docs/research/2026-12-14-orca-032/README.md)记录了 Codex 和 Claude 并行实现、Antigravity 独立评审及复测结果。[0.3.0 实测](docs/research/2026-12-14-orca-acceptance/README.md)保留了反向派发记录。[范围决定与历史对比](docs/research/2026-12-14-pstack-comparison/orca-scope.md)记录了不同宿主的能力边界。
+当前版本为 **0.4.0**。60 个 pstack 技能全部使用官方名称且无插件前缀，另带 `deslop`。[0.3.2 跨宿主实测](docs/research/2026-12-14-orca-032/README.md)记录了 Codex 和 Claude 并行实现、Antigravity 独立评审及复测结果。[0.3.0 实测](docs/research/2026-12-14-orca-acceptance/README.md)保留了反向派发记录。[范围决定与历史对比](docs/research/2026-12-14-pstack-comparison/orca-scope.md)记录了不同宿主的能力边界。
 
 ## 第一次在 Orca 使用
 
 1. 启动并登录要用的宿主。确认 `node --version` 可用。本次实测使用 Windows 和 Node.js 24。Codex 首次使用时按提示初始化 sandbox (沙箱)。Antigravity 先运行 `agy agents`，让它完成目录迁移。
-2. 在 Orca 的 **Settings → Plugins** 中加载这个仓库的开发目录。也可以在本地仓库运行下列命令。核对插件来源和权限。
+2. 在 Orca 的 **Settings → Plugins** 中安装或加载这个仓库的开发目录，并按 Orca 提示批准插件运行权限（命令行安装使用 `orca plugin install <repo> --approve <fingerprint>`）。插件激活时会自动检测本机已就绪的宿主，并安装或更新技能与角色。也可以在本地仓库运行下列命令：
 
    ```powershell
    orca plugin validate . --json
    orca plugin dev load . --json
-   node scripts/place.mjs install --dry-run
    ```
 
-3. 检查预演列出的宿主和文件数。**已登记的宿主共用一个版本，升级时会一起更新。** 如有同名文件冲突，先按[安装前检查](#安装前检查)核对归属。
-4. 在 Orca 命令面板运行 **pstack: Install or update skills for my agents**。点击状态栏的 **pstack**。核对每个需要的宿主显示 `installed yes`。仅加载插件不会写入技能。
-5. 回到项目，在 Orca 中新开聊天。先调用帮助。首次派发前运行配置命令。核对各个角色的来源、模型和推理档位。完整的已有设置直接沿用。
+3. 点击状态栏的 **pstack**，核对每个需要的宿主显示 `installed yes`。后续新增安装宿主后，重启或重载插件会自动补装；若曾手动运行卸载命令，插件会保留卸载决定，直到再次运行 **pstack: Install or update skills for my agents**。遇到用户自有的同名技能或角色时，安装器会保留用户条目并仅跳过该项。
+4. 回到项目，在 Orca 中新开聊天。首次派发前运行一次配置命令，核对各个角色的来源、模型和推理档位。完整的已有设置直接沿用。
 
 | 宿主 | 获取帮助 | 检查或配置 | 开始任务 |
 | --- | --- | --- | --- |
 | Codex | `$poteto-help` | `$setup-pstack` | `$poteto-mode` |
-| Claude Code | `/pstack-orca:poteto-help` | `/pstack-orca:setup-pstack` | `/pstack-orca:poteto-mode` |
+| Claude Code | `/poteto-help` | `/setup-pstack` | `/poteto-mode` |
 | Antigravity CLI | `/poteto-help` | `/setup-pstack` | `/poteto-mode` |
+| OMP / ZCode | `/poteto-help` | `/setup-pstack` | `/poteto-mode` |
 
 在 Codex 中可以直接提出以下任务。先确认 `arena runners` 包含 Codex 和 Claude，`arena cross-judge pool` 包含 Antigravity 的 Gemini。用户已保存的席位不会被示例覆盖。
 
@@ -37,13 +36,13 @@ $poteto-mode 使用 Arena 为本项目的重试去重函数做两份实现。让
 
 升级会把受管的 `pstack-tdd`、`pstack-teach`、`pstack-unslop` 换成 `tdd`、`teach`、`unslop`。新开 Orca 会话后，按当前宿主的语法调用。
 
-| 用途 | Codex | Claude Code | Antigravity CLI |
-|---|---|---|---|
-| 用失败测试复现缺陷 | `$tdd` | `/pstack-orca:tdd` | `/tdd` |
-| 解释代码如何工作及设计原因 | `$teach` | `/pstack-orca:teach` | `/teach` |
-| 清理文字中的 AI 写作痕迹 | `$unslop` | `/pstack-orca:unslop` | `/unslop` |
+| 用途 | Codex | Claude Code / Antigravity CLI / OMP / ZCode |
+|---|---|---|
+| 用失败测试复现缺陷 | `$tdd` | `/tdd` |
+| 解释代码如何工作及设计原因 | `$teach` | `/teach` |
+| 清理文字中的 AI 写作痕迹 | `$unslop` | `/unslop` |
 
-在 `~/.agents/skills` 或 `~/.claude/skills` 中发现同名技能时，安装器会先停止。核对来源，按需备份并移出加载目录，或在原安装工具里改名。其他技能包重新安装时也要排除同名条目。升级不会自动删除独立技能。详见[安装前检查](#安装前检查)。
+在各宿主技能目录中发现非本插件创建的同名技能时，安装器会保留用户文件并跳过该项，不阻断整体安装。
 
 ## 普通任务示例
 
@@ -55,19 +54,14 @@ $poteto-mode 只读排查通知重试问题。运行 node repro.mjs，报告原�
 $poteto-mode 修复通知重试问题。不同用户和不同事件各保留首条通知。用 node repro.mjs 验证前后结果。只改 notify.mjs，不提交。
 ```
 
-## Claude Code 首次安装和旧版升级
+## Claude Code 0.4.0 标准目录迁移
 
-在本仓库根目录运行以下命令。旧版用户也要显式执行一次 Claude 安装。只更新 Codex 会保留 Claude 当前的启动设置。
+0.4.0 起，Claude Code 回归标准全局目录 `~/.claude/skills` 与 `~/.claude/agents`，命令与角色去掉 `pstack-orca:` 前缀，直接输入 `/poteto-help`、`/setup-pstack`、`/poteto-mode`。
 
-```powershell
-node scripts/place.mjs install --agent claude --dry-run
-node scripts/place.mjs install --agent claude
-node scripts/place.mjs status --agent claude
-```
-
-安装器在 `~/.claude/settings.json` 的 `extraKnownMarketplaces` 中登记私有目录，在 `enabledPlugins` 中启用 `pstack-orca@pstack-orca-private`。它保留已有的插件和环境变量。已设为禁用、来源不一致或发现同名缓存时，先检查提示中的冲突。不要再执行 `claude plugin install`。将移植版复制到 Claude 的插件缓存可能让 Grok 也加载它。
-
-在项目目录运行 `claude`，输入 `/pstack-orca:poteto-help`。如果之前在 Orca 的 **Settings → Agents → Claude Code → Arguments** 中手动添加过本项目的 `--plugin-dir`，确认新会话可用后可移除那一项。保留其他参数。旧会话需要重新启动。
+从 0.3.2 升级时，插件激活或执行 `node scripts/place.mjs install` 会自动完成三项清理：
+1. 移除旧版 `~/.parkth1026-pstack-orca/claude-plugin` 受管文件与目录。
+2. 从 `~/.claude/settings.json` 及本地插件索引中撤销本插件之前写入的 `pstack-orca-private` 私有市场条目，保留用户其他设置与环境变量。
+3. 将 61 个技能和 2 个原生角色写入 `~/.claude/skills` 与 `~/.claude/agents`。升级后新开会话即可直接使用无前缀命令。
 
 ## 怎么确认能用
 
@@ -85,14 +79,13 @@ node scripts/place.mjs status --agent claude
 ```powershell
 node scripts/legacy-audit.mjs
 node scripts/place.mjs install --dry-run
-node scripts/check-grok-isolation.mjs
 ```
 
-第一条命令清点旧入口和模型文件。第二条命令预演新布局。第三条命令要求已安装 Grok 官方 pstack。它比较真实环境和临时用户目录，存在重名时返回非零退出码。独立的 `tdd`、`teach`、`unslop` 也会触发严格检查。请根据 [隔离实测](docs/research/2026-12-13-five-host-isolation/README.md) 区分来源。
+第一条命令清点旧版（0.2/9b74317）残留入口和模型文件。第二条命令预演当前布局。如需在同时装有 Grok 官方 pstack 的环境中做可选的重名对比诊断，可额外运行 `node scripts/check-grok-isolation.mjs`（由于 0.4.0 回归 `~/.claude` 标准目录，Grok 扫描到 `~/.claude` 属于正常标准行为）。
 
 ## 通过 Orca 安装或同时安装多个宿主
 
-先初始化需要使用的宿主。Orca 加载或重载插件时只检查版本。先用 `node scripts/place.mjs install --dry-run` 预览，再通过 Orca 插件命令 **pstack: Install or update skills for my agents** 显式更新。也可以使用同一安装器的命令行入口。
+先初始化需要使用的宿主。Orca 加载或更新插件时会自动对已初始化的宿主安装或同步技能（已被显式卸载的宿主除外）。也可以通过 Orca 插件命令 **pstack: Install or update skills for my agents** 或命令行入口显式执行。
 
 ```powershell
 node scripts/place.mjs install
@@ -106,7 +99,7 @@ node scripts/doctor.mjs --home $HOME
 
 | 宿主 | 入口 | 使用限制 |
 |---|---|---|
-| Claude Code | `~/.parkth1026-pstack-orca/claude-plugin` | 新会话直接读取私有目录，命令和角色带 `pstack-orca:` 前缀 |
+| Claude Code | `~/.claude/skills`、`~/.claude/agents` | 标准全局目录，无插件前缀，直接使用 `/setup-pstack`、`/poteto-mode` |
 | Codex | `$CODEX_HOME/skills`、`$CODEX_HOME/agents` | 默认配置根为 `~/.codex`。指定临时 `--home` 时不会写真实配置根 |
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills`、`~/.gemini/config/agents` | 先由 CLI 完成初始化。角色可在 Antigravity 的多个项目中发现。用 `agy agents` 核对名称 |
 | oh-my-pi | `~/.omp/agent/skills`、`~/.omp/agent/agents` | 角色按版本固定的路径读取技能 |
@@ -116,9 +109,9 @@ node scripts/doctor.mjs --home $HOME
 
 本节适用于 Orca 会话和使用 Orca 模型目录的宿主。独立启动的 Codex、Claude Code 和 Antigravity CLI 可以跳过本节。
 
-1. 新开会话。Claude Code 输入 `/pstack-orca:setup-pstack`，Codex 输入 `$setup-pstack`，其余宿主输入 `/setup-pstack`。五端共用本机的私有配置，只需设置一次。
+1. 新开会话。Codex 输入 `$setup-pstack`，Claude Code 及其他宿主输入 `/setup-pstack`。五端共用本机的私有配置，只需设置一次。
 2. 已保存的 Orca 选择优先。首次使用会只读检查 `~/.cursor/rules/pstack-models.mdc` 和 `~/.claude/rules/pstack-models.md`。同一项有不同选择时，选一次优先来源。缺少预算时推荐中预算。找不到唯一匹配时，对照提示选择具体宿主、模型和档位。取消不会写文件。
-3. 确认后，程序复查 Orca 的模型列表和推理档位，保存并回读配置。通过后可输入 `/poteto-mode <目标和验收条件>`。Codex 使用 `$poteto-mode`，Claude Code 使用 `/pstack-orca:poteto-mode`。
+3. 确认后，程序复查 Orca 的模型列表和推理档位，保存并回读配置。通过后可输入 `/poteto-mode <目标和验收条件>`（Codex 使用 `$poteto-mode`）。
 
 | 预算 | 主要任务和裁判 | 并行任务、Arena 候选和需求评审 |
 | --- | --- | --- |
@@ -142,7 +135,7 @@ node scripts/doctor.mjs --home $HOME
 
 1. 执行 `node scripts/migrate-legacy.mjs`。默认只核对。核对通过后仍需确认旧发布者已经停用，且没有正在写入的任务。
 2. 经确认后执行 `node scripts/migrate-legacy.mjs --apply`。脚本将匹配项移到 `~/.parkth1026-pstack-legacy-9b74317`，安装新版并执行体检。它保留旧模型文件，不自动导入。旧版评审若使用 `inherit-parent`，应在新配置中选择与主任务不同厂商的评审模型。
-3. 重新启动各宿主，复核命令和角色来源。运行 `node scripts/check-grok-isolation.mjs`，单列独立技能的重名。
+3. 重新启动各宿主，复核命令和角色来源。
 4. 若要恢复刚迁移前的版本，先停止新会话，再执行 `node scripts/migrate-legacy.mjs --rollback`。只支持原迁移版本和未修改的受管文件。回滚会恢复共享入口及其原有冲突。若发生强制断电或外部并发改动，保留备份、锁文件和现场，先核对再恢复。
 
 ## 更新与卸载

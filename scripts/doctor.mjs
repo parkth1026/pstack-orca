@@ -21,7 +21,6 @@ import {
 
 import { managedPath } from '../runtime/integrity.mjs'
 import { executionMode } from '../runtime/execution.mjs'
-import { claudeStartup, startupHint } from '../claude-settings.mjs'
 import { checkDir, digest, kind, verifyRelease, readOptional } from '../deployment.mjs'
 
 const TREE = join(dirname(fileURLToPath(import.meta.url)), '..', 'tree')
@@ -144,7 +143,7 @@ if (state.hosts.length) {
 }
 const shared = sharedConflicts(home, readdirSync(join(TREE, 'skills')))
 if (shared.length)
-  issue('Shared or legacy entries: ' + shared.length + '. Run scripts/legacy-audit.mjs before migration.')
+  console.log('Note: unmanaged shared entries (' + shared.length + '): ' + shared.slice(0, SHOWN).join(', '))
 const wanted =
   state.hosts.length && kind(join(target, 'skills')) === 'dir' ? readdirSync(join(target, 'skills')) : []
 const installed = clean(attempt(() => readFileSync(join(target, 'VERSION'), 'utf8')))
@@ -188,14 +187,6 @@ for (const { agent, skills: root, ...shape } of agentRoots(home)) {
     issue(agent + ': native role ' + name + ' (' + problem + ') ' + roles.paths[name])
   }
   const roleCount = roles === undefined ? 'native roles unknown' : nativeRoleCount(roles)
-  if (agent === 'claude') {
-    const manifest = join(managed.root, '.claude-plugin/plugin.json')
-    if (attempt(() => JSON.parse(readFileSync(manifest, 'utf8')).name) !== 'pstack-orca')
-      issue('Claude plugin manifest missing or invalid: ' + manifest)
-    const startup = claudeStartup(home, managed.root)
-    if (startup.registered) console.log(startupHint(startup))
-    else issue(startupHint(startup))
-  }
   const counts = { broken: 0, stale: 0, outdated: 0 }
   const found = new Map()
   const note = (kind, reason, skill) => {

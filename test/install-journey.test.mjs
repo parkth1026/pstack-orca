@@ -53,47 +53,70 @@ test('Antigravity initialization errors identify the CLI check before writing', 
   assert.ok(!existsSync(pstackHome(home)))
 })
 
-test('activation, reload and status leave a previous release intact and explain an explicit upgrade', t => {
-  const { home, env } = fixture(t, ['.codex', '.claude'])
-  const tree = join(home, 'previous')
-  cpSync(join(root, 'tree'), tree, { recursive: true })
-  writeFileSync(join(tree, 'README.md'), 'previous release')
-  install({ home, tree, only: ['codex'] })
-  const before = fingerprint(contents(home))
-  const activate = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+test('activation auto-installs ready hosts, enrolls later-added hosts, auto-upgrades releases, and respects explicit uninstall', t => {
+  const { home, env } = fixture(t, ['.codex', '.gemini/antigravity-cli'])
+  const runActivate = () => spawnSync(process.execPath, ['--input-type=module', '--eval', `
     import assert from 'node:assert/strict'
     import { homedir } from 'node:os'
     import activate from '${new URL('../main.mjs', import.meta.url).href}'
     assert.equal(homedir(), process.cwd())
     const logs = []
-    for (let i = 0; i < 2; i++) {
-      const commands = new Map()
-      const panels = new Map()
-      activate({
-        commands: { register: (key, run) => commands.set(key, run) },
-        panels: { handle: (key, run) => panels.set(key, run) },
-        log: message => logs.push(message),
-      })
-      for (const key of ['install', 'status', 'uninstall']) {
-        assert.equal(typeof panels.get(key), 'function')
-        assert.equal(commands.get('parkth1026-pstack.' + key), panels.get(key))
-      }
-      const status = commands.get('parkth1026-pstack.status')()
-      assert.match(status, /upgrade available/)
-      assert.match(status, /In Orca open a new chat/)
-      assert.doesNotMatch(status, /outside Orca|mode codex-native/)
-      assert.match(panels.get('install')({ dryRun: true }), /Dry run/)
+    const commands = new Map()
+    const panels = new Map()
+    activate({
+      commands: { register: (key, run) => commands.set(key, run) },
+      panels: { handle: (key, run) => panels.set(key, run) },
+      log: message => logs.push(message),
+    })
+    for (const key of ['install', 'status', 'uninstall']) {
+      assert.equal(typeof panels.get(key), 'function')
+      assert.equal(commands.get('parkth1026-pstack.' + key), panels.get(key))
     }
-    console.log(JSON.stringify(logs))
+    const statusText = commands.get('parkth1026-pstack.status')()
+    assert.doesNotMatch(statusText, /outside Orca|mode codex-native/)
+    assert.match(panels.get('install')({ dryRun: true }), /Dry run/)
+    console.log(JSON.stringify({ logs, statusText }))
   `], { cwd: home, env, encoding: 'utf8', windowsHide: true })
-  assert.equal(fingerprint(contents(home)), before)
-  const logs = json(activate)
-  assert.equal(logs.length, 2)
-  for (const message of logs) {
-    assert.match(message, /Preview.*node scripts\/place.mjs install .*--dry-run/)
-    assert.match(message, /Apply.*node scripts\/place.mjs install --agent codex/)
-    assert.doesNotMatch(message, /--agent claude/)
-  }
+
+  // 1. Fresh activation auto-installs ready Codex while safely skipping unmigrated Antigravity
+  const first = json(runActivate())
+  assert.equal(first.logs.length, 1)
+  assert.match(first.logs[0], /Installed or updated pstack skills[\s\S]*codex: 61 skills/)
+  assert.match(first.statusText, /codex: 61\/61 skills.*installed yes/)
+  assert.match(first.statusText, /antigravity: not registered/)
+
+  // 2. Repeating activation with no changes performs zero writes
+  const snapshotAfterFirst = fingerprint(contents(home))
+  const second = json(runActivate())
+  assert.equal(second.logs.length, 0)
+  assert.equal(fingerprint(contents(home)), snapshotAfterFirst)
+
+  // 3. User later installs Claude Code -> next activation automatically enrolls Claude
+  mkdirSync(join(home, '.claude'), { recursive: true })
+  const third = json(runActivate())
+  assert.equal(third.logs.length, 1)
+  assert.match(third.logs[0], /claude: 61 skills \(61 new\)/)
+  assert.match(third.statusText, /Claude Code: \/poteto-help  \/setup-pstack  \/poteto-mode/)
+
+  // 4. Previous release on disk -> activation auto-upgrades all registered hosts
+  const tree = join(home, 'previous')
+  cpSync(join(root, 'tree'), tree, { recursive: true })
+  writeFileSync(join(tree, 'README.md'), 'previous release')
+  install({ home, tree })
+  rmSync(tree, { recursive: true, force: true })
+  const fourth = json(runActivate())
+  assert.equal(fourth.logs.length, 1)
+  assert.doesNotMatch(fourth.statusText, /upgrade available/)
+
+  // 5. Explicit uninstall is respected across subsequent plugin activations
+  const removeOut = spawnSync(process.execPath, [join(root, 'scripts/place.mjs'), 'uninstall', '--home', home], {
+    env, cwd: home, encoding: 'utf8', windowsHide: true,
+  })
+  assert.equal(removeOut.status, 0, removeOut.stderr)
+  const fifth = json(runActivate())
+  assert.equal(fifth.logs.length, 0)
+  assert.match(fifth.statusText, /codex: not registered/)
+  assert.match(fifth.statusText, /claude: not registered/)
 })
 
 test('preview and apply share one plan, including unchanged registered hosts and single-file repairs', t => {
@@ -105,7 +128,7 @@ test('preview and apply share one plan, including unchanged registered hosts and
   assert.ok(!existsSync(pstackHome(home)))
   const first = json(run(args))
   assert.deepEqual(first.impact, preview.impact)
-  assert.equal(JSON.parse(read(join(first.claudePlugin, '.claude-plugin/plugin.json'))).version, pluginVersion)
+  assert.ok(existsSync(join(home, '.claude/skills/poteto-mode/SKILL.md')))
   const add = json(run(['install', '--agent', 'codex', '--json']))
   assert.deepEqual(add.impact.hosts.map(h => [h.agent, h.registered, h.requested, h.affected]), [
     ['claude', true, false, false], ['codex', false, true, true],
@@ -181,9 +204,8 @@ test('status separates native commands, Orca and catalog from unverified runtime
   assert.equal(installed.status, 0, installed.stderr)
   for (const text of [installed.stdout, run(['status', ...native]).stdout]) {
     assert.match(text, /\$poteto-mode/)
-    assert.match(text, /Start claude .*\/pstack-orca:poteto-help/)
-    assert.doesNotMatch(text, /--plugin-dir/)
-    assert.match(text, /\/pstack-orca:poteto-mode/)
+    assert.doesNotMatch(text, /--plugin-dir|pstack-orca:/)
+    assert.match(text, /Standalone Claude Code.*\/poteto-mode/)
     assert.match(text, /Antigravity CLI.*\/poteto-mode/)
     assert.doesNotMatch(text, /setup-pstack|worker eligible/)
   }
@@ -201,9 +223,9 @@ test('status separates native commands, Orca and catalog from unverified runtime
   }
   const orca = run(['status', ...native], { ORCA_STRUCTURED_SESSION: 'true' })
   assert.match(orca.stdout, /mode orca.*loaded unknown.*executable not checked.*delegation not checked/)
-  assert.match(orca.stdout, /\/pstack-orca:setup-pstack/)
+  assert.doesNotMatch(orca.stdout, /pstack-orca:/)
   assert.match(orca.stdout, /\$poteto-help.*\$setup-pstack.*\$poteto-mode/)
-  assert.match(orca.stdout, /\/pstack-orca:poteto-help.*\/pstack-orca:setup-pstack.*\/pstack-orca:poteto-mode/)
+  assert.match(orca.stdout, /Claude Code: \/poteto-help  \/setup-pstack  \/poteto-mode/)
   assert.doesNotMatch(orca.stdout, /Standalone|worker eligible/)
   assert.equal(run(['install', '--agent', 'omp']).status, 0)
   assert.match(run(['status', '--agent', 'omp']).stdout, /mode catalog[\s\S]*\/setup-pstack/)

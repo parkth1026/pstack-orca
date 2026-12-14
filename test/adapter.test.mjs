@@ -44,9 +44,10 @@ const tree = (path) => readFileSync(join(ROOT, 'tree', path), 'utf8')
 
 test('dispatch is bound to the release and validated for all hosts', () => {
   const adapter = tree('docs/harness/orca.md')
-  for (const required of ['runtime/models.mjs" route', 'pstack-orca:poteto-agent', 'pstack-orca:comment-sicko', 'OMP', 'ZCode', 'inherit-parent', 'sha256']) {
+  for (const required of ['runtime/models.mjs" route', '`poteto-agent`', '`comment-sicko`', 'OMP', 'ZCode', 'inherit-parent', 'sha256']) {
     assert.ok(adapter.includes(required), required)
   }
+  assert.doesNotMatch(adapter, /pstack-orca:/)
   assert.doesNotMatch(adapter, /Before reading any skill/)
   assert.match(adapter, /orca skills get orchestration.*not pstack entries/)
   assert.match(adapter, /actual-host.*never .orca./)
@@ -69,7 +70,8 @@ test('setup writes only private configuration with optimistic concurrency', () =
   assert.match(setup, /seats share a model.*Customize/)
   assert.match(setup, /one confirmation/i)
   assert.match(setup, /custom/)
-  assert.match(setup, /pstack-orca:poteto-mode/)
+  assert.match(setup, /\/poteto-mode/)
+  assert.doesNotMatch(setup, /pstack-orca:poteto-mode/)
   assert.doesNotMatch(setup, /runtime\/models.mjs" write|### \d+\. Offer|Ask the user to select entries/)
   assert.doesNotMatch(setup, /alwaysApply|grok-|\.mdc/)
 })
