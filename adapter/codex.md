@@ -4,7 +4,7 @@ Use this adapter only when the verified Codex entry returns `mode: codex-native`
 
 ## Original playbooks
 
-Use these adapter rules before all upstream instructions. Use the verified release path for each skill. Keep resume notes in the project run directory. Never search chat stores, force removal of worktrees or clear caches. Skip Cursor cloud services and automation.
+Use these adapter rules before all upstream instructions. Use the verified release path for each skill. Keep resume notes under `.audit/` at the current project root. Never search chat stores across projects, force removal of worktrees or clear caches. Skip Cursor cloud services and automation.
 
 ## Local tasks
 
@@ -20,4 +20,4 @@ Use these adapter rules before all upstream instructions. Use the verified relea
 
 ## Scope
 
-Use only current project evidence and transcripts supplied for this workspace and release. Keep project skills under `.pstack-orca/skills/` and logs under `.pstack-orca/runs/codex/<release>/<run-id>/`. Reject links, traversal and unknown ownership. Never modify the installed release, host configuration or other agents' files. Recheck the entry on resume. Keep work local unless the user requests publication. Report unavailable cloud or automation steps without pretending they ran.
+Write new project skills under `.agents/skills/<name>/SKILL.md` at the current project root, and locate existing ones under `.agents/skills/`, `.claude/skills/` or `.cursor/skills/`. Edit an existing project skill in place only after approval. Never modify a bundled pstack skill in the release, write one to a user-level skill directory, or copy one into a project skill directory under its bundled name. A project customization of a bundled skill uses a distinct project-specific name under `.agents/skills/`. Use current project evidence, the current session's evidence and transcripts supplied for this workspace. Never scan global session stores across projects. Keep run logs and resume files under `.audit/` at the current project root. Reject links, traversal and unknown ownership. Never modify the installed release, host configuration or other agents' files. Recheck the entry on resume. Keep work local unless the user requests publication. Report unavailable cloud or automation steps without pretending they ran.

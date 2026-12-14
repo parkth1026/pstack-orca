@@ -8,7 +8,7 @@ const native = 'In ' + Object.keys(nativeHosts).map(host => '`' + host + '-nativ
 const catalog = 'In `orca` or `catalog` mode run ' + read + ' for this role. Before each catalog dispatch run ' + route + ' with its exact configured entry. Use only the returned agent, model and effort. Stop on failure or mismatch.';
 const dispatch = native + ' follow the verified adapter, check the native role and inherit the parent model and effort. Skip all catalog instructions. ' + catalog;
 const review = 'For a plain review, stay read-only and local. Skip no-comments and all editing steps. Respect the requested scope. Report findings with file, line, evidence and impact, or say no verified findings. Do not start Arena, require another vendor or simulate reviewers.';
-const history = 'Use only transcripts explicitly supplied by the user or current session for this workspace, verified actual host and identical private release. Stop the history step if provenance is unknown. Never search session stores.';
+const history = "Use only this workspace's transcripts: those the user supplied, the current session, or the sources the adapter names for the verified mode. Never read another project's transcripts or search across projects.";
 const install = 'Enable the pstack Orca plugin (or run **pstack: Install or update skills for my agents**). Open a new Orca chat. Codex uses `$poteto-mode`; Claude Code, Antigravity CLI, OMP and ZCode use `/poteto-mode`.';
 const config = 'In Orca run `/setup-pstack` once (`$setup-pstack` in Codex). Review the recommended budget and grouped roles, or customize them. Repeat to check existing settings without rewriting them. Run setup before the first dispatch. If a shared role becomes unavailable, stop only that role.';
 const setup = readFileSync(new URL('./setup-pstack.md', import.meta.url), 'utf8').trimEnd();
@@ -66,27 +66,37 @@ const rules = {
     ['The rule from `/setup-pstack` applies to new chats. Start one.', 'In native mode check the host session model. In catalog sessions check the private settings and dispatch result.'],
   ],
   'skills/automate-me/SKILL.md': [
-    [/ and `~\/\.cursor\/skills\/\*-mode\/SKILL\.md`/, ''],
-    [/ \(or `~\/\.cursor\/skills\/<handle>-mode\/`.*?\)/, ''],
+    [/^Look recursively for `\.cursor\/skills\/\*\*\/\*-mode\/SKILL\.md` and `~\/\.cursor\/skills\/\*-mode\/SKILL\.md` matching/m, 'Look recursively in `.agents/skills/`, `.claude/skills/` and `.cursor/skills/` for `*-mode/SKILL.md` matching'],
+    ['(`.cursor/skills/<handle>/`)', '(such as `.agents/skills/<handle>/`)'],
+    [/^- Path: preserve an existing mode skill's category\..*$/m, "- Path: preserve an existing mode skill's category. For a new mode, use `.agents/skills/<handle>/<handle>-mode/SKILL.md` when the repo has an established personal category for that handle. Otherwise default to `.agents/skills/<handle>-mode/SKILL.md` in the project (or `.claude/skills/<handle>-mode/SKILL.md` in standalone Claude Code)."],
     [/^Locate the active workspace's transcripts.*$/m, history],
     [/Cursor's built-in `create-skill`/g, 'the adapter’s `create-skill` guidance'],
   ],
   'skills/reflect/SKILL.md': [
     ['Read the whole transcript.', history + ' Read the whole current transcript.'],
-    [/^Never edit a skill under .*$/m, 'Before approval show the destination `.pstack-orca/skills/<skill>/` in this project. Edit only a confirmed project copy. Copy a release skill there only after approval. Never modify the release, overwrite an unrelated skill, open a PR or push.'],
+    [/^Never edit a skill under .*$/m, "Before approval show the destination in this project: an existing project skill under `.agents/skills/<skill>/`, `.claude/skills/<skill>/` or `.cursor/skills/<skill>/` is edited in place after approval. Never modify a bundled pstack skill in the release, write one to a user-level skill directory, or copy one into a project skill directory under its bundled name. A project customization of a bundled skill uses a distinct project-specific name under `.agents/skills/`. Never overwrite an unrelated skill, open a PR or push."],
   ],
   'skills/create-formal-verification-skill/SKILL.md': [
-    ['Write a project-local skill with', 'Write a project-local skill in `.pstack-orca/skills/<name>/SKILL.md` with'],
+    ['Write a project-local skill with', 'Write a project-local skill in `.agents/skills/<name>/SKILL.md` with'],
+  ],
+  'skills/create-verification-skill/SKILL.md': [
+    ['(`.cursor/skills/verify-<app>/`)', '(`.agents/skills/verify-<app>/`)'],
+    ['Write `.cursor/skills/verify-<app>/SKILL.md`', 'Write `.agents/skills/verify-<app>/SKILL.md`'],
+    ['Create `.cursor/skills/verify-<app>/features/README.md`', 'Create `.agents/skills/verify-<app>/features/README.md`'],
+  ],
+  'skills/maintain-verification-skill/SKILL.md': [
+    ['(usually `.cursor/skills/verify-*/`)', '(usually `.agents/skills/verify-*/`, `.claude/skills/verify-*/`, or `.cursor/skills/verify-*/`)'],
   ],
   'skills/maintain-formal-verification-skill/SKILL.md': [
-    ['find it by what it does:', 'search only `.pstack-orca/skills/` in this project for'],
+    ['find it by what it does:', 'search `.agents/skills/`, `.claude/skills/` and `.cursor/skills/` in this project for'],
+  ],
+  'skills/no-prose/SKILL.md': [
+    ['`.cursor/rules/**`, `.cursor/skills/**`', '`.agents/skills/**`, `.claude/skills/**`, `.cursor/skills/**`'],
   ],
   'skills/recall/SKILL.md': [
     ["Never read another project's transcripts without being asked", "Never read another project's transcripts"],
     [/^Transcripts live at .*$/m, history]],
   'skills/show-me-your-work/SKILL.md': [
-    [/^By default the log is .*$/m, 'Use a fresh project log at ".pstack-orca/runs/<host>/<release>/<run-id>/decisions.tsv". Never reuse a log from a different run. Leave it out of git.'],
-    [/^A run is one agent conversation.*$/m, 'A run is one agent conversation. Begin with a start row that records host, release and run ID. A pickup, replacement agent or new chat starts a new run.'],
     [/Read this run's transcript under .*?unrelated private chats\./, history]],
   'skills/poteto-mode/scripts/worktree-audit.sh': [
     [/, and the most recent chat that\r?\n# operated in it\./, '. Chat usage is unknown.'],
@@ -115,21 +125,19 @@ const rules = {
     ["so it runs on the chat's own model.", "to use the verified host default, which may differ from this chat's model."],
     [/^From here you can type normal follow-ups\..*$/m, 'Use the same command again in a new chat.'],
   ],
+  'docs/guide/06-verify-and-ship.md': [
+    ['It writes `.cursor/skills/verify-<app>/`', 'It writes `.agents/skills/verify-<app>/`'],
+  ],
   'docs/guide/07-overnight.md': [[/Point an agent at its .*?to set it up\./, 'This upstream automation is unavailable in this release.']],
-  'docs/guide/09-make-it-yours.md': [[/through Cursor's built-in `create-skill` flow/, 'in this project']],
+  'docs/guide/09-make-it-yours.md': [
+    ['It drafts `.cursor/skills/<your-name>-mode/SKILL.md` through Cursor\'s built-in `create-skill` flow', 'It drafts `.agents/skills/<your-name>-mode/SKILL.md` in this project'],
+    ['`.cursor/rules/**`, `.cursor/skills/**`', '`.agents/skills/**`, `.claude/skills/**`, `.cursor/skills/**`']],
 };
 
-const projectSkills = new Set([
-  'skills/automate-me/SKILL.md', 'skills/no-prose/SKILL.md',
-  'skills/create-verification-skill/SKILL.md', 'skills/maintain-verification-skill/SKILL.md',
-  'docs/guide/01-setup.md', 'docs/guide/06-verify-and-ship.md', 'docs/guide/09-make-it-yours.md',
-]);
+const sourceRestricted = /\.(?:cursor|grok|claude|agents)[\\/]|\.cursor-plugin|agent-transcripts|pstack-models\.mdc?\b|--agent(?:=|\s+)["']?(?:grok|cursor)|\b(?:grok|cursor)-(?:\d|opus|sonnet|gpt)|Application Support[\\/]Cursor|\/plugin (?:install|marketplace)|\/add-plugin\b|(?:dispatch|delegate|route|fallback|fall back|spawn)\s+(?:to\s+)?(?:grok|cursor)\b/i;
+const outputRestricted = /(?:~|\$HOME|%USERPROFILE%)[\\/]\.(?:cursor|grok|agents)[\\/]|(?:~|\$HOME|%USERPROFILE%)[\\/]\.claude[\\/](?!projects[\\/]<slug>[\\/])|\.grok[\\/]|\.cursor[\\/](?!skills[\\/])|(?:^|[^~\\/a-z0-9_-])\.claude[\\/](?!skills[\\/])|\.agents[\\/](?!skills[\\/])|\.pstack-orca[\\/]|\.cursor-plugin|agent-transcripts|pstack-models\.mdc?\b|--agent(?:=|\s+)["']?(?:grok|cursor)|\b(?:grok|cursor)-(?:\d|opus|sonnet|gpt)|Application Support[\\/]Cursor|\/plugin (?:install|marketplace)|\/add-plugin\b|(?:dispatch|delegate|route|fallback|fall back|spawn)\s+(?:to\s+)?(?:grok|cursor)\b|\borca search\b/i;
 
-const restricted = /\.(?:cursor|grok|claude|agents)[\\/]|\.cursor-plugin|agent-transcripts|pstack-models\.mdc?\b|--agent(?:=|\s+)["']?(?:grok|cursor)|\b(?:grok|cursor)-(?:\d|opus|sonnet|gpt)|Application Support[\\/]Cursor|\/plugin (?:install|marketplace)|\/add-plugin\b|(?:dispatch|delegate|route|fallback|fall back|spawn)\s+(?:to\s+)?(?:grok|cursor)\b/i;
-
-// Pin the reviewed lines before replacing whole paragraphs. A new access in a
-// known section must also be reviewed, even if the rewrite would erase it.
-const reviewed = {
+const reviewedSourceDigests = {
   'README.md': '6ebf1a6cbf5bbd1a751cea22',
   'agents/poteto-agent.md': 'a89d15933e34272f4a05c795',
   'docs/guide/01-setup.md': '6417b8eb6dd4ce422ea1b74a',
@@ -154,10 +162,10 @@ const reviewed = {
 };
 
 export function reviewSource(path, source) {
-  const lines = source.split(/\r?\n/).filter(line => restricted.test(line));
-  if (!lines.length && !Object.hasOwn(reviewed, path)) return;
+  const lines = source.split(/\r?\n/).filter(line => sourceRestricted.test(line));
+  if (!lines.length && !Object.hasOwn(reviewedSourceDigests, path)) return;
   const hash = createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 24);
-  if (reviewed[path] !== hash) {
+  if (reviewedSourceDigests[path] !== hash) {
     throw new Error('Unreviewed host access in ' + path + ' (' + hash + '):\n' + lines.join('\n'));
   }
 }
@@ -169,10 +177,7 @@ export function isolate(path, source) {
     if (next === text) throw new Error('Review upstream change in ' + path + ': ' + pattern);
     text = next;
   }
-  if (projectSkills.has(path)) {
-    text = text.replaceAll('`.cursor/rules/**`, ', '').replaceAll('`.cursor/skills/', '`.pstack-orca/skills/');
-  }
-  const suspect = text.split('\n').find(line => restricted.test(line));
+  const suspect = text.split('\n').find(line => outputRestricted.test(line));
   if (suspect) throw new Error('Unreviewed host access in ' + path + ': ' + suspect);
   return text;
 }

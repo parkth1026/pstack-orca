@@ -8,7 +8,7 @@ Use the absolute release from the installed entry as `<pstack>`. Before loading 
 
 ## Original playbooks
 
-Use these adapter rules before all upstream instructions. Use the verified release path for each skill. Keep resume notes in the project run directory. Never search chat stores, force removal of worktrees or clear caches. Skip Cursor cloud services and automation.
+Use these adapter rules before all upstream instructions. Use the verified release path for each skill. Keep resume notes under `.audit/` at the current project root. Never search chat stores across projects, force removal of worktrees or clear caches. Skip Cursor cloud services and automation.
 
 ## Local tasks
 
@@ -17,4 +17,4 @@ Use these adapter rules before all upstream instructions. Use the verified relea
 - Give the child the verified absolute release, parent entry, host, scope, constraints and acceptance command. The child checks its role and the parent entry before reading task files. It only executes its brief and never delegates. If verification or required delegation fails, stop and report the error. Never substitute a direct edit or another role. The parent waits, reviews the diff and reruns the original test and relevant checks.
 - For plain review stay read-only in the requested scope. Report local findings with file, line, evidence and impact, or say no verified findings. Skip panel steps. Stop before Arena or a required cross-vendor comparison and explain the limitation. Never simulate reviewers.
 
-Use only current project evidence and supplied transcripts for this workspace and release. Keep project skills under `.pstack-orca/skills/` and logs under `.pstack-orca/runs/claude/<release>/<run-id>/`. Reject traversal, links and unknown ownership. Never modify the release or host configuration. Keep work local unless the user requests publication.
+Write new project skills under `.claude/skills/<name>/SKILL.md` at the current project root, and locate existing ones under `.claude/skills/`, `.agents/skills/` or `.cursor/skills/`. Edit an existing project skill in place only after approval. Never modify a bundled pstack skill in the release, write one to a user-level skill directory, or copy one into a project skill directory under its bundled name. A project customization of a bundled skill uses a distinct project-specific name under `.claude/skills/`. Use current project evidence, transcripts supplied for this workspace, and this workspace's own transcript folder `~/.claude/projects/<slug>/*.jsonl`, where `<slug>` is the workspace path with each `/` and `.` changed to `-`. Never glob across its sibling project folders or read another project's transcripts. Keep run logs and resume files under `.audit/` at the current project root, with the same path checks. Reject traversal, links and unknown ownership. Never modify the release or host configuration. Keep work local unless the user requests publication.

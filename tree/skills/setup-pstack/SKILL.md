@@ -47,4 +47,6 @@ For **Customize** only, start from the resolved roles and budget, never from ref
 
 After explicit acceptance, run `node "<pstack>/runtime/models.mjs" setup <actual-host> <mode> --confirm <token>`. Use the returned mode and token from the accepted preview. For custom, send the same bytes on stdin. The runtime repeats discovery, checks the proposal against the original revision, writes atomically, then reads back. On conflict preview again and ask only about the changed proposal. Never force a write.
 
-Report success only for `saved` or `unchanged` with matching release, sha256 and roles. Distinguish catalog validation from a live task. Finish with `/poteto-mode <goal and acceptance check>` (`$poteto-mode` in Codex). Project verification is optional. Mention `/create-verification-skill` or `/create-formal-verification-skill` only when relevant, without adding setup questions.
+Report success only for `saved` or `unchanged` with matching release, sha256 and roles. Distinguish catalog validation from a live task. Finish with `/poteto-mode <goal and acceptance check>` (`$poteto-mode` in Codex).
+
+Project verification is optional. After `saved` or `unchanged`, check the current project for a `verify-*` skill under `.agents/skills/`, `.claude/skills/` or `.cursor/skills/`. With none, mention `/create-verification-skill` once, and `/create-formal-verification-skill` when relevant. Do not add a setup question.
