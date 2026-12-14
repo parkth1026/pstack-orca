@@ -15,7 +15,10 @@ import { fileURLToPath } from 'node:url'
 import { executionMode, nativeHosts, supportedHosts as hosts } from './execution.mjs'
 import { officialRules, mapModel } from './shared.mjs'
 
-const aliases = ['auto', 'inherit-parent']
+const selfAliases = ['auto', 'inherit-parent']
+const peerAliases = ['peer-1', 'peer-2']
+const aliases = [...selfAliases, ...peerAliases]
+const reviewTriad = ['codex', 'claude', 'antigravity']
 const panels = ['arena runners', 'arena cross-judge pool', 'interrogate reviewers']
 const parallelPanels = panels.filter(label => label !== 'arena cross-judge pool')
 const labels = [
@@ -98,12 +101,15 @@ function entry(value) {
 const judgePool = 'arena cross-judge pool'
 const official = () => officialRules(dirname(root), labels, budgets)
 
-function role(label, values) {
+function role(label, values, strict = true) {
   if (label === judgePool && values.length === 1 && values[0] === 'disabled') return []
   const choices = values.map(entry)
   check(panels.includes(label) || choices.length === 1, 'Invalid role list')
   if (label === 'arena runners') check(choices.length >= 2, 'Invalid runner count')
-  if (label === judgePool) check(!choices.some(v => aliases.includes(v)), 'Invalid judge')
+  if (label === judgePool) {
+    check(!choices.some(v => aliases.includes(v)), 'Invalid judge')
+    if (strict) check(choices.every(v => v.includes(' ')), 'Invalid judge')
+  }
   return choices
 }
 
@@ -111,11 +117,12 @@ function fromRule(rules, catalog, label, source) {
   const raw = rules.fields[label][source]
   check(raw, 'Missing or invalid field')
   if (label === 'budget') return raw
+  if (label === judgePool && raw.trim() === 'disabled') return []
   const values = raw.split(',').map(v => mapModel(source, v.trim(), catalog))
   return role(label, values)
 }
 
-function parse(data, shared) {
+function parse(data, shared, strict = true) {
   const markdown = new TextDecoder('utf-8', { fatal: true }).decode(data)
   const roles = {}
   const sources = {}
@@ -158,7 +165,7 @@ function parse(data, shared) {
     const raw = line.slice(split + 1).trim()
     roles[label] = raw.startsWith('@')
       ? linked(label, raw.slice(1))
-      : role(label, raw.split(',').map(value => value.trim()))
+      : role(label, raw.split(',').map(value => value.trim()), strict)
   }
   check(defaults && budget && labels.every((label) => roles[label]), 'Invalid or incomplete settings')
   const hash = createHash('sha256').update(data)
@@ -172,8 +179,8 @@ function parse(data, shared) {
 function read() {
   if (!present(directory, 'dir') || !present(config)) return { sha256: 'missing', markdown: null }
   const data = readFileSync(config)
-  if (!data.includes('@cursor') && !data.includes('@claude')) return parse(data)
-  return parse(data, { rules: official(), catalog: discovery(registration(true)) })
+  if (!data.includes('@cursor') && !data.includes('@claude')) return parse(data, undefined, false)
+  return parse(data, { rules: official(), catalog: discovery(registration(true)) }, false)
 }
 
 function write(expected, data, registered, shared) {
@@ -262,15 +269,53 @@ function discovery(registered, actual) {
     check(!failures.has(agent), failures.get(agent))
     return result
   }
-  function resolveChoice(choice) {
-    const [target, model, effort = null] = choice.split(' ')
-    const agent = aliases.includes(target) ? actual : target
-    const matches = models(agent).filter(m => model ? m.id === model : m.isDefault === true)
+  function healthyAgents() {
+    const agents = []
+    for (const agent of targets) {
+      const list = candidates(agent)
+      if (!list.length) continue
+      if (list.some(m => allowedModel(m.id)) && list.every(m => !m.isDefault || allowedModel(m.id)))
+        agents.push(agent)
+    }
+    return agents
+  }
+  function resolvePeer(slot) {
+    const index = peerAliases.indexOf(slot)
+    const available = healthyAgents()
+    if (!available.length) return actual ?? targets[0] ?? 'codex'
+    const triadPeers = reviewTriad.filter(id => id !== actual && available.includes(id))
+    const extraPeers = available.filter(id => id !== actual && !reviewTriad.includes(id))
+    const selfFallback = available.filter(id => id === actual)
+    const ordered = [...triadPeers, ...extraPeers, ...selfFallback]
+    return ordered[index] ?? ordered[0]
+  }
+  function resolveAgent(target) {
+    if (peerAliases.includes(target)) return resolvePeer(target)
+    if (selfAliases.includes(target)) {
+      if (targets.includes(actual)) return actual
+      return healthyAgents()[0] ?? actual
+    }
+    return target
+  }
+  function resolveChoice(choice, label = null) {
+    const [target, model = null, effort = null] = choice.split(' ')
+    if (label === judgePool) check(!aliases.includes(target) && Boolean(model), choice + ': Invalid judge (explicit model required)')
+    const agent = resolveAgent(target)
+    const list = models(agent)
+    if (!model) {
+      check(
+        list.some(m => allowedModel(m.id)) && list.every(m => !m.isDefault || allowedModel(m.id)),
+        choice + ': Model unavailable or invalid default',
+      )
+      return { agent, model: null, effort: null }
+    }
+    const matches = list.filter(m => m.id === model)
     check(matches.length === 1 && allowedModel(matches[0].id), choice + ': Model unavailable or invalid default')
+    if (label === judgePool) check(Boolean(vendor(matches[0].id, agent, matches[0].resolvedModel)), choice + ': Unknown judge vendor')
     if (effort) check(matches[0].efforts?.some(e => e.value === effort), choice + ': Unsupported effort')
     return { agent, model: matches[0].id, effort }
   }
-  return { targets, models, candidates, resolveChoice, failures }
+  return { targets, models, candidates, healthyAgents, resolveChoice, failures }
 }
 
 function route(registered, actual, label, target, model = null, effort = null) {
@@ -279,8 +324,8 @@ function route(registered, actual, label, target, model = null, effort = null) {
   const choice = [target, model, effort].filter(v => v !== null).join(' ')
   const choices = label ? settings.roles[label] : Object.values(settings.roles).flat()
   check(choices?.includes(choice), 'Route not configured' + (label ? ' for ' + label : ''))
-  if (label === judgePool) check(!aliases.includes(choice), 'Invalid judge')
-  const result = discovery(registered, actual).resolveChoice(choice)
+  if (label === judgePool) check(!aliases.includes(choice) && choice.includes(' '), 'Invalid judge')
+  const result = discovery(registered, actual).resolveChoice(choice, label)
   const current = registration()
   check(
     [actual, result.agent].every(id => current.includes(id)) && read().sha256 === settings.sha256,
@@ -296,12 +341,18 @@ const preferred = {
   omp: 'deepseek/deepseek-flash',
 }
 
-function vendor(id) {
-  const name = id.split('/').at(-1)
-  if (/^gpt-/.test(name)) return 'OpenAI'
-  if (/^claude-/.test(name)) return 'Anthropic'
+function vendor(id, agent = null, resolvedModel = null) {
+  const effective = resolvedModel || id
+  if (!effective) return null
+  const name = effective.split('/').at(-1)
+  if (/^gpt-|^o[134](?:-|$)/.test(name)) return 'OpenAI'
+  if (/^claude-/.test(name) || (agent === 'claude' && /^(?:opus|sonnet|haiku|fable)$/.test(name))) return 'Anthropic'
   if (/^gemini-/.test(name)) return 'Google'
   if (/^deepseek-/.test(name)) return 'DeepSeek'
+  if (/^glm-/.test(name)) return 'Zhipu'
+  if (/^kimi-/.test(name)) return 'Moonshot'
+  if (/^qwen/.test(name)) return 'Alibaba'
+  if (/^minimax/.test(name)) return 'MiniMax'
   return null
 }
 
@@ -310,8 +361,13 @@ function level(model, ceiling) {
   return efforts.slice(0, efforts.indexOf(ceiling) + 1).findLast(v => model.efforts.some(e => e.value === v))
 }
 
+function passthroughFor(catalog) {
+  return catalog.healthyAgents()
+}
+
 function optionsFor(catalog, core, parallel) {
   const options = []
+  let effortBlocked = false
   for (const agent of catalog.targets) {
     const list = catalog.candidates(agent)
     const exact = list.filter(m => m.id === preferred[agent])
@@ -321,44 +377,68 @@ function optionsFor(catalog, core, parallel) {
     const model = matches[0]
     const primary = level(model, core)
     const worker = level(model, parallel)
-    if (primary === undefined || worker === undefined) continue
+    if (primary === undefined) {
+      effortBlocked = true
+      continue
+    }
     const base = agent + ' ' + model.id
+    const coreChoice = primary ? base + ' ' + primary : base
+    const parallelChoice = worker ? base + ' ' + worker : (worker === null ? base : coreChoice)
     options.push({
-      agent, vendor: vendor(model.id),
-      core: primary ? base + ' ' + primary : base,
-      parallel: worker ? base + ' ' + worker : base,
+      agent, vendor: vendor(model.id, agent, model.resolvedModel),
+      core: coreChoice,
+      parallel: parallelChoice,
     })
   }
-  return options
+  return { options, effortBlocked }
 }
 
 function recommend(catalog, core, parallel) {
-  const options = optionsFor(catalog, core, parallel)
-  check(options.length, ['No supported model for this budget. Check installation and efforts or choose custom.',
-    ...catalog.failures.values()].join(' '))
-  const first = options[0]
-  const second = options.find(o => o.vendor && o.vendor !== first.vendor) ?? options[1] ?? first
-  const runners = [first.parallel, second.parallel]
+  const agents = passthroughFor(catalog)
+  const { options, effortBlocked } = optionsFor(catalog, core, parallel)
+  check(
+    agents.length && (!effortBlocked || options.length),
+    ['No supported model for this budget. Check installation and efforts or choose custom.',
+      ...catalog.failures.values()].join(' '),
+  )
+  const primary = agents[0]
+  const runners = agents.length >= 2 ? agents.slice(0, 2) : [primary, primary]
+  const reviewers = agents.length >= 2 ? ['peer-1', 'peer-2'] : [primary]
   const judges = []
   for (const agent of ['antigravity', 'claude', 'codex', 'omp']) {
     const candidate = options.find(o => o.agent === agent)
     if (candidate?.vendor && !judges.some(j => j.vendor === candidate.vendor)) judges.push(candidate)
   }
   return {
-    'feature, refactoring': [first.core],
-    'bug-fix': [first.core],
-    'perf-issue': [first.core],
-    hillclimb: [first.core],
-    'judgment and prose': [first.core],
+    'feature, refactoring': ['inherit-parent'],
+    'bug-fix': ['inherit-parent'],
+    'perf-issue': ['inherit-parent'],
+    hillclimb: ['inherit-parent'],
+    'judgment and prose': ['inherit-parent'],
     'arena runners': runners,
     'arena cross-judge pool': judges.slice(0, 2).map(j => j.core),
-    'swarm workers': [first.parallel],
-    'interrogate reviewers': runners,
+    'swarm workers': ['inherit-parent'],
+    'interrogate reviewers': reviewers,
   }
 }
 
+function scaleChoice(catalog, label, choice, core, parallel) {
+  const [agent, id, effort] = choice.split(' ')
+  if (!effort) return choice
+  const ceiling = ['swarm workers', 'arena runners', 'interrogate reviewers'].includes(label) ? parallel : core
+  const model = catalog.models(agent).find(m => m.id === id)
+  check(model, choice + ': Model unavailable')
+  const next = level(model, ceiling)
+  check(next, choice + ': No supported effort for this budget')
+  return agent + ' ' + id + ' ' + next
+}
+
 function proposal(catalog, current, mode) {
-  if (mode === 'custom') return parse(readFileSync(0))
+  if (mode === 'custom') {
+    const parsed = parse(readFileSync(0), undefined, true)
+    for (const choice of parsed.roles[judgePool]) catalog.resolveChoice(choice, judgePool)
+    return parsed
+  }
   const budget = mode ?? current.budget ?? 'medium'
   check(Object.hasOwn(budgets, budget), 'Invalid budget')
   if (budget === current.budget) return current
@@ -367,24 +447,16 @@ function proposal(catalog, current, mode) {
   if (!current.roles) {
     const roles = recommend(catalog, core, parallel)
     const lines = Object.entries(roles).map(([label, choices]) => label + ': ' + (choices.join(', ') || 'disabled'))
-    return parse(Buffer.from(['# defaults: 3', '# budget: ' + budget + ' (' + core + ')', ...lines, ''].join('\n')))
+    return parse(Buffer.from(['# defaults: 3', '# budget: ' + budget + ' (' + core + ')', ...lines, ''].join('\n')), undefined, true)
   }
   const text = current.markdown.replace(/[^\r\n]+/g, line => {
     if (line.trim().startsWith('# budget:')) return '# budget: ' + budget + ' (' + core + ')'
     if (!line.trim() || line.trim().startsWith('#')) return line
     const label = line.slice(0, line.indexOf(':')).trim()
-    const ceiling = ['swarm workers', 'arena runners', 'interrogate reviewers'].includes(label) ? parallel : core
-    const values = current.roles[label].map(choice => {
-      const [agent, id, effort] = choice.split(' ')
-      if (!effort) return choice
-      const model = catalog.models(agent).find(m => m.id === id)
-      const next = model && level(model, ceiling)
-      check(next, choice + ': No supported effort for this budget')
-      return agent + ' ' + id + ' ' + next
-    })
+    const values = current.roles[label].map(choice => scaleChoice(catalog, label, choice, core, parallel))
     return label + ': ' + (values.join(', ') || 'disabled')
   })
-  return parse(Buffer.from(text))
+  return parse(Buffer.from(text), undefined, false)
 }
 
 function plan(shared, current, mode) {
@@ -417,7 +489,7 @@ function plan(shared, current, mode) {
     try {
       const value = fromRule(rules, catalog, label, source)
       if (label !== 'budget') {
-        for (const choice of value) catalog.resolveChoice(choice)
+        for (const choice of value) catalog.resolveChoice(choice, label)
       }
       if (label === 'budget' && budget && value !== budget) continue
       refs[label] = { source, value }
@@ -434,13 +506,22 @@ function plan(shared, current, mode) {
   const info = { sources, differences, warnings }
   if (base === current && !repair) return { ...info, next: current }
   const lines = ['# defaults: 3']
+  const nextCore = budgets[base.budget]
+  const nextParallel = efforts[efforts.indexOf(nextCore) - 1]
   for (const label of ['budget', ...labels]) {
     const ref = refs[label]
     const isBudget = label === 'budget'
     let value = isBudget ? base.budget : base.roles[label]
-    if (repair && !custom && sources[label] === 'orca')
-      value = isBudget ? current.budget : current.roles[label]
     const changing = custom || (current.roles && budget && budget !== current.budget)
+    if (repair && !custom) {
+      if (isBudget) {
+        if (sources.budget === 'orca' && !budget) value = current.budget
+      } else if (current.roles[label]?.length) {
+        value = changing
+          ? current.roles[label].map(choice => scaleChoice(catalog, label, choice, nextCore, nextParallel))
+          : current.roles[label]
+      }
+    }
     if (ref && (!changing || JSON.stringify(ref.value) === JSON.stringify(value))) {
       lines.push((isBudget ? '# ' : '') + label + ': @' + ref.source)
     } else {
@@ -449,31 +530,38 @@ function plan(shared, current, mode) {
         : label + ': ' + (value.join(', ') || 'disabled'))
     }
   }
-  const next = !Object.keys(refs).length && !repair ? base : parse(Buffer.from(lines.join('\n') + '\n'), shared)
+  const next = !Object.keys(refs).length && !repair ? base : parse(Buffer.from(lines.join('\n') + '\n'), shared, !current.roles || custom)
   return { ...info, next }
 }
 
 function inspectSeats(catalog, next, recheck) {
   const resolved = new Map()
+  const judgeResolved = new Map()
   const unavailable = []
-  let options
+  let passthrough, pinned
   for (const [label, choices] of Object.entries(next.roles)) {
+    const store = label === judgePool ? judgeResolved : resolved
     for (const [index, choice] of choices.entries()) {
-      if (resolved.has(choice)) continue
+      if (store.has(choice)) continue
       try {
-        resolved.set(choice, catalog.resolveChoice(choice))
+        const route = catalog.resolveChoice(choice, label)
+        store.set(choice, route)
+        if (!resolved.has(choice)) resolved.set(choice, route)
       } catch (error) {
         if (!recheck) throw error
         const core = budgets[next.budget]
-        options ??= optionsFor(catalog, core, efforts[efforts.indexOf(core) - 1])
+        passthrough ??= passthroughFor(catalog)
+        pinned ??= optionsFor(catalog, core, efforts[efforts.indexOf(core) - 1]).options
         const parallel = parallelPanels.includes(label) || label === 'swarm workers'
-        const alternatives = options.filter(o => label !== judgePool || o.vendor)
-          .map(o => parallel ? o.parallel : o.core).filter(c => !choices.includes(c))
+        const candidates = label === judgePool
+          ? pinned.filter(o => o.vendor).map(o => o.core)
+          : [...passthrough, ...pinned.map(o => parallel ? o.parallel : o.core)]
+        const alternatives = [...new Set(candidates)].filter(c => !choices.includes(c))
         unavailable.push({ label, seat: index + 1, choice, reason: error.message, alternatives })
       }
     }
   }
-  return { resolved, unavailable }
+  return { resolved, judgeResolved, unavailable }
 }
 
 function setup(registered, actual, mode, flag, confirm) {
@@ -489,23 +577,29 @@ function setup(registered, actual, mode, flag, confirm) {
   const { next, sources, differences, warnings } = proposed
   check(!next.warnings?.length, 'Shared roles changed. Preview again.')
   const choices = Object.values(next.roles).flat()
-  const { resolved, unavailable } = inspectSeats(catalog, next, next === current && !confirm)
+  const { resolved, judgeResolved, unavailable } = inspectSeats(catalog, next, next === current && !confirm)
   for (const failure of catalog.failures.values())
     warnings.push(failure + '. Check the provider connection and retry setup.')
   const routes = [...resolved.values()]
-  const judges = next.roles[judgePool].filter(c => resolved.has(c)).map(c => vendor(resolved.get(c).model))
-  if (choices.some(v => aliases.includes(v)))
-    warnings.push('auto and inherit-parent select this host’s catalog default, which can differ from the parent model.')
+  const judges = next.roles[judgePool].filter(c => judgeResolved.has(c)).map(c => {
+    const r = judgeResolved.get(c)
+    const m = catalog.candidates(r.agent).find(x => x.id === r.model)
+    return vendor(r.model, r.agent, m?.resolvedModel)
+  })
+  if (choices.some(v => selfAliases.includes(v)) && actual && !catalog.targets.includes(actual)) {
+    const fallback = passthroughFor(catalog)[0]
+    if (fallback) warnings.push(`${actual} cannot run as an Orca worker; auto and inherit-parent fall back to ${fallback}.`)
+  }
   if (new Set(judges.filter(Boolean)).size < 2)
     warnings.push('Check Arena before fan-out. A judge must have a known vendor different from the parent.')
-  if (routes.some(r => !r.effort))
-    warnings.push('Entries without an explicit effort use the host default.')
+  if (routes.some(r => !r.model || !r.effort))
+    warnings.push('Entries without an explicit model or effort use the host defaults configured in Orca Settings > Agents (or the agent CLI).')
   for (const label of parallelPanels) {
     const grouped = new Map()
     for (const choice of next.roles[label]) {
       const route = resolved.get(choice)
       if (!route) continue
-      const key = route.agent + ' ' + route.model
+      const key = route.model ? route.agent + ' ' + route.model : route.agent + ' (host default)'
       grouped.set(key, (grouped.get(key) ?? 0) + 1)
     }
     for (const [model, count] of grouped) if (count > 1)

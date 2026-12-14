@@ -110,7 +110,7 @@ node scripts/doctor.mjs --home $HOME
 本节适用于 Orca 会话和使用 Orca 模型目录的宿主。独立启动的 Codex、Claude Code 和 Antigravity CLI 可以跳过本节。
 
 1. 新开会话。Codex 输入 `$setup-pstack`，Claude Code 及其他宿主输入 `/setup-pstack`。五端共用本机的私有配置，只需设置一次。
-2. 已保存的 Orca 选择优先。首次使用会只读检查 `~/.cursor/rules/pstack-models.mdc` 和 `~/.claude/rules/pstack-models.md`。同一项有不同选择时，选一次优先来源。缺少预算时推荐中预算。找不到唯一匹配时，对照提示选择具体宿主、模型和档位。取消不会写文件。
+2. 已保存的 Orca 选择优先。默认推荐方案采用**「编排拓扑与宿主默认模型解耦」**：6 个单兵与机械扇出角色默认使用 `inherit-parent`（跟随当前主会话宿主，从 ZCode 发起时确定性回退至首个可用执行宿主），`interrogate reviewers` 默认使用 `peer-1, peer-2`（从 `codex`、`claude`、`antigravity` 三强中自动剔除当前主写代码的宿主，选取剩余两家互补审查），`arena runners` 默认使用前两个可用宿主。这些透传席位派发时均不传 `--model` 与 `--effort`，直接复用你在 Orca **Settings → Agents**（或各 CLI 配置文件）中设定的默认模型和推理档位——日常切换主力模型只需在 Orca **Settings → Agents** 界面修改，不要手改私有配置文件 `pstack-models.md`。唯独 `arena cross-judge pool`（跨厂商裁判池）默认从实时目录自动钉死具体模型 ID 与档位，以静态保证跨厂商评审互斥。首次使用还会只读检查 `~/.cursor/rules/pstack-models.mdc` 和 `~/.claude/rules/pstack-models.md`。同一项有不同选择时，选一次优先来源。取消不会写文件。
 3. 确认后，程序复查 Orca 的模型列表和推理档位，保存并回读配置。通过后可输入 `/poteto-mode <目标和验收条件>`（Codex 使用 `$poteto-mode`）。
 
 | 预算 | 主要任务和裁判 | 并行任务、Arena 候选和需求评审 |
@@ -119,9 +119,9 @@ node scripts/doctor.mjs --home $HOME
 | 中 `medium`（推荐） | high | medium |
 | 大 `large` | xhigh | high |
 
-表内是推荐项的推理档位上限。实际档位以预览为准。没有档位选项的模型沿用宿主默认值。预算不代表固定费用。配置检查只查询模型列表，不调用模型推理。Arena 开始前还要确认有一名与主模型厂商不同的裁判。
+表内是 `arena cross-judge pool` 及显式钉死档位席位的推理档位上限。透传席位（仅写宿主名，无显式模型 ID）直接沿用 Orca **Settings → Agents**（或宿主 CLI）中的默认模型与档位。实际档位以预览为准。预算不代表固定费用。配置检查只查询模型列表，不调用模型推理。Arena 开始前还要确认有一名与主模型厂商不同的裁判。
 
-确认共享后，私有配置只为共享项保存 `@cursor` 或 `@claude` 引用。官方修改在下次读取时生效。官方字段丢失或无法解析时，对应角色不可用。运行配置命令检查建议。原版的 `inherit-parent` 和 `auto` 在 Orca 中使用当前宿主的目录默认模型，可能与聊天模型不同。裁判必须显式指定，且与主会话使用不同厂商的模型。
+确认共享后，私有配置只为共享项保存 `@cursor` 或 `@claude` 引用。官方修改在下次读取时生效。官方字段丢失或无法解析时，对应角色不可用。运行配置命令检查建议。原版的 `inherit-parent` 和 `auto` 在 Orca 中同样透传使用当前宿主的 Orca 默认配置，可能与当前聊天临时切换的模型不同。禁用厂商模型过滤对显式钉死的 `<agent> <model>` 条目与目录 `isDefault` 条目强制生效；透传席位的最终运行模型由 Orca **Settings → Agents** 或宿主 CLI 配置决定。`arena cross-judge pool` 裁判必须显式指定已知厂商的模型 ID（不可使用裸宿主名、别名或未知厂商模型），且与主会话使用不同厂商的模型（若主会话模型厂商未知，Arena 在分派前停止）。旧版 0.4.0 保存的裸宿主裁判不会阻断读取或其他 8 个角色的派发，执行 `/setup-pstack` 会提示 `needs-attention` 并提供显式裁判替换项。
 
 首次设置时，如果某个宿主无法返回模型列表，程序会提示原因，并用其余可用模型生成推荐方案。若并行席位使用同一模型，预览会列出角色、席位数和实际模型。需要不同模型时，选择 **Customize**。
 

@@ -133,8 +133,10 @@ if (state.hosts.length) {
           timeout: 10000,
           windowsHide: true,
         })
-        if (read.status !== 0) issue('Models: configuration rejected.')
-        else console.log('Models: valid private configuration.')
+        if (read.status !== 0) {
+          const detail = read.stderr?.trim()
+          issue('Models: configuration rejected' + (detail ? ` (${detail}).` : '.'))
+        } else console.log('Models: valid private configuration.')
       }
     }
   } catch (error) {

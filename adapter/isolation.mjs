@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { nativeHosts } from '../runtime/execution.mjs';
 
 const read = '`node "<pstack>/runtime/models.mjs" read`';
-const route = '`node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|auto|inherit-parent> [model [effort]]`';
+const route = '`node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|auto|inherit-parent|peer-1|peer-2> [model [effort]]`';
 const native = 'In ' + Object.keys(nativeHosts).map(host => '`' + host + '-native`').join(' / ') + ' mode';
 const catalog = 'In `orca` or `catalog` mode run ' + read + ' for this role. Before each catalog dispatch run ' + route + ' with its exact configured entry. Use only the returned agent, model and effort. Stop on failure or mismatch.';
 const dispatch = native + ' follow the verified adapter, check the native role and inherit the parent model and effort. Skip all catalog instructions. ' + catalog;
@@ -31,6 +31,7 @@ const rules = {
   ],
   'skills/poteto-mode/SKILL.md': [
     ['Before review → **no-comments**.', 'Before review → **no-comments** except for a read-only review.'],
+    ['and an explicit model per role, Project workers included.', 'and a verified route per role, Project workers included.'],
     [/^\*\*Use `subagent_type:.*?^(\*\*Defaults for every .*?Project workers included\.).*?(Each code playbook .*?`swarm workers`\.).*?^You own every subagent/ms,
       'The parent owns the playbook and every dispatch. ' + native + ' verify the role before dispatch and follow only the selected adapter. Inherit model and effort. Skip all catalog defaults. A delegate never starts another agent.\n\n' +
       '- Standalone Codex uses `spawn_agent` with `agent_type="poteto-agent"` and `fork_turns="none"`.\n' +
@@ -46,8 +47,8 @@ const rules = {
   ],
   'skills/arena/SKILL.md': [
     [/^Open a todolist/m, native + ' stop here before any fan-out. A cross-vendor judge is unavailable. Never simulate a second vendor.\n\n$&'],
-    [/^3\. Pick the runners .*$/m, '3. Before fan-out, verify that the configured pool has a judge from a known vendor different from the actual parent. If none qualifies, stop Arena before spending on candidates. Use `arena runners`. Keep at least two runners. ' + catalog + ' Assign more seats for multiple design directions if configured.'],
-    [/^After all Phase B candidates complete, .*?(While you read in Phase D, .*)$/m, 'After all Phase B candidates complete, choose one readonly judge from `arena cross-judge pool` in order. Require a known vendor different from the parent. Fable counts as Claude. Exclude aliases. ' + catalog + ' $1'],
+    [/^3\. Pick the runners .*$/m, '3. For Arena only (skip this judge check in Interrogate), before fan-out, verify that the configured pool has a judge from a known vendor different from the actual parent. If none qualifies or the parent vendor is unknown, stop Arena before spending on candidates. Use `arena runners`. Keep at least two runners. ' + catalog + ' Assign more seats for multiple design directions if configured.'],
+    [/^After all Phase B candidates complete, .*?(While you read in Phase D, .*)$/m, 'After all Phase B candidates complete, choose one readonly judge from `arena cross-judge pool` in order. Require a known vendor different from the parent. Fable counts as Claude. Exclude bare hosts and aliases. ' + catalog + ' $1'],
   ],
   'skills/interrogate/SKILL.md': [
     [/^Adversaries try/m, native + ' skip the panel instructions below. ' + review + ' If a multi-vendor review is explicitly required, report it unavailable and stop.\n\n$&'],

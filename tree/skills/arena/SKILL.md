@@ -18,7 +18,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Before fan-out, verify that the configured pool has a judge from a known vendor different from the actual parent. If none qualifies, stop Arena before spending on candidates. Use `arena runners`. Keep at least two runners. In `orca` or `catalog` mode run `node "<pstack>/runtime/models.mjs" read` for this role. Before each catalog dispatch run `node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|auto|inherit-parent> [model [effort]]` with its exact configured entry. Use only the returned agent, model and effort. Stop on failure or mismatch. Assign more seats for multiple design directions if configured.
+3. For Arena only (skip this judge check in Interrogate), before fan-out, verify that the configured pool has a judge from a known vendor different from the actual parent. If none qualifies or the parent vendor is unknown, stop Arena before spending on candidates. Use `arena runners`. Keep at least two runners. In `orca` or `catalog` mode run `node "<pstack>/runtime/models.mjs" read` for this role. Before each catalog dispatch run `node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|auto|inherit-parent|peer-1|peer-2> [model [effort]]` with its exact configured entry. Use only the returned agent, model and effort. Stop on failure or mismatch. Assign more seats for multiple design directions if configured.
 4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per the **separate-before-serializing-shared-state** principle skill.
 
 ## Phase B: Fan out
@@ -29,7 +29,7 @@ If a candidate produces no output, proceed with N-1 and note the dropout.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, choose one readonly judge from `arena cross-judge pool` in order. Require a known vendor different from the parent. Fable counts as Claude. Exclude aliases. In `orca` or `catalog` mode run `node "<pstack>/runtime/models.mjs" read` for this role. Before each catalog dispatch run `node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|auto|inherit-parent> [model [effort]]` with its exact configured entry. Use only the returned agent, model and effort. Stop on failure or mismatch. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
+After all Phase B candidates complete, choose one readonly judge from `arena cross-judge pool` in order. Require a known vendor different from the parent. Fable counts as Claude. Exclude bare hosts and aliases. In `orca` or `catalog` mode run `node "<pstack>/runtime/models.mjs" read` for this role. Before each catalog dispatch run `node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|auto|inherit-parent|peer-1|peer-2> [model [effort]]` with its exact configured entry. Use only the returned agent, model and effort. Stop on failure or mismatch. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
 
 ## Phase D: Pick a base
 

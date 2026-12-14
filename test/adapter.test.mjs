@@ -53,6 +53,9 @@ test('dispatch is bound to the release and validated for all hosts', () => {
   assert.match(adapter, /actual-host.*never .orca./)
   assert.doesNotMatch(adapter, /--agent (?:grok|cursor)|orca search|\.cursor\//i)
   assert.match(tree('agents/poteto-agent.md'), /<pstack>\/skills\/poteto-mode\/SKILL.md/)
+  assert.doesNotMatch(tree('skills/poteto-mode/SKILL.md'), /an explicit model per role/i)
+  assert.match(tree('skills/poteto-mode/SKILL.md'), /a verified route per role/)
+  assert.match(tree('skills/arena/SKILL.md'), /For Arena only \(skip this judge check in Interrogate\)/)
   for (const name of ['swarm', 'arena', 'poteto-mode', 'interrogate']) {
     const body = tree('skills/' + name + '/SKILL.md')
     assert.match(body, /runtime\/models.mjs" read/)
