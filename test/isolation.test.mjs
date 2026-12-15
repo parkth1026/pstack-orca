@@ -423,6 +423,37 @@ test('OS mount link ancestor above home works end to end while links at or insid
     assert.match(bad.stderr, /Unsafe (?:path|runtime path)/)
   })
 
+  await t.test('portable entries keep their registered paths under a linked TMPDIR', () => {
+    const home = makeHome(join(aliasTmp, 'portable-home'))
+    const env = {
+      ...process.env, TMPDIR: aliasTmp, TEMP: aliasTmp, TMP: aliasTmp, HOME: home, USERPROFILE: home,
+      ORCA_STRUCTURED_SESSION: '1',
+    }
+    const run = (...args) => spawnSync(process.execPath, args, { env, cwd: home, encoding: 'utf8', windowsHide: true })
+    const placed = run(join(repoRoot, 'scripts/place.mjs'), 'install', '--home', home,
+      '--agent', 'copilot', '--agent', 'aider', '--json')
+    assert.equal(placed.status, 0, placed.stderr || placed.stdout)
+    const { releaseRoot, agents } = JSON.parse(placed.stdout)
+    const models = join(releaseRoot, 'runtime/models.mjs')
+    const check = join(releaseRoot, 'runtime/check.mjs')
+    const result = run(models, 'read')
+    assert.equal(result.status, 0, result.stderr)
+    for (const { agent, gateway } of agents) {
+      const verified = run(check, agent, 'poteto-mode')
+      assert.equal(verified.status, 0, verified.stderr)
+      const info = JSON.parse(verified.stdout)
+      assert.equal(info.gateway, gateway)
+      assert.equal(info.path, join(releaseRoot, 'skills/poteto-mode/SKILL.md'))
+      assert.equal(info.adapter, join(releaseRoot, 'docs/harness/orca.md'))
+    }
+    const file = join(pstackHome(home), '.hosts.json')
+    const registry = JSON.parse(read(file))
+    registry.entries.copilot.root = join(home, '.other')
+    writeFileSync(file, JSON.stringify(registry))
+    assert.match(run(models, 'read').stderr, /Invalid registration/)
+    assert.match(run(check, 'copilot', 'poteto-mode').stderr, /Invalid portable registration/)
+  })
+
   await t.test('install, status, doctor, check.mjs, models.mjs and legacy-audit succeed under linked TMPDIR', () => {
     const home = makeHome(join(aliasTmp, 'user-home'))
     const workspace = join(home, 'workspace')

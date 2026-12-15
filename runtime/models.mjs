@@ -91,7 +91,7 @@ function registration(writing = false) {
       Array.isArray(state.hosts) &&
       state.hosts.length > 0 &&
       state.hosts.every(id => hosts.includes(id) && (!isPortable(id) ||
-        state.schema === 2 && validPortableEntry(id, state.entries?.[id], dirname(root), root))),
+        state.schema === 2 && validPortableEntry(id, state.entries?.[id], root, entryRoot))),
     'Invalid registration or inactive release',
   )
   return state.hosts

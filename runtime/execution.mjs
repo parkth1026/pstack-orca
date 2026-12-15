@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 export const nativeHosts = Object.freeze({
   codex: 'Codex',
@@ -24,11 +24,14 @@ export const portableKey = 'skills/pstack-orca/SKILL.md'
 export const isPortable = id => typeof id === 'string' && Object.hasOwn(portableRoots, id)
 export const supportedHosts = Object.freeze([...Object.keys(nativeHosts), 'omp', 'zcode', ...Object.keys(portableRoots)])
 
-export function validPortableEntry(agent, entry, home, base) {
+export function validPortableEntry(agent, entry, base, invokedBase = base) {
+  if (!isPortable(agent) || !entry?.files || Object.keys(entry.files).length !== 1) return false
+  const hash = entry.files[portableKey]
+  if (typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash)) return false
+  // Node resolves OS mount aliases in import.meta.url. Callers verify the invoked path before passing it here.
   const scope = portableRoots[agent]
-  return isPortable(agent) && Boolean(entry && (entry.root === base || (scope && entry.root === join(home, scope))) &&
-    entry.files && Object.keys(entry.files).length === 1 && typeof entry.files[portableKey] === 'string' &&
-    /^[0-9a-f]{64}$/.test(entry.files[portableKey]))
+  return [base, invokedBase].some(root =>
+    entry.root === root || (scope && entry.root === join(dirname(root), scope)))
 }
 
 export function orcaCommand(env = process.env) {

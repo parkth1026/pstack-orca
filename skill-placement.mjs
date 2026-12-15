@@ -312,7 +312,7 @@ export function registry(home) {
     const host = roots.find((x) => x.agent === id)
     const entry = state.entries?.[id]
     if (isPortable(id)) {
-      if (!validPortableEntry(id, entry, home, base)) throw Error('Invalid portable registration: ' + id)
+      if (!validPortableEntry(id, entry, base)) throw Error('Invalid portable registration: ' + id)
       continue
     }
     const legacyClaude = id === 'claude' && entry?.root === legacyClaudeRoot
