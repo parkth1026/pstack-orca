@@ -27,7 +27,7 @@
 | 功能开发、重构、缺陷修复、性能优化、迭代优化、文案和并行任务 | `inherit-parent` 优先使用当前符合条件的代理。 |
 | `interrogate reviewers` | 有多个代理时，`peer-1` 和 `peer-2` 优先从 Codex、Claude Code、Antigravity CLI 中选择当前代理以外的代理。其次使用其他符合条件的代理，最后可回退到当前代理。只有一个可用代理时，默认只安排一个审查者。 |
 | `arena runners` | 在两个独立的 Git worktree (工作树) 中生成候选实现。一个代理也能执行两份任务。 |
-| `arena cross-judge pool` | 按顺序选一名裁判。裁判必须指定模型，且厂商已知并与主会话不同。若主会话厂商未知或找不到合格裁判，Arena 会在生成候选方案前停止。 |
+| `arena cross-judge pool` | 按顺序选一名裁判，默认 `peer-1, peer-2`（禁止回退到主会话自身）。支持带模型目录的宿主默认透传（单一厂商目录作为 `static` 席位、多厂商目录作为 `dynamic` 席位并在启动回执校验）以及显式指定已知厂商模型。Arena Phase A 要求至少存在一个与主会话异厂商的 `static` 保底席位，否则在生成候选方案前停止。 |
 
 不同代理可能使用同一家厂商的模型。[Interrogate](../tree/skills/interrogate/SKILL.md) 会复跑命令，验证审查发现。[Arena](../tree/skills/arena/SKILL.md) 按同一组标准比较候选方案，整合后再测试。
 

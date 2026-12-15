@@ -27,7 +27,7 @@ Use `$setup-pstack` in Codex or `/setup-pstack` in other native profiles. Check 
 | Features, refactors, fixes, performance work, hillclimbing, writing and swarm workers | `inherit-parent` follows the active agent when eligible. |
 | `interrogate reviewers` | With multiple eligible agents, `peer-1` and `peer-2` prefer other agents from Codex, Claude Code and Antigravity CLI. Other eligible agents come next, then the active agent. With only one eligible agent, setup recommends a single reviewer. |
 | `arena runners` | Two candidate implementations in separate worktrees. One agent can fill both slots. |
-| `arena cross-judge pool` | One judge from an ordered list. Arena needs an explicit model from a known vendor different from the lead agent's vendor. If the lead vendor is unknown or no judge qualifies, Arena stops before launching candidates. |
+| `arena cross-judge pool` | One judge from an ordered list, defaulting to `peer-1, peer-2` (excluding self-fallback). Supports catalog-backed host defaults (`static` single-vendor catalogs or `dynamic` multi-vendor catalogs verified via launch receipt) and explicit `<agent> <model> [effort]` pins from a known vendor. Arena Phase A stops before launching candidates unless at least one `static` cross-vendor seat qualifies. |
 
 Selecting a different agent does not guarantee a different model vendor. [Interrogate](../tree/skills/interrogate/SKILL.md) verifies findings by rerunning commands. [Arena](../tree/skills/arena/SKILL.md) compares alternatives against a rubric and retests the combined result.
 

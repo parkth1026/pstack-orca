@@ -39,7 +39,7 @@ const rules = {
       '- Standalone Codex uses `spawn_agent` with `agent_type="poteto-agent"` and `fork_turns="none"`.\n' +
       '- Standalone Claude Code uses `Agent` with `subagent_type: "poteto-agent"`.\n' +
       '- Standalone Antigravity CLI uses `invoke_subagent` with the registered `poteto-agent`.\n\n' +
-      '**Catalog-based sessions only.** Use poteto-agent for playbook delegates. Routed skills set their own role. $1 $2 ' + catalog + ' Panel seats keep their configured level. Verification uses `swarm workers`. To change the catalog configuration, run `/setup-pstack` and confirm the new table first.\n\nYou own every subagent'],
+      '**Catalog-based sessions only.** Use poteto-agent for playbook delegates. Routed skills set their own role. $1 $2 ' + catalog + ' Panel seats keep their configured level. Verification uses `swarm workers`. User-named review hosts use `node "<pstack>/runtime/models.mjs" route <actual-host> --named <agent>` (host-default passthrough), un-named multi-host plan or code reviews use `interrogate reviewers`, and `arena cross-judge pool` is reserved exclusively for Arena Phase C. To change the catalog configuration, run `/setup-pstack` and confirm the new table first.\n\nYou own every subagent'],
     [/^## Non-negotiables/m, native + ' apply the following rules before all triggers below. ' + review + ' For bug fixes and features follow the original playbook with the verified host adapter determining tool, model and delegation rules.\n\n$&'],
   ],
   'skills/swarm/SKILL.md': [
@@ -49,8 +49,8 @@ const rules = {
   ],
   'skills/arena/SKILL.md': [
     [/^Open a todolist/m, native + ' stop here before any fan-out. A cross-vendor judge is unavailable. Never simulate a second vendor.\n\n$&'],
-    [/^3\. Pick the runners .*$/m, '3. For Arena only (skip this judge check in Interrogate), before fan-out, verify that the configured pool has a judge from a known vendor different from the actual parent. If none qualifies or the parent vendor is unknown, stop Arena before spending on candidates. Use `arena runners`. Keep at least two runners. ' + catalog + ' Assign more seats for multiple design directions if configured.'],
-    [/^After all Phase B candidates complete, .*?(While you read in Phase D, .*)$/m, 'After all Phase B candidates complete, choose one readonly judge from `arena cross-judge pool` in order. Require a known vendor different from the parent. Fable counts as Claude. Exclude bare hosts and aliases. ' + catalog + ' $1'],
+    [/^3\. Pick the runners .*$/m, '3. For Arena only (skip this judge check in Interrogate), before fan-out, verify through `arena cross-judge pool` routes that the configured pool has at least one `judge.kind: "static"` seat from a known `judge.vendor` different from the actual parent. If none qualifies or the parent vendor is unknown, stop Arena before spending on candidates. Use `arena runners`. Keep at least two runners. ' + catalog + ' Assign more seats for multiple design directions if configured.'],
+    [/^After all Phase B candidates complete, .*?(While you read in Phase D, .*)$/m, 'After all Phase B candidates complete, choose one readonly judge from `arena cross-judge pool` in order, preferring an eligible seat whose host or model was not a Phase B runner when another eligible seat exists. Require a known vendor different from the parent. Fable counts as Claude. Exclude `auto`, `inherit-parent`, and defaults-only hosts. ' + catalog + ' For a `dynamic` seat (`judge.kind: "dynamic"`), verify from the `worker-start --json` receipt (`launch.effective.model`) that the effective model is allowed and from a known vendor different from the parent; otherwise stop that worker and fall back to the next eligible seat. $1'],
   ],
   'skills/interrogate/SKILL.md': [
     [/^Adversaries try/m, native + ' skip the panel instructions below. ' + review + ' If a multi-vendor review is explicitly required, report it unavailable and stop.\n\n$&'],

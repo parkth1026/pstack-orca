@@ -110,15 +110,17 @@ test('portable default workers need no model catalog, but cannot pin models or j
   enroll(installed)
   catalogs({zcode:[], dsh:[], copilot:[model('gpt-6.3-astra')], cursor:[], aider:[]})
   const preview = invoke('setup dsh')
-  assert.deepEqual(preview.roles['arena cross-judge pool'], ['copilot gpt-6.3-astra high'])
+  assert.deepEqual(preview.roles['arena cross-judge pool'], ['copilot'])
+  assert.equal(preview.budgetAffects, 0)
   assert.ok(!preview.routes.some(r => ['grok','cursor'].includes(r.agent)))
   invoke('setup dsh medium --confirm ' + preview.confirm)
   const custom = invoke('read').markdown
   assert.throws(() => invoke('setup dsh custom', custom.replace('bug-fix: inherit-parent', 'bug-fix: dsh unknown')), /host default/)
-  assert.throws(() => invoke('setup dsh custom', custom.replace('copilot gpt-6.3-astra high', 'aider gpt-6.3-astra high')), /host default/)
+  assert.throws(() => invoke('setup dsh custom', custom.replace('arena cross-judge pool: copilot', 'arena cross-judge pool: aider')), /Invalid judge/)
+  assert.throws(() => invoke('setup dsh custom', custom.replace('arena cross-judge pool: copilot', 'arena cross-judge pool: aider gpt-6.3-astra high')), /Invalid judge/)
   catalogs({aider:[]})
-  assert.throws(() => invoke('route dsh inherit-parent'), /unavailable/)
-  const only = invoke('route aider inherit-parent')
+  assert.throws(() => invoke(['route', 'dsh', '--role', 'bug-fix', 'inherit-parent']), /unavailable/)
+  const only = invoke(['route', 'aider', '--role', 'bug-fix', 'inherit-parent'])
   assert.equal(only.agent, 'aider')
 })
 
@@ -140,7 +142,7 @@ test('offline catalog skips one host on first setup and never weakens route chec
   assert.ok(preview.warnings.some(w => /claude.*model_catalog_unavailable/i.test(w)))
   assert.deepEqual(preview.roles['arena runners'], ['codex','antigravity'])
   assert.deepEqual(preview.roles['interrogate reviewers'], ['peer-1','peer-2'])
-  assert.deepEqual(preview.roles['arena cross-judge pool'], ['antigravity gemini-4-neon high','codex gpt-6.3-astra high'])
+  assert.deepEqual(preview.roles['arena cross-judge pool'], ['peer-1','peer-2'])
   assert.ok(preview.routes.every(r => r.agent !== 'claude'))
   assert.equal(invoke('read').sha256, 'missing')
   const apply = 'setup codex medium --confirm ' + preview.confirm
@@ -150,10 +152,12 @@ test('offline catalog skips one host on first setup and never weakens route chec
   const saved = invoke(apply)
   assert.equal(saved.state, 'saved')
   assert.equal(invoke('setup codex').state, 'unchanged')
-  assert.deepEqual(invoke('route codex inherit-parent'), {agent:'codex', model:null, effort:null, release, sha256:saved.sha256})
-  assert.deepEqual(invoke('route codex peer-1'), {agent:'antigravity', model:null, effort:null, release, sha256:saved.sha256})
-  assert.equal(invoke('route codex antigravity gemini-4-neon high').sha256, saved.sha256)
-  assert.throws(() => invoke('route codex claude'), /not configured/)
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'bug-fix', 'inherit-parent']), {agent:'codex', model:null, effort:null, release, sha256:saved.sha256})
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'interrogate reviewers', 'peer-1']), {agent:'antigravity', model:null, effort:null, release, sha256:saved.sha256})
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'peer-2']), {
+    agent:'antigravity', model:null, effort:null, judge:{kind:'static', vendor:'Google'}, release, sha256:saved.sha256,
+  })
+  assert.throws(() => invoke(['route', 'codex', '--role', 'arena runners', 'claude']), /not configured/)
 })
 
 test('offline catalog identifies every affected seat without changing a saved plan', t => {
@@ -168,12 +172,12 @@ test('offline catalog identifies every affected seat without changing a saved pl
   assert.equal(check.confirm, undefined)
   assert.equal(check.sha256, before.sha256)
   assert.equal(check.budget, before.budget)
-  assert.equal(check.routes.length, 5)
+  assert.equal(check.routes.length, 2)
   assert.ok(check.routes.every(r => r.agent !== 'claude'))
   assert.ok(check.warnings.some(w => w.includes('claude')))
   assert.deepEqual(check.roles, before.roles)
-  assert.deepEqual(check.unavailable.map(u => [u.label, u.seat]).sort(), [
-    ['arena cross-judge pool', 2], ['arena runners', 2],
+  assert.deepEqual(check.unavailable.map(u => [u.label, u.seat]), [
+    ['arena runners', 2],
   ])
   for (const u of check.unavailable) {
     assert.match(u.reason, /model_catalog_unavailable/)
@@ -181,9 +185,10 @@ test('offline catalog identifies every affected seat without changing a saved pl
     assert.ok(u.alternatives.length > 0)
     assert.ok(u.alternatives.every(c => !c.startsWith('claude')))
   }
-  assert.equal(invoke('route codex inherit-parent').sha256, before.sha256)
-  assert.equal(invoke('route codex peer-1').agent, 'antigravity')
-  assert.throws(() => invoke('route codex claude'), /model_catalog_unavailable/)
+  assert.equal(invoke(['route', 'codex', '--role', 'bug-fix', 'inherit-parent']).sha256, before.sha256)
+  assert.equal(invoke(['route', 'codex', '--role', 'interrogate reviewers', 'peer-1']).agent, 'antigravity')
+  assert.equal(invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'peer-1']).agent, 'antigravity')
+  assert.throws(() => invoke(['route', 'codex', '--role', 'arena runners', 'claude']), /model_catalog_unavailable/)
   assert.throws(() => invoke('setup codex custom', before.markdown), /model_catalog_unavailable/)
   assert.deepEqual(invoke('read'), before)
   catalogs(available)
@@ -201,18 +206,30 @@ test('catalog diagnostics keep safe error codes and refuse plans with no working
   assert.equal(invoke('read').sha256, 'missing')
 })
 
-test('the ordered judge pool requires explicit models and is not a parallel panel', t => {
+test('the ordered judge pool rejects self-aliases and defaults-only hosts, classifies static vs dynamic catalogs, and is not a parallel panel', t => {
   const {invoke, catalogs} = setup(t)
-  catalogs(available)
+  catalogs({
+    ...available,
+    antigravity: [model('gemini-4-neon'), {id:'claude-opus-5-5', efforts:[{value:'high'}], isDefault:false}],
+  })
   const preview = invoke('setup codex')
   const saved = invoke('setup codex medium --confirm ' + preview.confirm)
+  for (const invalid of ['auto', 'inherit-parent', 'zcode']) {
+    const bad = invoke('read').markdown.replace(/^arena cross-judge pool: .*$/m, 'arena cross-judge pool: ' + invalid)
+    assert.throws(() => invoke('setup codex custom', bad), /Invalid judge/)
+  }
   const bareJudge = invoke('read').markdown.replace(/^arena cross-judge pool: .*$/m,
-    'arena cross-judge pool: antigravity')
-  assert.throws(() => invoke('setup codex custom', bareJudge), /Invalid judge/)
+    'arena cross-judge pool: antigravity, claude')
+  const barePreview = invoke('setup codex custom', bareJudge)
+  assert.equal(barePreview.state, 'preview')
+  assert.ok(!barePreview.warnings.some(w => w.includes('Check Arena before fan-out')))
   const custom = invoke('read').markdown.replace(/^arena cross-judge pool: .*$/m,
-    'arena cross-judge pool: ' + saved.roles['arena cross-judge pool'][0] + ', antigravity gemini-4-neon medium')
+    'arena cross-judge pool: antigravity gemini-4-neon high, antigravity gemini-4-neon medium')
   const next = invoke('setup codex custom', custom)
   assert.ok(!next.warnings.some(w => w.includes('arena cross-judge pool') && w.includes('parallel')))
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'peer-1']).judge, {kind:'static', vendor:'Anthropic'})
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'peer-2']).judge, {kind:'dynamic', vendor:null})
+  assert.equal(saved.budgetAffects, 0)
 })
 
 test('repeated panel aliases name the effective host default and seat count', t => {
@@ -235,18 +252,20 @@ test('setup previews inherit-parent single roles, peer-1/peer-2 triad complement
   assert.equal(preview.state, 'preview')
   assert.equal(preview.expected, 'missing')
   assert.equal(preview.budget, 'medium')
+  assert.equal(preview.budgetAffects, 0)
   assert.equal(Object.keys(preview.roles).length, 9)
   assert.equal(Object.values(preview.roles).flat().length, 12)
-  assert.equal(preview.routes.length, 7)
+  assert.equal(preview.routes.length, 3)
   assert.deepEqual(preview.roles['arena runners'], ['codex','claude'])
   assert.deepEqual(preview.roles['interrogate reviewers'], ['peer-1','peer-2'])
-  assert.deepEqual(preview.roles['arena cross-judge pool'], ['antigravity gemini-4-neon high','claude claude-sonnet-5-5 high'])
-  for (const [budget, core] of [['large','xhigh'],['medium','high'],['small','medium']]) {
+  assert.deepEqual(preview.roles['arena cross-judge pool'], ['peer-1','peer-2'])
+  for (const [budget] of [['large','xhigh'],['medium','high'],['small','medium']]) {
     const proposal = invoke('setup codex ' + budget)
+    assert.equal(proposal.budgetAffects, 0)
     for (const label of ['feature, refactoring', 'bug-fix', 'perf-issue', 'hillclimb', 'judgment and prose', 'swarm workers']) {
       assert.deepEqual(proposal.roles[label], ['inherit-parent'])
     }
-    assert.deepEqual(proposal.roles['arena cross-judge pool'], ['antigravity gemini-4-neon ' + core, 'claude claude-sonnet-5-5 ' + core])
+    assert.deepEqual(proposal.roles['arena cross-judge pool'], ['peer-1', 'peer-2'])
   }
   assert.equal(invoke('read').sha256, 'missing')
   assert.match(preview.confirm, /^[a-f0-9]{64}$/)
@@ -278,7 +297,12 @@ test('setup previews inherit-parent single roles, peer-1/peer-2 triad complement
     invoke(['route', 'omp', '--role', 'interrogate reviewers', 'peer-1']).agent,
     invoke(['route', 'omp', '--role', 'interrogate reviewers', 'peer-2']).agent,
   ], ['codex', 'claude'])
-  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'antigravity', 'gemini-4-neon', 'high']), {agent:'antigravity', model:'gemini-4-neon', effort:'high', release, sha256:saved.sha256})
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'peer-1']), {
+    agent:'claude', model:null, effort:null, judge:{kind:'static', vendor:'Anthropic'}, release, sha256:saved.sha256,
+  })
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'peer-2']), {
+    agent:'antigravity', model:null, effort:null, judge:{kind:'static', vendor:'Google'}, release, sha256:saved.sha256,
+  })
   assert.equal(invoke('setup codex').state, 'unchanged')
   assert.equal(invoke('setup claude medium').confirm, undefined)
   const zcodeCheck = invoke('setup zcode')
@@ -292,7 +316,7 @@ test('setup rejects stale approval and reports unavailable saved choices without
   const {invoke, write, catalogs, register} = setup(t)
   catalogs(available)
   const preview = invoke('setup codex')
-  catalogs({...available, antigravity:[model('gemini-4-neon', ['medium'])]})
+  catalogs({...available, antigravity:'offline'})
   assert.throws(() => invoke('setup codex medium --confirm ' + preview.confirm), /changed/)
   assert.equal(invoke('read').sha256, 'missing')
   catalogs(available)
@@ -302,6 +326,7 @@ test('setup rejects stale approval and reports unavailable saved choices without
     .replace(', omp',', antigravity gemini-4-neon'))
   assert.throws(() => invoke('setup codex medium --confirm ' + preview.confirm), /changed/)
   assert.deepEqual(invoke('setup codex').roles, settings.roles)
+  assert.equal(invoke('setup codex').budgetAffects, 3)
   const small = invoke('setup codex small')
   assert.deepEqual(small.roles['bug-fix'], ['auto'])
   assert.deepEqual(small.roles['arena runners'], ['codex gpt-6.3-astra low', 'antigravity gemini-4-neon'])
@@ -310,20 +335,20 @@ test('setup rejects stale approval and reports unavailable saved choices without
   const unsupported = invoke('setup codex')
   assert.equal(unsupported.state, 'needs-attention')
   assert.ok(unsupported.unavailable.some(u => u.choice === 'codex gpt-6.3-astra high' && /Unsupported effort/.test(u.reason)))
-  assert.throws(() => invoke('route codex codex gpt-6.3-astra high'), /Unsupported effort/)
+  assert.throws(() => invoke(['route', 'codex', '--role', 'feature, refactoring', 'codex', 'gpt-6.3-astra', 'high']), /Unsupported effort/)
   catalogs({...available, codex:[model('xai/grok-4')]})
   const disallowedDefault = invoke('setup codex')
   assert.equal(disallowedDefault.state, 'needs-attention')
   assert.ok(disallowedDefault.unavailable.some(u => u.label === 'bug-fix' && /default|unavailable/i.test(u.reason)))
-  assert.throws(() => invoke('route codex auto'), /default|unavailable/i)
+  assert.throws(() => invoke(['route', 'codex', '--role', 'bug-fix', 'auto']), /default|unavailable/i)
   catalogs({codex:available.codex})
   const missing = invoke('setup codex')
   assert.equal(missing.state, 'needs-attention')
   assert.ok(missing.unavailable.some(u => u.label === 'hillclimb' && /unavailable/i.test(u.reason)))
   assert.throws(() => invoke('setup grok'), /unavailable/i)
-  assert.equal(invoke('route zcode auto').agent, 'codex')
+  assert.equal(invoke(['route', 'zcode', '--role', 'bug-fix', 'auto']).agent, 'codex')
   catalogs({})
-  assert.throws(() => invoke('route zcode auto'), /unavailable/i)
+  assert.throws(() => invoke(['route', 'zcode', '--role', 'bug-fix', 'auto']), /unavailable/i)
   catalogs({codex:available.codex})
   assert.throws(() => invoke('setup codex xl'), /budget/i)
   register({hosts:['claude']})
@@ -355,24 +380,32 @@ test('setup keeps custom entries, validates custom proposals and preserves exist
   assert.equal(invoke('setup codex').state, 'unchanged')
 })
 
-test('setup only recommends registered and installed models, respects ceilings and warns about a single vendor', t => {
-  const {invoke, register, catalogs} = setup(t)
+test('setup only recommends registered and installed models, respects ceilings on pinned seats and warns about a single vendor', t => {
+  const {invoke, write, register, catalogs} = setup(t)
   register({hosts:['zcode','codex','omp']})
   catalogs({...available, codex:[model('gpt-6.3-astra',['medium','low'])], omp:[model('xai/grok-4')]})
   const one = invoke('setup zcode large')
   assert.deepEqual(one.roles['bug-fix'], ['inherit-parent'])
-  assert.deepEqual(one.roles['arena cross-judge pool'], ['codex gpt-6.3-astra medium'])
+  assert.deepEqual(one.roles['arena cross-judge pool'], ['codex'])
   assert.ok(one.warnings.some(message => /Arena/.test(message)))
   assert.ok(one.routes.every(r => r.agent === 'codex'))
   catalogs({omp:[{id:'deepseek/deepseek-flash',efforts:[]}]})
   const ompOnly = invoke('setup omp')
   assert.deepEqual(ompOnly.roles['bug-fix'], ['inherit-parent'])
-  assert.deepEqual(ompOnly.roles['arena cross-judge pool'], ['omp deepseek/deepseek-flash'])
-  catalogs({codex:[model('gpt-6.3-astra',['xhigh'])]})
-  assert.throws(() => invoke('setup codex small'), /budget|effort/)
+  assert.deepEqual(ompOnly.roles['arena cross-judge pool'], ['omp'])
+  assert.ok(ompOnly.warnings.some(message => /Arena/.test(message)))
   catalogs({omp:[model('cursor/foo')]})
   assert.throws(() => invoke('setup zcode'), /No supported/)
   assert.equal(invoke('read').sha256, 'missing')
+  catalogs({codex:[model('gpt-6.3-astra',['xhigh'])]})
+  assert.equal(invoke('setup codex small').budgetAffects, 0)
+  write(markdown.replaceAll('codex example high','codex gpt-6.3-astra xhigh')
+    .replace('hillclimb: claude','hillclimb: codex')
+    .replace('judgment and prose: antigravity','judgment and prose: codex')
+    .replace(', omp',', codex')
+    .replace('antigravity example high','codex gpt-6.3-astra xhigh')
+    .replace('swarm workers: zcode','swarm workers: codex'))
+  assert.throws(() => invoke('setup codex small'), /No supported effort for this budget/)
 })
 
 test('two writers with the same revision can publish only one change', async t => {
@@ -450,25 +483,39 @@ test('installation state and config cannot be redirected', t => {
   assert.throws(() => write(), /unsafe/i)
 })
 
-test('route intersects registration, role values, installed agents, live catalog and efforts', t => {
+test('route requires --role or --named and intersects registration, role values, installed agents, live catalog and efforts', t => {
   const {invoke, write, register} = setup(t)
   const {sha256} = write()
-  assert.deepEqual(invoke('route claude codex example high'), {agent:'codex', model:'example', effort:'high', release, sha256})
-  assert.deepEqual(invoke('route codex auto'), {agent:'codex', model:null, effort:null, release, sha256})
-  assert.deepEqual(invoke('route codex inherit-parent'), {agent:'codex', model:null, effort:null, release, sha256})
-  assert.deepEqual(invoke('route codex omp'), {agent:'omp', model:null, effort:null, release, sha256})
-  assert.deepEqual(invoke('route omp auto'), {agent:'omp', model:null, effort:null, release, sha256})
-  assert.deepEqual(invoke('route zcode auto'), {agent:'codex', model:null, effort:null, release, sha256})
-  assert.equal(invoke('route zcode codex example high').agent, 'codex')
-  for (const args of ['grok auto', 'codex grok', 'codex zcode', 'codex claude', ['route', 'codex', '--role', 'arena cross-judge pool', 'antigravity'], ['route', 'codex', '--role', 'arena cross-judge pool', 'peer-1'], 'codex codex other']) {
-    assert.throws(() => invoke(Array.isArray(args) ? args : 'route ' + args), /invalid|unavailable|configured/i)
+  assert.deepEqual(invoke(['route', 'claude', '--role', 'feature, refactoring', 'codex', 'example', 'high']), {agent:'codex', model:'example', effort:'high', release, sha256})
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'bug-fix', 'auto']), {agent:'codex', model:null, effort:null, release, sha256})
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'perf-issue', 'inherit-parent']), {agent:'codex', model:null, effort:null, release, sha256})
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena runners', 'omp']), {agent:'omp', model:null, effort:null, release, sha256})
+  assert.deepEqual(invoke(['route', 'omp', '--role', 'bug-fix', 'auto']), {agent:'omp', model:null, effort:null, release, sha256})
+  assert.deepEqual(invoke(['route', 'zcode', '--role', 'bug-fix', 'auto']), {agent:'codex', model:null, effort:null, release, sha256})
+  assert.equal(invoke(['route', 'zcode', '--role', 'feature, refactoring', 'codex', 'example', 'high']).agent, 'codex')
+  assert.deepEqual(invoke('route claude --named antigravity'), {agent:'antigravity', model:null, effort:null, release, sha256})
+  assert.deepEqual(invoke('route claude --named codex'), {agent:'codex', model:null, effort:null, release, sha256})
+  for (const args of [
+    'grok auto',
+    'codex auto',
+    'codex --named grok',
+    'codex --named zcode',
+    'codex --named peer-1',
+    'codex --named antigravity example',
+    ['route', 'codex', '--role', 'bug-fix', 'grok'],
+    ['route', 'codex', '--role', 'swarm workers', 'zcode'],
+    ['route', 'codex', '--role', 'bug-fix', 'claude'],
+    ['route', 'codex', '--role', 'arena cross-judge pool', 'inherit-parent'],
+    ['route', 'codex', '--role', 'feature, refactoring', 'codex', 'other'],
+  ]) {
+    assert.throws(() => invoke(Array.isArray(args) ? args : 'route ' + args), /Role required|invalid|unavailable|configured|Disallowed|Usage/i)
   }
   const updated = write(markdown.replace('codex example high','codex example low').replace('hillclimb: claude', 'hillclimb: codex not-listed').replace('omp', 'omp vendor/id'), sha256)
-  assert.equal(invoke('route codex omp vendor/id').model, 'vendor/id')
-  assert.throws(() => invoke('route codex codex example low'), /effort/)
-  assert.throws(() => invoke('route codex codex not-listed'), /unavailable/)
+  assert.equal(invoke(['route', 'codex', '--role', 'arena runners', 'omp', 'vendor/id']).model, 'vendor/id')
+  assert.throws(() => invoke(['route', 'codex', '--role', 'feature, refactoring', 'codex', 'example', 'low']), /effort/)
+  assert.throws(() => invoke(['route', 'codex', '--role', 'hillclimb', 'codex', 'not-listed']), /unavailable/)
   register({hosts:['codex']})
-  assert.throws(() => invoke('route codex omp vendor/id'), /unavailable/)
+  assert.throws(() => invoke(['route', 'codex', '--role', 'arena runners', 'omp', 'vendor/id']), /unavailable/)
 })
 
 function official(home, source, text) {
@@ -510,8 +557,8 @@ test('setup shares compatible official fields across hosts and stores only Orca 
   const disk = readFileSync(privatePath, 'utf8')
   assert.doesNotMatch(disk, /^bug-fix: inherit-parent|auto, auto|gemini-4-neon low|missing-model/m)
   assert.equal(invoke('setup claude').state, 'unchanged')
-  assert.equal(invoke('route claude inherit-parent').agent, 'claude')
-  assert.equal(invoke('route codex antigravity gemini-4-neon low').sha256, saved.sha256)
+  assert.equal(invoke(['route', 'claude', '--role', 'bug-fix', 'inherit-parent']).agent, 'claude')
+  assert.equal(invoke(['route', 'codex', '--role', 'swarm workers', 'antigravity', 'gemini-4-neon', 'low']).sha256, saved.sha256)
   assert.equal(readFileSync(path, 'utf8'), cursorRule)
   writeFileSync(path, cursorRule.replace('inherit-parent', 'auto'))
   assert.deepEqual(invoke('read').roles['bug-fix'], ['auto'])
@@ -539,8 +586,8 @@ test('source conflicts require a choice once, preserve existing Orca overrides a
   const read = invoke('read')
   assert.deepEqual(read.roles['bug-fix'], [])
   assert.ok(read.warnings.some(w => /bug-fix/.test(w)))
-  assert.equal(invoke('route claude antigravity gemini-4-neon low').agent, 'antigravity')
-  assert.equal(invoke('route codex claude claude-sonnet-5-5 high').agent, 'claude')
+  assert.equal(invoke(['route', 'claude', '--role', 'swarm workers', 'antigravity', 'gemini-4-neon', 'low']).agent, 'antigravity')
+  assert.equal(invoke(['route', 'codex', '--role', 'perf-issue', 'inherit-parent']).agent, 'codex')
   assert.throws(() => invoke('route codex --role bug-fix claude claude-sonnet-5-5 high'), /configured/)
   assert.equal(invoke('setup codex').state, 'preview')
 })
@@ -567,12 +614,12 @@ test('private table wins, unsafe rules and ambiguous models never supply a route
   assert.equal(checked.sha256, saved.sha256)
 })
 
-test('legacy 0.4.0 bare-host judge degrades only Arena, keeps other routes live and repairs cleanly via setup custom', t => {
+test('bare-host judges route with static vendor metadata while legacy v0.5 pinned judges warn without silent rewrite and peer judges forbid self-fallback', t => {
   const {root, invoke, catalogs} = setup(t)
   catalogs(available)
   const dir = join(root, 'config')
   mkdirSync(dir, {recursive: true})
-  const legacy = [
+  const bare = [
     '# defaults: 3',
     '# budget: medium (high)',
     'feature, refactoring: codex',
@@ -586,32 +633,42 @@ test('legacy 0.4.0 bare-host judge degrades only Arena, keeps other routes live 
     'interrogate reviewers: codex, claude',
     '',
   ].join('\n')
-  writeFileSync(join(dir, 'pstack-models.md'), legacy)
-  const expectedSha = createHash('sha256').update(legacy).digest('hex')
-  const readResult = invoke('read')
-  assert.equal(readResult.sha256, expectedSha)
-  assert.deepEqual(invoke(['route', 'codex', '--role', 'swarm workers', 'codex']), {
-    agent: 'codex', model: null, effort: null, release, sha256: expectedSha,
+  writeFileSync(join(dir, 'pstack-models.md'), bare)
+  const expectedSha = createHash('sha256').update(bare).digest('hex')
+  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'claude']), {
+    agent: 'claude', model: null, effort: null, judge: { kind: 'static', vendor: 'Anthropic' }, release, sha256: expectedSha,
   })
-  assert.deepEqual(invoke(['route', 'codex', '--role', 'arena runners', 'claude']), {
-    agent: 'claude', model: null, effort: null, release, sha256: expectedSha,
-  })
-  assert.throws(() => invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'claude']), /Invalid judge/)
-  const check = invoke('setup codex')
-  assert.equal(check.state, 'needs-attention')
-  assert.deepEqual(check.unavailable.map(u => [u.label, u.seat, u.choice]), [
-    ['arena cross-judge pool', 1, 'claude'],
-  ])
-  assert.ok(check.unavailable[0].alternatives.includes('antigravity gemini-4-neon high'))
-  const fixed = legacy.replace('arena cross-judge pool: claude', 'arena cross-judge pool: antigravity gemini-4-neon high, claude claude-sonnet-5-5 high')
-  const preview = invoke('setup codex custom', fixed)
-  assert.equal(preview.state, 'preview')
-  const saved = invoke('setup codex custom --confirm ' + preview.confirm, fixed)
-  assert.equal(saved.state, 'saved')
   assert.equal(invoke('setup codex').state, 'unchanged')
+
+  const legacyPinned = bare.replace('arena cross-judge pool: claude', 'arena cross-judge pool: antigravity gemini-4-neon high, claude claude-sonnet-5-5 high')
+  const preview = invoke('setup codex custom', legacyPinned)
+  assert.equal(preview.state, 'preview')
+  const saved = invoke('setup codex custom --confirm ' + preview.confirm, legacyPinned)
+  assert.equal(saved.state, 'saved')
+  const checkLegacy = invoke('setup codex')
+  assert.equal(checkLegacy.state, 'unchanged')
+  assert.deepEqual(checkLegacy.legacyPinned, ['arena cross-judge pool'])
+  assert.ok(checkLegacy.warnings.some(w => /override Orca Settings > Agents.*peer-1, peer-2/i.test(w)))
+  assert.equal(invoke('read').markdown, legacyPinned)
+
+  const peerJudges = bare
+    .replace('arena runners: codex, claude', 'arena runners: codex, codex')
+    .replace('interrogate reviewers: codex, claude', 'interrogate reviewers: peer-1, peer-2')
+    .replace('arena cross-judge pool: claude', 'arena cross-judge pool: peer-1, peer-2')
+  const peerPreview = invoke('setup codex custom', peerJudges)
+  invoke('setup codex custom --confirm ' + peerPreview.confirm, peerJudges)
+  catalogs({codex: available.codex})
+  const soloCheck = invoke('setup codex')
+  assert.equal(soloCheck.state, 'needs-attention')
+  assert.deepEqual(soloCheck.unavailable.map(u => [u.label, u.seat]), [
+    ['arena cross-judge pool', 1],
+    ['arena cross-judge pool', 2],
+  ])
+  assert.equal(invoke(['route', 'codex', '--role', 'interrogate reviewers', 'peer-1']).agent, 'codex')
+  assert.throws(() => invoke(['route', 'codex', '--role', 'arena cross-judge pool', 'peer-1']), /No cross-host judge/)
 })
 
-test('judge pool recognizes Claude aliases and Zhipu models, rejects unknown-vendor judges, and repair honors requested budget and shared disabled', t => {
+test('judge pool recognizes Claude aliases and Zhipu models, rejects unknown-vendor judges, and repair honors requested budget and preserves local disabled', t => {
   const {home, invoke, catalogs} = setup(t)
   catalogs({
     ...available,
@@ -655,7 +712,17 @@ test('judge pool recognizes Claude aliases and Zhipu models, rejects unknown-ven
   assert.equal(repairedSmall.state, 'preview')
   assert.equal(repairedSmall.budget, 'small')
   assert.deepEqual(repairedSmall.roles['bug-fix'], ['codex gpt-6.3-astra medium'])
-  assert.deepEqual(repairedSmall.roles['arena cross-judge pool'], ['antigravity gemini-4-neon medium', 'claude claude-sonnet-5-5 medium'])
+  assert.deepEqual(repairedSmall.roles['arena cross-judge pool'], ['peer-1', 'peer-2'])
+
+  const localDisabled = knownJudges.replace(/^arena cross-judge pool: .*$/m, 'arena cross-judge pool: disabled')
+  writeFileSync(rulePath, '# budget: medium (high)\nbug-fix: gpt-6.3-astra-high\n')
+  const disablePreview = invoke('setup codex custom', localDisabled)
+  invoke('setup codex custom --confirm ' + disablePreview.confirm, localDisabled)
+  writeFileSync(rulePath, '# budget: medium (high)\nbug-fix: missing-model-high\n')
+  const repairedKeepDisabled = invoke('setup codex')
+  assert.equal(repairedKeepDisabled.state, 'preview')
+  assert.deepEqual(repairedKeepDisabled.roles['bug-fix'], ['inherit-parent'])
+  assert.deepEqual(repairedKeepDisabled.roles['arena cross-judge pool'], [])
 
   const customPreview = invoke('setup codex custom', knownJudges)
   assert.equal(customPreview.state, 'preview')
