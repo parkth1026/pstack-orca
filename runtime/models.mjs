@@ -6,6 +6,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   unlinkSync,
   writeFileSync,
@@ -55,17 +56,31 @@ function present(path, type = 'file') {
 }
 
 function registration(writing = false) {
+  const entryPath = process.argv[1] ? resolve(process.argv[1]) : ''
+  const entryVersion = entryPath ? dirname(dirname(entryPath)) : ''
+  const entryRoot = entryVersion ? dirname(dirname(entryVersion)) : ''
   check(
     basename(root) === '.parkth1026-pstack-orca' &&
       digest.test(release) &&
       source === join(root, 'releases', release, 'runtime', 'models.mjs') &&
-      !relative(source, resolve(process.argv[1])),
+      Boolean(entryPath) &&
+      basename(entryRoot) === '.parkth1026-pstack-orca' &&
+      entryPath === join(entryRoot, 'releases', release, 'runtime', 'models.mjs'),
     'Unsafe runtime path',
   )
   for (const path of [root, dirname(version), version, dirname(source)]) {
     check(present(path, 'dir'), 'Missing release directory')
   }
-  check(present(source) && present(registry), 'Missing registration')
+  check(
+    [dirname(entryRoot), entryRoot, dirname(entryVersion), entryVersion, dirname(entryPath)].every((d) =>
+      present(d, 'dir'),
+    ) &&
+      present(source) &&
+      present(entryPath) &&
+      !relative(realpathSync(source), realpathSync(entryPath)),
+    'Unsafe runtime path',
+  )
+  check(present(registry), 'Missing registration')
   if (!writing) check(!present(lock), 'Installation locked')
   const state = JSON.parse(readFileSync(registry, 'utf8'))
   check(

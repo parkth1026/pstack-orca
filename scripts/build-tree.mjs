@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Builds tree/ from a cursor/plugins checkout and the host adapters.
 // Adapted from scripts/generate-pstack-harness-trees.mjs in cursor/plugins (MIT, Lauren Tan).
-// Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> [--check]
 
 import { isolate, reviewSource } from "../adapter/isolation.mjs";
 import { TEAM_KIT_SKILLS } from "../bundle-sources.mjs";
@@ -27,8 +25,7 @@ const PLAYBOOKS = "skills/poteto-mode/playbooks/";
 const GUIDE = "docs/guide";
 const GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
-// Left out to keep the plugin small: links to these point at GitHub instead.
-const LEFT_OUT = ["docs/guide/images/", "skills/statechart/scripts/test/"];
+const OMITTED_LINKED_TO_GITHUB = ["docs/guide/images/", "skills/statechart/scripts/test/"];
 
 const TERMS = [
   { key: "`Task`", re: /`Task`|\bTask (tool|subagent|call)/ },
@@ -48,7 +45,7 @@ const TERMS = [
   { key: "gemini-", re: /\bgemini-\d/ },
   { key: "inherit-parent", re: /inherit-parent/ },
   { key: "runtime/models.mjs", re: /pstack-models\.mdc/ },
-  { key: ".pstack-orca/skills/", re: /\.cursor\/skills/ },
+  { key: ".agents/skills/", re: /\.cursor\/skills/ },
   { key: "transcripts", re: /agent-transcripts/ },
   { key: "create-skill", re: /create-skill/ },
   { key: "`/deslop`", re: /\/deslop/ },
@@ -120,7 +117,7 @@ function has(files, path) {
 function render() {
   const copies = [...walk(SKILLS), ...walk(join(PSTACK, "agents")), ...walk(join(PSTACK, GUIDE)), join(PSTACK, "README.md")];
   const files = new Map(
-    copies.map((path) => [rel(path), path]).filter(([name]) => !LEFT_OUT.some((prefix) => name.startsWith(prefix))).map(([name, path]) => [name, readFileSync(path)]),
+    copies.map((path) => [rel(path), path]).filter(([name]) => !OMITTED_LINKED_TO_GITHUB.some((prefix) => name.startsWith(prefix))).map(([name, path]) => [name, readFileSync(path)]),
   );
   for (const [path, bytes] of files) reviewSource(path, bytes.toString("utf8"));
   files.set(ADAPTER, Buffer.from(adapter));
@@ -150,7 +147,7 @@ function render() {
   }
   const version = JSON.parse(readFileSync(join(PSTACK, "plugin.json"), "utf8")).version;
   const head = (repo) => execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  // pstack runs these before each commit; they come from cursor-team-kit in the same checkout as pstack.
+  // pstack runs these before each commit.
   for (const name of TEAM_KIT_SKILLS) {
     if (has(files, `skills/${name}`)) {
       console.log(`FAIL ${name} from cursor-team-kit is already in the tree`);

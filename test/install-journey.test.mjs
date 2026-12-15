@@ -57,9 +57,10 @@ test('activation auto-installs ready hosts, enrolls later-added hosts, auto-upgr
   const { home, env } = fixture(t, ['.codex', '.gemini/antigravity-cli'])
   const runActivate = () => spawnSync(process.execPath, ['--input-type=module', '--eval', `
     import assert from 'node:assert/strict'
+    import { realpathSync } from 'node:fs'
     import { homedir } from 'node:os'
     import activate from '${new URL('../main.mjs', import.meta.url).href}'
-    assert.equal(homedir(), process.cwd())
+    assert.equal(realpathSync(homedir()), realpathSync(process.cwd()))
     const logs = []
     const commands = new Map()
     const panels = new Map()

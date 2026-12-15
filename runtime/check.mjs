@@ -1,7 +1,7 @@
-import { basename, dirname, join, resolve, relative } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { executionMode, supportedHosts } from './execution.mjs'
-import { checkDir, managedPath, hasNestedAgent, digest, isDigest, kind, readOptional, verifyRelease } from './integrity.mjs'
+import { checkDir, managedPath, hasNestedAgent, digest, isDigest, kind, readOptional, sameEntry, verifyRelease } from './integrity.mjs'
 
 const source = fileURLToPath(import.meta.url)
 const root = dirname(dirname(source))
@@ -17,11 +17,18 @@ function verify(host, entry, ...extra) {
     !/^(?:role:(?:poteto-agent|comment-sicko)|[a-z0-9][a-z0-9-]*)$/.test(entry)
   )
     throw Error('Invalid host or entry')
+  const entryPath = process.argv[1] ? resolve(process.argv[1]) : ''
+  const entryRoot = entryPath ? dirname(dirname(entryPath)) : ''
+  const entryBase = entryRoot ? dirname(dirname(entryRoot)) : ''
   if (
     basename(base) !== '.parkth1026-pstack-orca' ||
     !isDigest(release) ||
     basename(dirname(root)) !== 'releases' ||
-    relative(resolve(process.argv[1]), source) !== ''
+    basename(entryBase) !== '.parkth1026-pstack-orca' ||
+    basename(entryRoot) !== release ||
+    basename(dirname(entryRoot)) !== 'releases' ||
+    !entryPath ||
+    !sameEntry(entryPath, source)
   )
     throw Error('Unexpected runtime location')
   const lock = join(base, '.install.lock')
@@ -72,19 +79,19 @@ function verify(host, entry, ...extra) {
   const roots = role ? hostRoleRoots[host] : hostSkillRoots[host]
   const checkCandidate = (dir) => {
     const path = join(dir, suffix)
-    if (relative(path, selected) !== '' && (kind(path) !== 'none' || (agyRole && hasNestedAgent(path))))
+    if (!sameEntry(path, selected) && (kind(path) !== 'none' || (agyRole && hasNestedAgent(path))))
       throw Error('Ambiguous source: ' + path)
   }
   const homeDirs = host === 'claude' ? ['.claude'] : role ? [] : ['.agents']
   for (const dir of homeDirs) checkCandidate(join(home, dir))
-  for (let dir = process.cwd(); dir !== dirname(dir) && relative(home, dir) !== ''; dir = dirname(dir)) {
+  for (let dir = process.cwd(); dir !== dirname(dir) && !sameEntry(home, dir); dir = dirname(dir)) {
     for (const prefix of roots) checkCandidate(join(dir, prefix))
     if (kind(join(dir, '.git')) !== 'none') break
   }
   if (kind(lock) !== 'none' || !readOptional(inventory)?.equals(before)) throw Error('Installation changed')
   const mode = executionMode(host)
   const adapter = mode.endsWith('-native') ? host + '.md' : 'orca.md'
-  return { host, entry, release, path: selected, mode, adapter: join(root, 'docs/harness', adapter) }
+  return { host, entry, release, path: selected, mode, adapter: join(entryRoot, 'docs/harness', adapter) }
 }
 try {
   console.log(JSON.stringify(verify(...process.argv.slice(2))))

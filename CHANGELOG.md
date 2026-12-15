@@ -2,6 +2,19 @@
 
 All notable changes to `pstack-orca` are documented in this file.
 
+## [0.5.1] - 2026-12-15
+
+### Fixed
+- **Upstream project-directory & ledger alignment (#9)**: Eliminated private `.pstack-orca/` project directories so project artifacts interoperate directly with official Grok/Cursor `pstack`:
+  - Project verification and workflow skills (`create-verification-skill`, `create-formal-verification-skill`, `automate-me`, `authoring-a-skill`) now write canonical files to `<repo>/.agents/skills/<name>/SKILL.md` with a plain-file delegating stub at `<repo>/.claude/skills/<name>/SKILL.md` across all hosts, including standalone `claude-native`. Maintenance and lookup skills deduplicate the stub against its canonical `.agents/skills/` target and locate existing skills across `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/`.
+  - `/show-me-your-work`, `pause-safely`, and `autopilot-full` restore upstream `decisions.tsv` and `.audit/` paths at the project root instead of `.pstack-orca/runs/<host>/<release>/`.
+  - `/recall`, `/reflect`, `/automate-me`, and `session-pickup` allow reading verified current-workspace transcripts (`orca orchestration worker-read`, current-worktree `orca worktree ps` / `orca agent read` excluding `grok`/`cursor`, and `cwd`-verified `~/.claude/projects/<slug>/*.jsonl` in `claude-native`) while keeping cross-project session stores off-limits.
+  - `/setup-pstack` checks `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/` once after saving/checking settings and mentions `/create-verification-skill` when absent.
+  - `adapter/isolation.mjs` `outputRestricted` and `isWorkspaceAgentPath` compiler guards reject `.pstack-orca/` and non-skill agent paths in `tree/`.
+- **Cross-platform CI & macOS OS mount symlink compatibility**:
+  - Allowed trusted OS root mount symlink ancestors (`/var`, `/tmp`, `/etc`, `TMPDIR`, and `dirname(homedir())`) in `runtime/integrity.mjs`, `runtime/check.mjs`, `runtime/models.mjs`, `scripts/legacy-audit.mjs`, and `scripts/migrate-legacy.mjs` while preserving strict symlink/junction rejection at and inside `home`.
+  - Set `fetch-depth: 0` in `.github/workflows/ci.yml` so historical baseline objects required by `test/migration.test.mjs` are available in GitHub Actions pull-request runs.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added

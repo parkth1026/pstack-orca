@@ -353,3 +353,183 @@ test('runtime refuses project shadowing, a modified entry, inactive host and cha
   writeFileSync(join(releaseRoot, 'agents/comment-sicko.md'), 'foreign')
   assert.match(verify('setup-pstack').stderr, /modified/i)
 })
+
+test('OS mount link ancestor above home works end to end while links at or inside home are rejected', async (t) => {
+  const { auditLegacy } = await import('../scripts/legacy-audit.mjs')
+  const repoRoot = fileURLToPath(new URL('..', import.meta.url))
+  const base = mkdtempSync(join(tmpdir(), 'pstack os mount '))
+  t.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 4 }))
+  const realTmp = join(base, 'real-tmp')
+  const aliasTmp = join(base, 'alias-tmp')
+  mkdirSync(realTmp)
+  symlinkSync(realTmp, aliasTmp, 'junction')
+
+  const makeHome = (dir) => {
+    for (const sub of ['.codex', '.claude', '.cursor/rules', '.agents/skills']) {
+      mkdirSync(join(dir, sub), { recursive: true })
+    }
+    writeFileSync(join(dir, '.cursor/rules/pstack-models.mdc'), 'official')
+    return dir
+  }
+
+  await t.test('legacy-audit accepts an OS-linked ancestor above home and CLI invocation via linked path', () => {
+    const home = makeHome(join(aliasTmp, 'audit-home'))
+    const report = auditLegacy({ home })
+    assert.ok(!report.blockers.includes('incomplete-scan'), report.blockers.join(', '))
+    assert.equal(report.models.official.kind, 'file')
+
+    const aliasRepo = join(base, 'repo-alias')
+    symlinkSync(repoRoot, aliasRepo, 'junction')
+    const cliOut = spawnSync(process.execPath, [join(aliasRepo, 'scripts/legacy-audit.mjs'), '--home', home, '--json'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    })
+    assert.equal(cliOut.status, 0, cliOut.stderr)
+    const parsed = JSON.parse(cliOut.stdout)
+    assert.ok(!parsed.blockers.includes('incomplete-scan'), parsed.blockers.join(', '))
+
+    const realTarget = makeHome(join(realTmp, 'linked-audit-target'))
+    const linkedHome = join(aliasTmp, 'linked-audit-home')
+    symlinkSync(realTarget, linkedHome, 'junction')
+    assert.ok(auditLegacy({ home: linkedHome }).blockers.includes('incomplete-scan'))
+  })
+
+  await t.test('models.mjs accepts an OS-linked ancestor above home while rejecting a linked home', () => {
+    const realHome = makeHome(join(realTmp, 'models-home'))
+    const installed = install({ home: realHome, only: ['codex', 'claude'] })
+    const aliasRelease = installed.releaseRoot.replace(realTmp, aliasTmp)
+    const aliasModels = join(aliasRelease, 'runtime/models.mjs')
+    const env = {
+      ...process.env,
+      TMPDIR: aliasTmp,
+      TEMP: aliasTmp,
+      TMP: aliasTmp,
+      HOME: join(aliasTmp, 'models-home'),
+      USERPROFILE: join(aliasTmp, 'models-home'),
+    }
+    const ok = spawnSync(process.execPath, [aliasModels, 'read'], { env, encoding: 'utf8', windowsHide: true })
+    assert.equal(ok.status, 0, ok.stderr)
+    assert.equal(JSON.parse(ok.stdout).sha256, 'missing')
+
+    const linkedHome = join(aliasTmp, 'evil-models-home')
+    symlinkSync(realHome, linkedHome, 'junction')
+    const evilModels = installed.releaseRoot.replace(realHome, linkedHome)
+    const bad = spawnSync(process.execPath, [join(evilModels, 'runtime/models.mjs'), 'read'], {
+      env: { ...env, HOME: linkedHome, USERPROFILE: linkedHome },
+      encoding: 'utf8',
+      windowsHide: true,
+    })
+    assert.notEqual(bad.status, 0)
+    assert.match(bad.stderr, /Unsafe (?:path|runtime path)/)
+  })
+
+  await t.test('install, status, doctor, check.mjs, models.mjs and legacy-audit succeed under linked TMPDIR', () => {
+    const home = makeHome(join(aliasTmp, 'user-home'))
+    const workspace = join(home, 'workspace')
+    mkdirSync(workspace, { recursive: true })
+    const env = {
+      ...process.env,
+      TMPDIR: aliasTmp,
+      TEMP: aliasTmp,
+      TMP: aliasTmp,
+      HOME: home,
+      USERPROFILE: home,
+      CODEX_HOME: join(home, '.codex'),
+    }
+    for (const key of Object.keys(env)) if (/^ORCA_/i.test(key)) delete env[key]
+
+    const runNode = (args, cwd = home) =>
+      spawnSync(process.execPath, args, { env, cwd, encoding: 'utf8', windowsHide: true })
+
+    const installed = runNode([join(repoRoot, 'scripts/place.mjs'), 'install', '--home', home, '--json'])
+    assert.equal(installed.status, 0, installed.stderr || installed.stdout)
+    const installJson = JSON.parse(installed.stdout)
+    const releaseRoot = installJson.releaseRoot
+
+    const statusOut = runNode([join(repoRoot, 'scripts/place.mjs'), 'status', '--home', home, '--json'])
+    assert.equal(statusOut.status, 0, statusOut.stderr || statusOut.stdout)
+    const statusJson = JSON.parse(statusOut.stdout)
+    assert.equal(statusJson.agents.find((a) => a.agent === 'codex').placed, 61)
+    assert.equal(statusJson.agents.find((a) => a.agent === 'claude').placed, 61)
+
+    const configDir = join(home, '.parkth1026-pstack-orca/config')
+    mkdirSync(configDir, { recursive: true })
+    writeFileSync(
+      join(configDir, 'pstack-models.md'),
+      [
+        '# defaults: 3',
+        '# budget: medium (high)',
+        'feature, refactoring: inherit-parent',
+        'bug-fix: inherit-parent',
+        'perf-issue: inherit-parent',
+        'hillclimb: inherit-parent',
+        'judgment and prose: inherit-parent',
+        'arena runners: codex, claude',
+        'arena cross-judge pool: disabled',
+        'swarm workers: inherit-parent',
+        'interrogate reviewers: peer-1, peer-2',
+        '',
+      ].join('\n'),
+    )
+
+    const doctorOut = runNode([join(repoRoot, 'scripts/doctor.mjs'), '--home', home])
+    assert.equal(doctorOut.status, 0, doctorOut.stderr || doctorOut.stdout)
+    assert.match(doctorOut.stdout, /Models: valid private configuration\./)
+
+    const modelsOut = runNode([join(releaseRoot, 'runtime/models.mjs'), 'read'])
+    assert.equal(modelsOut.status, 0, modelsOut.stderr)
+    assert.equal(JSON.parse(modelsOut.stdout).budget, 'medium')
+
+    for (const host of ['codex', 'claude']) {
+      for (const entry of ['poteto-mode', 'role:poteto-agent']) {
+        for (const cwd of [home, workspace]) {
+          const checkOut = runNode([join(releaseRoot, 'runtime/check.mjs'), host, entry], cwd)
+          assert.equal(checkOut.status, 0, `${host} ${entry} (${cwd}): ${checkOut.stderr}`)
+          assert.equal(JSON.parse(checkOut.stdout).adapter, join(releaseRoot, 'docs/harness', host + '.md'))
+        }
+      }
+    }
+
+    const auditOut = runNode([join(repoRoot, 'scripts/legacy-audit.mjs'), '--home', home, '--json'])
+    assert.equal(auditOut.status, 0, auditOut.stderr)
+    const auditJson = JSON.parse(auditOut.stdout)
+    assert.ok(!auditJson.blockers.includes('incomplete-scan'), auditJson.blockers.join(', '))
+    assert.deepEqual(auditJson.shared, [])
+    assert.deepEqual(auditJson.roles, [])
+
+    const realTarget = makeHome(join(realTmp, 'real-rejected-home'))
+    const linkedHome = join(aliasTmp, 'linked-home')
+    symlinkSync(realTarget, linkedHome, 'junction')
+    const rejectedHome = runNode([join(repoRoot, 'scripts/place.mjs'), 'install', '--home', linkedHome, '--json'])
+    assert.notEqual(rejectedHome.status, 0)
+    assert.match(rejectedHome.stdout + rejectedHome.stderr, /Unsafe directory or link/)
+
+    const innerHome = makeHome(join(aliasTmp, 'inner-link-home'))
+    rmSync(join(innerHome, '.claude'), { recursive: true, force: true })
+    symlinkSync(join(innerHome, '.agents'), join(innerHome, '.claude'), 'junction')
+    const rejectedClaude = runNode([
+      join(repoRoot, 'scripts/place.mjs'),
+      'install',
+      '--home',
+      innerHome,
+      '--agent',
+      'claude',
+      '--json',
+    ])
+    assert.notEqual(rejectedClaude.status, 0)
+    assert.match(rejectedClaude.stdout + rejectedClaude.stderr, /Unsafe directory or link/)
+
+    symlinkSync(join(innerHome, '.agents/skills'), join(innerHome, '.codex/skills'), 'junction')
+    const rejectedCodex = runNode([
+      join(repoRoot, 'scripts/place.mjs'),
+      'install',
+      '--home',
+      innerHome,
+      '--agent',
+      'codex',
+      '--json',
+    ])
+    assert.notEqual(rejectedCodex.status, 0)
+    assert.match(rejectedCodex.stdout + rejectedCodex.stderr, /Unsafe directory or link/)
+  })
+})
