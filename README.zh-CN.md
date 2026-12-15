@@ -5,16 +5,18 @@
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-将 [pstack 0.15.51](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack)（Lauren Tan）完整带入 [Orca](https://github.com/stablyai/orca)，支持 **Codex**、**Claude Code**、**Antigravity CLI**、**OMP（oh-my-pi）** 与 **ZCode** 五宿主跨进程协作。
+![pstack for Orca 将 Lauren Tan（@poteto）的工作流带入 Orca，让多个 AI 编程助手协作编写、审查和测试代码。](./docs/assets/pstack-for-orca.png)
 
-内置全部 **60 个上游 pstack 技能**（22 份逐字节一致的 Playbook、24 条工程原则、2 个原生角色）与 `cursor-team-kit` 的 **`deslop`**（共 61 个技能），全部使用官方无前缀名称。许可与改编清单见 [NOTICE.md](./NOTICE.md)。
+[Lauren Tan（@poteto）](https://github.com/poteto) 创建了 [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack)。本社区插件将 pstack 0.15.51 移植到 [Orca](https://github.com/stablyai/orca)。你可以让一个 Agent (代理) 编写代码，再让其他代理审查、测试或比较多个实现。
+
+插件识别 [Orca 1.4.310 的全部 47 个代理 ID](./docs/orca-agents.md)。**5 个代理**使用原生技能和角色。**42 个代理**在 Orca 内通过 `pstack-orca` 入口读取同一份内容。两种方式共用 **61 个技能**（上游 60 个技能和 `cursor-team-kit` 的 `deslop`）及 **2 个角色定义**。许可与改编清单见 [NOTICE.md](./NOTICE.md)。
 
 ## 核心特性
 
-- **单一事实来源（复用 Orca 默认模型）**：执行与审查席位默认透传（`model: null, effort: null`），直接复用你在 Orca **Settings → Agents** 中设定的默认模型与推理档位。日常换模型只需在 Orca 设置页点选，无需维护多份配置文件。
-- **三宿主自动互补审查**：`interrogate reviewers` 默认配置为 `peer-1, peer-2`，从 `{codex, claude, antigravity}` 中自动排除当前主写代码的宿主、选取剩余两家互补审查（Codex 写代码 → Claude + Antigravity 审；Claude 写代码 → Codex + Antigravity 审；Antigravity 写代码 → Codex + Claude 审）。
-- **静态可证的跨厂商裁判**：`arena cross-judge pool` 强制钉死已知厂商的具体模型 ID，即使在 Antigravity 或 OMP 等多厂商宿主上也能静态防止同厂商自评。
-- **五宿主隔离与内容寻址**：发布包按内容 SHA-256 存入 `~/.parkth1026-pstack-orca/releases/<sha256>/`，每次执行均经过 `runtime/check.mjs` 完整性与防遮蔽校验；不干扰本机官方 Grok / Cursor 插件，自动保留用户自有同名技能。
+- **复用默认模型**。工作代理和审查代理默认沿用 Orca **Settings → Agents** 或各自命令行工具中的模型和推理档位。
+- **跨代理审查**。`peer-1` 和 `peer-2` 优先从 Codex、Claude Code 和 Antigravity CLI 中选取其他可用代理。缺少审查者时，插件会选择其他符合条件的代理。
+- **跨厂商评审**。Arena 要求裁判使用厂商明确的模型，并核实裁判与主会话的模型来自不同厂商。
+- **安装隔离**。插件校验版本和受管文件，保留用户自有技能，保留 Grok 和 Cursor 的官方插件。
 
 ---
 
@@ -23,9 +25,9 @@
 ### 1. 环境准备与设置默认模型
 
 1. 安装 **Orca**（`>= 1.4.248`）与 **Node.js**（`>= 22`）。
-2. 登录你要使用的 Agent CLI（Codex、Claude Code、Antigravity CLI、OMP 或 ZCode）。
+2. 安装并登录你要使用的代理。查看[代理清单和入口](./docs/orca-agents.md)。
    - 若使用 Antigravity CLI，先运行一次 `agy agents` 完成目录初始化。
-3. 打开 Orca **Settings → Agents**，为每个 Agent 选好日常默认的 **Model** 和 **Effort**。
+3. 在 Orca **Settings → Agents** 中设置代理支持的模型和推理档位。其他代理沿用自身的默认配置。
    - 后续所有透传席位都会直接沿用这里的设置。
 
 ### 2. 安装插件到 Orca
@@ -46,15 +48,16 @@ orca plugin install parkth1026/pstack-orca --approve <fingerprint>
 
 ### 3. 核对自动同步状态
 
-插件激活后会自动扫描本机已初始化的宿主，并写入全部 61 个技能存根与 2 个原生角色（`poteto-agent`、`comment-sicko`）。
+插件激活时会检查原生配置目录，并向 Orca 查询已安装的代理。点击底部状态栏的 **`pstack`** 查看结果。
 
-- 点击 Orca 底部状态栏的 **`pstack`**，确认所需宿主显示 `installed yes`、`61/61 skills`、`2/2 native roles`。
+- Codex、Claude Code、Antigravity CLI、OMP 和 ZCode 应显示 `61/61 skills` 和 `2/2 native roles`。
+- 其他 42 个代理应显示 `Orca portable entry (yes)`。复制对应的 `SKILL.md` 路径。代理需要能读取文件，并能运行 Node 和 Orca 命令。状态页只验证安装文件。
 - 后续新装其他宿主 CLI 时，重启或重载插件会自动补装。
 - 遇到用户自有的同名技能或角色时，安装器自动保留用户文件并跳过该项。
 
 ### 4. 初始化一次并开始任务
 
-在项目中**新开一个 Orca 聊天**，首次运行一次配置命令（五端共用同一份配置）：
+在项目中**新开一个 Orca 聊天**。所有代理共用一份配置。以下命令适用于 5 个原生入口。
 
 | 宿主 | 获取帮助 | 首次配置 / 检查 | 启动工程任务 | 对抗式代码审查 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -63,7 +66,14 @@ orca plugin install parkth1026/pstack-orca --approve <fingerprint>
 | **Antigravity CLI** | `/poteto-help` | `/setup-pstack` | `/poteto-mode <目标>` | `/interrogate` |
 | **OMP / ZCode** | `/poteto-help` | `/setup-pstack` | `/poteto-mode <目标>` | `/interrogate` |
 
-普通修复任务示例（以 Codex 为例，其他宿主把 `$` 换成 `/`）：
+**使用通用入口时**，把 `<path>` 换成状态页显示的文件路径，把 `copilot` 换成当前的[代理 ID](./docs/orca-agents.md)。分两次发送。先检查并确认配置，再开始任务。
+
+```text
+读取 "<path>" 中的 pstack-orca 入口。当前 Orca 代理 ID 是 copilot。运行 setup-pstack。
+读取 "<path>" 中的 pstack-orca 入口。当前 Orca 代理 ID 是 copilot。用 poteto-mode 修复失败的重试测试并复测。
+```
+
+**使用 Codex 时**，可以直接输入以下任务。
 
 ```text
 $poteto-mode 修复通知重试去重缺陷。按 (user, event) 保留首条通知，运行 node repro.mjs 验证前后结果。不提交。
@@ -85,9 +95,9 @@ $poteto-mode 使用 Arena 为重试去重函数生成两份实现：Codex 和 Cl
 
 | 角色 | 默认配置 | 运行时行为 |
 | :--- | :--- | :--- |
-| `feature, refactoring`、`bug-fix`、`perf-issue`、`hillclimb`、`judgment and prose`、`swarm workers` | `inherit-parent` | 跟随当前主会话宿主，透传使用 Orca **Settings → Agents** 默认配置（`model: null, effort: null`）。从 `zcode` 发起时确定性回退至首个健康执行宿主。 |
-| `interrogate reviewers` | `peer-1, peer-2` | 从 `{codex, claude, antigravity}` 中动态排除当前主写宿主，选取剩余两家互补审查，沿用各自 Orca 默认配置。 |
-| `arena runners` | `codex, claude`（前两个在线宿主） | 在隔离的子工作树中并行生成候选实现，沿用各自 Orca 默认配置。 |
+| `feature, refactoring`、`bug-fix`、`perf-issue`、`hillclimb`、`judgment and prose`、`swarm workers` | `inherit-parent` | 跟随当前主会话宿主，透传使用 Orca **Settings → Agents** 默认配置（`model: null, effort: null`）。 |
+| `interrogate reviewers` | 多个代理可用时采用 `peer-1, peer-2` | 优先选择 Codex、Claude 和 Antigravity 中的其他代理，再从其余可用代理中补齐。 |
+| `arena runners` | 前两个符合条件的代理 | 每个代理在独立工作树中生成实现。仅有一个可用代理时，它会占用两个席位。 |
 | `arena cross-judge pool` | 显式钉死模型（如 `antigravity gemini-4-neon high, claude claude-sonnet-5-5 high`） | 必须显式指定已知厂商的模型 ID（支持 OpenAI / Anthropic / Google / DeepSeek / Zhipu 等），在分派前静态核验跨厂商独立性。 |
 
 ### 推理预算档位（`small` / `medium` / `large`）
@@ -112,9 +122,12 @@ $poteto-mode 使用 Arena 为重试去重函数生成两份实现：Codex 和 Cl
 | **Codex** | `$CODEX_HOME/skills`、`~/.codex/agents` | 完整跨宿主 Orca 编排 | `codex-native`（沿用当前会话模型，免配置） |
 | **Antigravity CLI** | `~/.gemini/antigravity-cli/skills`、`~/.gemini/config/agents` | 完整跨宿主 Orca 编排 | `antigravity-native`（沿用当前会话模型，免配置） |
 | **OMP（oh-my-pi）** | `~/.omp/agent/skills`、`~/.omp/agent/agents` | 完整跨宿主 Orca 编排（原生兼容无 `isDefault` 目录） | `catalog` 模式（依赖 Orca 模型目录） |
-| **ZCode** | `~/.zcode/skills`、`~/.zcode/agents` | 仅作发起端（`inherit-parent` 自动回退至首个健康执行宿主） | `catalog` 模式 |
+| **ZCode** | `~/.zcode/skills`、`~/.zcode/agents` | 可执行任务，使用默认模型 | `catalog` 模式 |
+| **[其他 42 个代理](./docs/orca-agents.md)** | 每个目录共用一个 `pstack-orca/SKILL.md` | 按路径读取技能和角色，执行前校验文件 | 需在 Orca 内使用 |
 
-- 五端统一仅暴露 **3 个自动发现入口**（`poteto-mode`、`interrogate`、`poteto-help`），其余 58 个技能保持手动调用（Codex 同步写入 `agents/openai.yaml`），避免撑爆上下文窗口。
+本插件允许 Codex、Claude Code、Antigravity CLI、OMP、Copilot、Muse 和 Pi 指定模型。每次使用时都要通过模型目录校验。其余 40 个代理使用各自的默认模型，不能担任 Arena 裁判。
+
+- 5 个原生入口默认只允许自动发现 `poteto-mode`、`interrogate` 和 `poteto-help`。其他技能手动调用。通用入口需要明确指定。
 - Cursor 专属服务（Automations、Bugbot、Cloud Agents）已自动映射为 Orca 原生能力（`new-child` 子工作树、`gh` CLI、Orca 内置浏览器/终端）或以单行提示跳过。
 - **与官方 pstack 无缝共享项目资产**：在全部宿主与运行模式（含独立 `claude-native`）下，项目级验证与工作流技能统一将完整文件写入 `<repo>/.agents/skills/`，并在 `<repo>/.claude/skills/<name>/SKILL.md` 写入普通文件格式的委派存根（无符号链接）。已有项目技能同时兼容检索 `.agents/skills/`、`.claude/skills/` 与 `.cursor/skills/`。决策账本与运行恢复文件沿用项目根目录 `decisions.tsv` 与 `.audit/`，在同一仓库切换 Orca 与官方 Grok / Cursor `pstack` 时直接互通。
 
@@ -133,7 +146,7 @@ $poteto-mode 使用 Arena 为重试去重函数生成两份实现：Codex 和 Cl
 ## 开发与贡献
 
 ```bash
-# 运行全量单元测试（100 项，Node >= 22）
+# 运行全量单元测试（Node >= 22）
 node --test test/*.test.mjs
 
 # 校验插件清单与发布条目
@@ -141,7 +154,7 @@ orca plugin validate . --json
 orca plugin release-entry . --json
 
 # 命令行预演安装与只读体检
-node scripts/place.mjs install --dry-run
+node scripts/place.mjs install --detect-orca --dry-run
 node scripts/doctor.mjs --home "$HOME"
 ```
 

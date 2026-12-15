@@ -98,7 +98,7 @@ test('status distinguishes active bundle, native roles, and Orca routing in text
   for (const host of ['claude', 'codex', 'omp', 'zcode', 'antigravity']) {
     assert.match(text, new RegExp(host + ': 61/61 skills, 2/2 native roles'))
   }
-  assert.match(text, /zcode: .*source only/)
+  assert.match(text, /zcode: .*Orca host defaults only/)
   const cli = fileURLToPath(new URL('../scripts/place.mjs', import.meta.url))
   const response = spawnSync(process.execPath, [cli, 'status', '--home', home, '--agent', 'claude', '--json'], {
     encoding: 'utf8',

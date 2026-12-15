@@ -20,7 +20,8 @@ import {
 } from '../skill-placement.mjs'
 
 import { managedPath } from '../runtime/integrity.mjs'
-import { executionMode } from '../runtime/execution.mjs'
+import { executionMode, isPortable } from '../runtime/execution.mjs'
+import { portableStatus } from '../portable.mjs'
 import { checkDir, digest, kind, verifyRelease, readOptional } from '../deployment.mjs'
 
 const TREE = join(dirname(fileURLToPath(import.meta.url)), '..', 'tree')
@@ -118,6 +119,12 @@ if (state.hosts.length) {
     const modelFile = join(base, 'config/pstack-models.md')
     checkDir(dirname(modelFile))
     for (const agent of state.hosts) {
+      if (isPortable(agent)) {
+        const result = portableStatus(agent, state.entries[agent], target)
+        if (result.installed !== 'yes') issue(agent + ': missing or modified portable gateway: ' + result.gateway)
+        else console.log(agent + ': Orca portable entry, verified bundle roles by path')
+        continue
+      }
       const mode = executionMode(agent)
       console.log(`${agent}: mode ${mode}.${mode.endsWith('-native') ? ' No setup required.' : ''}`)
     }

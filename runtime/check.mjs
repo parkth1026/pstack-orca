@@ -1,6 +1,6 @@
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { executionMode, supportedHosts } from './execution.mjs'
+import { executionMode, isPortable, portableKey, supportedHosts, validPortableEntry } from './execution.mjs'
 import { checkDir, managedPath, hasNestedAgent, digest, isDigest, kind, readOptional, sameEntry, verifyRelease } from './integrity.mjs'
 
 const source = fileURLToPath(import.meta.url)
@@ -48,6 +48,19 @@ function verify(host, entry, ...extra) {
   verifyRelease(root, release)
   const role = entry.startsWith('role:')
   const name = role ? entry.slice(5) : entry
+  if (isPortable(host)) {
+    if (executionMode(host) !== 'orca') throw Error('Portable entries require an Orca session')
+    if (!validPortableEntry(host, active, home, base)) throw Error('Invalid portable registration')
+    const gateway = join(active.root, portableKey)
+    checkDir(dirname(gateway))
+    const bytes = readOptional(gateway)
+    if (!bytes || active.files[portableKey] !== digest(bytes))
+      throw Error('Unregistered or modified portable entry')
+    const path = role ? join(root, 'agents', name + '.md') : join(root, 'skills', name, 'SKILL.md')
+    if (kind(path) !== 'file') throw Error('Unknown bundled entry: ' + entry)
+    if (kind(lock) !== 'none' || !readOptional(inventory)?.equals(before)) throw Error('Installation changed')
+    return { host, entry, release, path, gateway, mode: 'orca', adapter: join(root, 'docs/harness/orca.md') }
+  }
   const suffix = role ? 'agents/' + name + (host === 'codex' ? '.toml' : '.md') : 'skills/' + name + '/SKILL.md'
   const keys = role ? [suffix] : [suffix, 'skills/' + name + '/.parkth1026-pstack-orca.json']
   if (host === 'claude' && active.files['.claude-plugin/plugin.json']) {

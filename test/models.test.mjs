@@ -6,6 +6,7 @@ import { copyFileSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, s
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { portableKey, supportedHosts } from '../runtime/execution.mjs'
 
 const release = 'a'.repeat(64)
 const hosts = ['codex', 'omp', 'claude', 'antigravity', 'zcode']
@@ -47,8 +48,8 @@ function setup(t) {
       if (require('node:fs').existsSync(path)) {
         const table = JSON.parse(require('node:fs').readFileSync(path))
         assert.ok(['installed', 'models'].includes(args[1]))
-        if (args[1] === 'models') assert.ok(['codex','claude','omp','antigravity'].includes(agent) && table[agent])
-        const agents = [...Object.keys(table), 'zcode', 'grok'].map(id => ({id}))
+        if (args[1] === 'models') assert.ok(['codex','claude','omp','antigravity','copilot','muse','pi'].includes(agent) && table[agent])
+        const agents = [...Object.keys(table), 'grok'].map(id => ({id}))
         if (args[1] === 'models' && typeof table[agent] === 'string') {
           const code = table[agent] === 'offline' ? 'model_catalog_unavailable' : table[agent]
           const error = {code, message:'private provider details'}
@@ -72,7 +73,11 @@ function setup(t) {
     return JSON.parse(result.stdout)
   }
   const write = (data = markdown, expected = 'missing') => invoke('write --expected ' + expected, data)
-  return {root, home, invoke, write, register, cli, catalogs}
+  const enroll = ids => register({
+    hosts: ids, schema: 2,
+    entries: Object.fromEntries(ids.map(id => [id, {root, files:{[portableKey]:release}}])),
+  })
+  return {root, home, invoke, write, register, enroll, cli, catalogs}
 }
 
 const model = (id, levels = ['low', 'medium', 'high', 'xhigh']) => ({
@@ -83,6 +88,49 @@ const available = {
   claude: [model('claude-sonnet-5-5')],
   antigravity: [model('gemini-4-neon')],
 }
+
+test('every registered Orca agent can route to its own defaults in a matching session', t => {
+  const {invoke, register, enroll, catalogs} = setup(t)
+  assert.equal(new Set(supportedHosts).size, 47)
+  enroll(supportedHosts)
+  catalogs(Object.fromEntries(supportedHosts.map(id => [id, available[id] ?? [model('vendor/id')]])))
+  const preview = invoke('setup codex')
+  invoke('setup codex medium --confirm ' + preview.confirm)
+  for (const id of supportedHosts) {
+    const seat = invoke(['route', id, '--role', 'bug-fix', 'inherit-parent'])
+    assert.deepEqual([seat.agent, seat.model, seat.effort], [id, null, null])
+  }
+  register({schema:2, hosts:['dsh'], entries:{dsh:{}}})
+  assert.throws(() => invoke('setup dsh'), /Invalid registration/)
+})
+
+test('portable default workers need no model catalog, but cannot pin models or judge', t => {
+  const {invoke, enroll, catalogs} = setup(t)
+  const installed = ['zcode', 'dsh', 'copilot', 'grok', 'cursor', 'aider']
+  enroll(installed)
+  catalogs({zcode:[], dsh:[], copilot:[model('gpt-6.3-astra')], cursor:[], aider:[]})
+  const preview = invoke('setup dsh')
+  assert.deepEqual(preview.roles['arena cross-judge pool'], ['copilot gpt-6.3-astra high'])
+  assert.ok(!preview.routes.some(r => ['grok','cursor'].includes(r.agent)))
+  invoke('setup dsh medium --confirm ' + preview.confirm)
+  const custom = invoke('read').markdown
+  assert.throws(() => invoke('setup dsh custom', custom.replace('bug-fix: inherit-parent', 'bug-fix: dsh unknown')), /host default/)
+  assert.throws(() => invoke('setup dsh custom', custom.replace('copilot gpt-6.3-astra high', 'aider gpt-6.3-astra high')), /host default/)
+  catalogs({aider:[]})
+  assert.throws(() => invoke('route dsh inherit-parent'), /unavailable/)
+  const only = invoke('route aider inherit-parent')
+  assert.equal(only.agent, 'aider')
+})
+
+test('defaults-only setup with no catalog leaves Arena judging disabled', t => {
+  const {invoke, enroll, catalogs} = setup(t)
+  enroll(['dsh'])
+  catalogs({dsh:[]})
+  const preview = invoke('setup dsh')
+  assert.equal(preview.state,'preview')
+  assert.deepEqual(preview.roles['arena cross-judge pool'], [])
+  assert.ok(preview.routes.every(r => r.agent === 'dsh' && !r.model && !r.effort))
+})
 
 test('offline catalog skips one host on first setup and never weakens route checks', t => {
   const {invoke, catalogs} = setup(t)
@@ -235,7 +283,7 @@ test('setup previews inherit-parent single roles, peer-1/peer-2 triad complement
   assert.equal(invoke('setup claude medium').confirm, undefined)
   const zcodeCheck = invoke('setup zcode')
   assert.equal(zcodeCheck.state, 'unchanged')
-  assert.ok(zcodeCheck.warnings.some(w => /zcode cannot run as an Orca worker.*fall back to codex/i.test(w)))
+  assert.ok(zcodeCheck.warnings.some(w => /zcode is not installed.*fall back to codex/i.test(w)))
   assert.equal(invoke('setup codex small').state, 'preview')
   assert.equal(invoke('read').sha256, saved.sha256)
 })
@@ -365,7 +413,7 @@ test('fail closed on malformed settings or a disallowed vendor', t => {
   const {write, invoke} = setup(t)
   for (const bad of ['---\n' + markdown, markdown.replace('medium (high)', 'small (high)'),
     markdown.replace('defaults: 3', 'defaults: 2'), markdown + 'bug-fix: auto\n',
-    markdown.replace('bug-fix: auto', ''), ...['grok','codex xai/Grok4','omp cursor/foo','other','auto high','omp ../id']
+    markdown.replace('bug-fix: auto', ''), ...['grok grok-4','codex xai/Grok4','omp cursor/foo','other','auto high','omp ../id']
       .map(value => markdown.replace('bug-fix: auto', 'bug-fix: ' + value))]) {
     assert.throws(() => write(bad), /invalid/i)
   }

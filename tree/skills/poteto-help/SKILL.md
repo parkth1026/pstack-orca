@@ -38,7 +38,7 @@ Only in catalog-based sessions, when the model rule is missing and it matters, a
 ## Get set up
 
 In Orca, skills install automatically for detected agents when the plugin activates, or use **pstack: Install or update skills for my agents**. Preview from the plugin checkout with `node scripts/place.mjs install --dry-run`. Open a new chat. Click **pstack** in the status bar to verify registration. Use **pstack: Remove skills from my agents** to uninstall.
-In Codex use `$setup-pstack` and `$poteto-mode`. In Claude Code, Antigravity, OMP and ZCode use `/setup-pstack` and `/poteto-mode`.
+In Codex use `$setup-pstack` and `$poteto-mode`. In Claude Code, Antigravity, OMP and ZCode use `/setup-pstack` and `/poteto-mode`. Other Orca agents use the registered `pstack-orca` entry with the actual agent ID and skill name.
 Run [setup](../setup-pstack/SKILL.md) once before delegation in Orca. Existing choices take priority. Review sources, missing choices and warnings. In standalone Codex use `$poteto-mode`. No setup is required in native sessions.
 
 ## Start a task with `/poteto-mode`

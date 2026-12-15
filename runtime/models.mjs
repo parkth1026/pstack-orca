@@ -13,13 +13,15 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { executionMode, nativeHosts, supportedHosts as hosts } from './execution.mjs'
+import { executionMode, isPortable, nativeHosts, orcaCommand, supportedHosts as hosts, validPortableEntry } from './execution.mjs'
 import { officialRules, mapModel } from './shared.mjs'
 
 const selfAliases = ['auto', 'inherit-parent']
 const peerAliases = ['peer-1', 'peer-2']
 const aliases = [...selfAliases, ...peerAliases]
 const reviewTriad = ['codex', 'claude', 'antigravity']
+// Pin only where worker-start supports the same model argument in a new child and the current workspace.
+const pinnable = new Set([...reviewTriad, 'omp', 'copilot', 'muse', 'pi'])
 const panels = ['arena runners', 'arena cross-judge pool', 'interrogate reviewers']
 const parallelPanels = panels.filter(label => label !== 'arena cross-judge pool')
 const labels = [
@@ -88,7 +90,8 @@ function registration(writing = false) {
       state.release === release &&
       Array.isArray(state.hosts) &&
       state.hosts.length > 0 &&
-      state.hosts.every((id) => hosts.includes(id)),
+      state.hosts.every(id => hosts.includes(id) && (!isPortable(id) ||
+        state.schema === 2 && validPortableEntry(id, state.entries?.[id], dirname(root), root))),
     'Invalid registration or inactive release',
   )
   return state.hosts
@@ -223,13 +226,7 @@ function write(expected, data, registered, shared) {
 }
 
 function query(...args) {
-  const cli =
-    process.env.ORCA_CLI_COMMAND ||
-    (process.env.ORCA_DEV_REPO_ROOT
-      ? 'orca-dev'
-      : process.platform === 'linux' && !process.env.ORCA_TERMINAL_HANDLE
-        ? 'orca-ide'
-        : 'orca')
+  const cli = orcaCommand()
   let output
   let failed = false
   try {
@@ -258,11 +255,14 @@ function query(...args) {
 function discovery(registered, actual) {
   if (actual !== undefined) check(registered.includes(actual), 'Host unavailable')
   const { agents } = query('installed')
-  const targets = hosts.filter(id => id !== 'zcode' && registered.includes(id) && agents.some(a => a.id === id))
+  check(Array.isArray(agents) && agents.every(a => typeof a?.id === 'string'), 'Invalid Orca agent list')
+  const targets = hosts.filter(id => registered.includes(id) && agents.some(a => a.id === id))
+  if (isPortable(actual)) check(executionMode(actual) === 'orca' && targets.includes(actual), 'Host unavailable in Orca: ' + actual)
   const cache = new Map()
   const failures = new Map()
   function candidates(agent) {
     check(targets.includes(agent), 'Host unavailable in Orca: ' + agent)
+    if (!pinnable.has(agent)) return []
     if (!cache.has(agent)) {
       try {
         const catalog = query('models', '--agent', agent)
@@ -287,6 +287,10 @@ function discovery(registered, actual) {
   function healthyAgents() {
     const agents = []
     for (const agent of targets) {
+      if (!pinnable.has(agent)) {
+        if (!['grok', 'cursor'].includes(agent) || actual === agent) agents.push(agent)
+        continue
+      }
       const list = candidates(agent)
       if (!list.length) continue
       if (list.some(m => allowedModel(m.id)) && list.every(m => !m.isDefault || allowedModel(m.id)))
@@ -316,6 +320,11 @@ function discovery(registered, actual) {
     const [target, model = null, effort = null] = choice.split(' ')
     if (label === judgePool) check(!aliases.includes(target) && Boolean(model), choice + ': Invalid judge (explicit model required)')
     const agent = resolveAgent(target)
+    if (!pinnable.has(agent)) {
+      check(targets.includes(agent), 'Host unavailable in Orca: ' + agent)
+      check(!model, agent + ': Only the host default is supported')
+      return { agent, model: null, effort: null }
+    }
     const list = models(agent)
     if (!model) {
       check(
@@ -420,7 +429,7 @@ function recommend(catalog, core, parallel) {
   const runners = agents.length >= 2 ? agents.slice(0, 2) : [primary, primary]
   const reviewers = agents.length >= 2 ? ['peer-1', 'peer-2'] : [primary]
   const judges = []
-  for (const agent of ['antigravity', 'claude', 'codex', 'omp']) {
+  for (const agent of ['antigravity', 'claude', 'codex', 'omp', 'copilot', 'muse', 'pi']) {
     const candidate = options.find(o => o.agent === agent)
     if (candidate?.vendor && !judges.some(j => j.vendor === candidate.vendor)) judges.push(candidate)
   }
@@ -603,8 +612,10 @@ function setup(registered, actual, mode, flag, confirm) {
   })
   if (choices.some(v => selfAliases.includes(v)) && actual && !catalog.targets.includes(actual)) {
     const fallback = passthroughFor(catalog)[0]
-    if (fallback) warnings.push(`${actual} cannot run as an Orca worker; auto and inherit-parent fall back to ${fallback}.`)
+    if (fallback) warnings.push(`${actual} is not installed on the execution host; auto and inherit-parent fall back to ${fallback}.`)
   }
+  const defaultsOnly = catalog.targets.filter(agent => !pinnable.has(agent))
+  if (defaultsOnly.length) warnings.push('Agent defaults only (no model pins or judging): ' + defaultsOnly.join(', '))
   if (new Set(judges.filter(Boolean)).size < 2)
     warnings.push('Check Arena before fan-out. A judge must have a known vendor different from the parent.')
   if (routes.some(r => !r.model || !r.effort))

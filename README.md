@@ -5,16 +5,18 @@ English | [简体中文](./README.zh-CN.md)
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-Run [pstack 0.15.51](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) (by Lauren Tan) inside [Orca](https://github.com/stablyai/orca) across **Codex**, **Claude Code**, **Antigravity CLI**, **OMP (oh-my-pi)**, and **ZCode**.
+![pstack for Orca uses workflows by Lauren Tan (@poteto) to coordinate AI agents that write, review, and test code.](./docs/assets/pstack-for-orca.png)
 
-Ships all **60 upstream pstack skills** (22 byte-identical playbooks, 24 engineering principles, 2 native roles) plus **`deslop`** from `cursor-team-kit` (61 skills total), using official unprefixed skill names. See [NOTICE.md](./NOTICE.md) for upstream attribution and exact adaptations.
+[Lauren Tan (@poteto)](https://github.com/poteto) created [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack). This community port brings pstack 0.15.51 to [Orca](https://github.com/stablyai/orca). Use one agent to write code and others to review it, test it or compare solutions.
+
+The plugin recognizes [all 47 agent IDs in Orca 1.4.310](./docs/orca-agents.md). **5 agents** get native skills and roles. **42 agents** use a portable `pstack-orca` entry inside Orca. Both paths use the same **61 skills** (60 from pstack and `deslop` from `cursor-team-kit`) and **2 role definitions**. See [NOTICE.md](./NOTICE.md) for credits.
 
 ## Why This Port
 
-- **Single Source of Truth for Models**: Execution and review seats pass through (`model: null, effort: null`) to the defaults you configure in Orca **Settings → Agents**. Change your everyday model once in Orca UI—no editing config files when models upgrade.
-- **Complementary Cross-Host Review**: `interrogate reviewers` defaults to `peer-1, peer-2`, dynamically selecting the other two hosts from `{codex, claude, antigravity}` outside your active coding host (code in Codex → reviewed by Claude + Antigravity; code in Claude → reviewed by Codex + Antigravity; code in Antigravity → reviewed by Codex + Claude).
-- **Verified Cross-Vendor Judging**: `arena cross-judge pool` enforces explicit, known-vendor model IDs so Arena never self-judges even on multi-vendor hosts like Antigravity or OMP.
-- **5-Host Isolation & Integrity**: Content-addressed immutable releases under `~/.parkth1026-pstack-orca/releases/<sha256>/`, runtime SHA-256 verification (`runtime/check.mjs`), zero interference with official Grok/Cursor plugins, and automatic preservation of user-owned skills.
+- **Agent defaults** — Workers and reviewers use the model and effort configured in Orca **Settings → Agents** or the agent CLI.
+- **Cross-agent review** — `peer-1` and `peer-2` prefer other available agents from Codex, Claude Code and Antigravity CLI. Other eligible agents can fill open seats.
+- **Arena judging** — Judges need explicit model IDs from known vendors. Arena requires a judge from a different vendor than the parent.
+- **Installation integrity** — Each entry checks the release and managed files. The installer keeps user-owned skills and leaves official Grok and Cursor plugins in place.
 
 ---
 
@@ -23,9 +25,9 @@ Ships all **60 upstream pstack skills** (22 byte-identical playbooks, 24 enginee
 ### 1. Prerequisites & Orca Agent Defaults
 
 1. Install **Orca** (`>= 1.4.248`) and **Node.js** (`>= 22`).
-2. Sign in to the agent CLIs you want to use (Codex, Claude Code, Antigravity CLI, OMP, or ZCode).
+2. Install and sign in to the agent CLIs you plan to use. See [agent compatibility](./docs/orca-agents.md) for the entry each one uses.
    - If you use Antigravity CLI, run `agy agents` once to complete its profile migration.
-3. Open Orca **Settings → Agents** and set your preferred default **Model** and **Effort** for each agent.
+3. In **Settings → Agents**, set the model and effort where supported. Other agents use their own CLI defaults.
    - `pstack-orca` reuses these Orca defaults automatically for all passthrough seats.
 
 ### 2. Install the Plugin into Orca
@@ -46,15 +48,16 @@ orca plugin install parkth1026/pstack-orca --approve <fingerprint>
 
 ### 3. Verify Automatic Skill Placement
 
-When the plugin activates, it automatically detects every initialized host on your machine and installs all 61 skills and 2 native roles (`poteto-agent`, `comment-sicko`).
+The plugin checks initialized native profiles and asks Orca for installed agents. Click **pstack** in the status bar.
 
-- Click **`pstack`** in the Orca status bar to confirm each host shows `installed yes`, `61/61 skills`, and `2/2 native roles`.
+- For Codex, Claude Code, Antigravity CLI, OMP and ZCode, check for `61/61 skills` and `2/2 native roles`.
+- For the other 42 agents, look for `Orca portable entry (yes)`. Copy the `SKILL.md` path. The agent must be able to read files and run Node and the Orca CLI. A file check alone cannot confirm a live task.
 - Adding a new agent CLI later? Restart or reload the plugin and it enrolls automatically.
 - User-owned skills with the same name are preserved and skipped without blocking installation.
 
 ### 4. Run Setup Once & Start a Task
 
-Open a **new Orca chat** in your project and run setup once (shared across all 5 hosts):
+Open a **new Orca chat** in your project. All agents share one setup. Use these commands for the five native profiles.
 
 | Host | Help | One-Time Setup | Start a Task | Adversarial Review |
 | :--- | :--- | :--- | :--- | :--- |
@@ -63,7 +66,14 @@ Open a **new Orca chat** in your project and run setup once (shared across all 5
 | **Antigravity CLI** | `/poteto-help` | `/setup-pstack` | `/poteto-mode <goal>` | `/interrogate` |
 | **OMP / ZCode** | `/poteto-help` | `/setup-pstack` | `/poteto-mode <goal>` | `/interrogate` |
 
-Example task (Codex syntax; replace `$` with `/` on other hosts):
+For a **portable entry**, replace `<path>` with the path from the status bar and `copilot` with your [Orca agent ID](./docs/orca-agents.md). Send each request separately. Review the setup preview before approving it.
+
+```text
+Read "<path>" for pstack-orca. My Orca agent ID is copilot. Run setup-pstack.
+Read "<path>" for pstack-orca. My Orca agent ID is copilot. Use poteto-mode to fix the failing retry test and rerun it.
+```
+
+Example task in Codex
 
 ```text
 $poteto-mode Fix duplicate notification retries. Keep the first notification per (user, event). Verify with `node repro.mjs`. Do not commit.
@@ -85,9 +95,9 @@ $poteto-mode Use Arena to build two implementations of the retry deduplicator wi
 
 | Role | Default Entry | Runtime Behavior |
 | :--- | :--- | :--- |
-| `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `swarm workers` | `inherit-parent` | Routes to the active session's host using Orca **Settings → Agents** defaults (`model: null, effort: null`). From `zcode`, deterministically falls back to the first healthy execution host. |
-| `interrogate reviewers` | `peer-1, peer-2` | Dynamically selects the other 2 hosts from `{codex, claude, antigravity}` excluding the active coding host, using each host's Orca defaults. |
-| `arena runners` | `codex, claude` (first 2 online hosts) | Parallel candidate implementations in isolated child worktrees using each host's Orca defaults. |
+| `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `swarm workers` | `inherit-parent` | Routes to the active session's host using Orca **Settings → Agents** defaults (`model: null, effort: null`). |
+| `interrogate reviewers` | `peer-1, peer-2` when peers are available | Prefers other hosts from Codex, Claude and Antigravity, then uses available alternatives. |
+| `arena runners` | First two eligible agents | Runs candidates in isolated child worktrees. A single eligible agent can fill both seats. |
 | `arena cross-judge pool` | Explicit pinned models (e.g. `antigravity gemini-4-neon high, claude claude-sonnet-5-5 high`) | Requires explicit, known-vendor model IDs (`OpenAI`, `Anthropic`, `Google`, `DeepSeek`, `Zhipu`, etc.) so cross-vendor independence is statically verified before fan-out. |
 
 ### Reasoning Budgets (`small` / `medium` / `large`)
@@ -112,9 +122,12 @@ $poteto-mode Use Arena to build two implementations of the retry deduplicator wi
 | **Codex** | `$CODEX_HOME/skills`, `$CODEX_HOME/agents` | Full cross-host Orca workers | `codex-native` (inherits session model, no setup needed) |
 | **Antigravity CLI** | `~/.gemini/antigravity-cli/skills`, `~/.gemini/config/agents` | Full cross-host Orca workers | `antigravity-native` (inherits session model, no setup needed) |
 | **OMP (oh-my-pi)** | `~/.omp/agent/skills`, `~/.omp/agent/agents` | Full cross-host Orca workers (passthrough works with 0 `isDefault` models) | `catalog` mode (requires Orca catalog) |
-| **ZCode** | `~/.zcode/skills`, `~/.zcode/agents` | Coordinator entry only (`inherit-parent` falls back to first healthy worker host) | `catalog` mode |
+| **ZCode** | `~/.zcode/skills`, `~/.zcode/agents` | Workers use the host default model | `catalog` mode |
+| **[42 portable agents](./docs/orca-agents.md)** | One `pstack-orca/SKILL.md` per directory | Explicit file access, verified role instructions | Requires Orca |
 
-- Only **3 entrypoints** (`poteto-mode`, `interrogate`, `poteto-help`) are exposed for implicit discovery; the remaining 58 skills stay manual (with `agents/openai.yaml` policies for Codex) to keep context windows lean.
+This port allows explicit models for Codex, Claude Code, Antigravity CLI, OMP, Copilot, Muse and Pi when the live catalog validates the selection. The other 40 agents use their host defaults and cannot judge Arena.
+
+- The five native profiles expose `poteto-mode`, `interrogate` and `poteto-help` for implicit discovery. Other skills stay manual. Portable agents use the explicit entry.
 - Cursor-only features (Cursor Automations, Bugbot, Cursor Cloud Agents) are mapped to Orca equivalents (`new-child` worktrees, `gh` CLI, Orca browser/terminal) or skipped with an explicit one-line note.
 - **Shared Project Artifacts with Official pstack**: Project-local verification and mode skills write canonical files to `<repo>/.agents/skills/` and a plain-file delegating stub to `<repo>/.claude/skills/<name>/SKILL.md` across all hosts, including standalone `claude-native`. Existing project skills resolve across `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/`. Decision trails and run notes use `decisions.tsv` and `.audit/` at the project root so the repository interoperates between Orca and official Grok/Cursor `pstack`.
 
@@ -133,7 +146,7 @@ $poteto-mode Use Arena to build two implementations of the retry deduplicator wi
 ## Development & Contributing
 
 ```bash
-# Run the full unit test suite (100 tests, Node >= 22)
+# Run the full test suite (Node >= 22)
 node --test test/*.test.mjs
 
 # Validate plugin manifest and release entry
@@ -141,7 +154,7 @@ orca plugin validate . --json
 orca plugin release-entry . --json
 
 # Dry-run / apply local CLI placement and read-only doctor check
-node scripts/place.mjs install --dry-run
+node scripts/place.mjs install --detect-orca --dry-run
 node scripts/doctor.mjs --home "$HOME"
 ```
 

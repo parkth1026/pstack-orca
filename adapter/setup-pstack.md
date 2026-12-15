@@ -8,6 +8,8 @@ If the entry check returned `codex-native`, `claude-native` or `antigravity-nati
 
 Stop here in native mode without querying a catalog or reading or writing settings. The remaining instructions apply only to `orca` and `catalog`.
 
+For a portable Orca entry, use the actual agent ID and the checked release paths. Use the host default for agents marked defaults-only by setup. They cannot take pinned models, effort overrides or judge seats. To start a task, invoke the same pstack-orca entry with poteto-mode and a goal.
+
 ## Check or preview
 
 Use the user's language. Run `node "<pstack>/runtime/models.mjs" setup <actual-host>` from the task directory. Append `small`, `medium` or `large` if requested. Existing Orca choices win. On first use the runtime reads compatible fields from official Cursor and Claude rules. It recommends replacements for missing or incompatible fields. Show sources, differences, warnings and the actual routes. The default budget when none exists is medium. The runtime never writes official rules. No model call is needed.

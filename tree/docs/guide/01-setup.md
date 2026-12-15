@@ -4,11 +4,11 @@ In Orca, open the command palette. Start a new chat after installing.
 
 ## Install
 
-Enable the pstack Orca plugin (or run **pstack: Install or update skills for my agents**). Open a new Orca chat. Codex uses `$poteto-mode`; Claude Code, Antigravity CLI, OMP and ZCode use `/poteto-mode`.
+Enable the pstack Orca plugin (or run **pstack: Install or update skills for my agents**). Open a new Orca chat. Codex uses `$poteto-mode`. Claude Code, Antigravity CLI, OMP and ZCode use `/poteto-mode`. For other agents, open the pstack status, copy the portable SKILL.md path and ask the agent to read it with its Orca ID and the skill name `poteto-mode`.
 
 ## Pick your models for catalog-based sessions
 
-In Orca run `/setup-pstack` once (`$setup-pstack` in Codex). Review the recommended budget and grouped roles, or customize them. Repeat to check existing settings without rewriting them. Run setup before the first dispatch. If a shared role becomes unavailable, stop only that role.
+In Orca run `/setup-pstack` once (`$setup-pstack` in Codex, or `setup-pstack` through the portable entry). Review the recommended budget and grouped roles, or customize them. Repeat to check existing settings without rewriting them. Run setup before the first dispatch. If a shared role becomes unavailable, stop only that role.
 
 Use `large` for xhigh, `medium` for high and `small` for medium reasoning. Verify aliases and each panel seat through the adapter before dispatch.
 

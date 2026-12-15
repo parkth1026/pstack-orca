@@ -43,7 +43,7 @@ test('empty installs and missing requested hosts fail before any write', t => {
     assert.ok(!existsSync(pstackHome(home)))
     assert.ok(!existsSync(join(home, '.codex/skills')))
   }
-  assert.match(json(run(['install', '--agent', 'grok', '--json']), 1).error, /Unknown agent/)
+  assert.match(json(run(['install', '--agent', 'unknown-agent', '--json']), 1).error, /Unknown agent/)
 })
 
 test('Antigravity initialization errors identify the CLI check before writing', t => {
@@ -60,6 +60,13 @@ test('activation auto-installs ready hosts, enrolls later-added hosts, auto-upgr
     import { realpathSync } from 'node:fs'
     import { homedir } from 'node:os'
     import activate from '${new URL('../main.mjs', import.meta.url).href}'
+    import childProcess from 'node:child_process'
+    import { syncBuiltinESMExports } from 'node:module'
+    childProcess.execFileSync = (exe, args) => {
+      assert.deepEqual(args, ['agent', 'installed', '--json'])
+      return JSON.stringify({ok:true, result:{agents:[{id:'copilot'}]}})
+    }
+    syncBuiltinESMExports()
     assert.equal(realpathSync(homedir()), realpathSync(process.cwd()))
     const logs = []
     const commands = new Map()
@@ -85,6 +92,7 @@ test('activation auto-installs ready hosts, enrolls later-added hosts, auto-upgr
   assert.match(first.logs[0], /Installed or updated pstack skills[\s\S]*codex: 61 skills/)
   assert.match(first.statusText, /codex: 61\/61 skills.*installed yes/)
   assert.match(first.statusText, /antigravity: not registered/)
+  assert.match(first.statusText, /copilot: Orca portable entry/)
 
   // 2. Repeating activation with no changes performs zero writes
   const snapshotAfterFirst = fingerprint(contents(home))

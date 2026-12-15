@@ -3,7 +3,8 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { managedPath, hasNestedAgent } from './runtime/integrity.mjs'
-import { executionMode } from './runtime/execution.mjs'
+import { executionMode, isPortable, portableKey, portableRoots, supportedHosts, validPortableEntry } from './runtime/execution.mjs'
+import { planPortable, portableStatus } from './portable.mjs'
 import { roleFiles } from './agent-placement.mjs'
 import { planClaudeSettings } from './claude-settings.mjs'
 import { TEAM_KIT_SKILLS } from './bundle-sources.mjs'
@@ -27,7 +28,7 @@ const HOSTS = '.hosts.json'
 const MARKER = '.parkth1026-pstack-orca.json'
 const pluginVersion = JSON.parse(readFileSync(new URL('orca-plugin.json', import.meta.url))).version
 const renderer = digest(
-  pluginVersion + ['skill-placement.mjs', 'agent-placement.mjs', 'claude-settings.mjs']
+  pluginVersion + ['skill-placement.mjs', 'agent-placement.mjs', 'claude-settings.mjs', 'portable.mjs']
     .map((name) => digest(readFileSync(new URL(name, import.meta.url))))
     .join(''),
 )
@@ -96,6 +97,7 @@ function checkRoot(home, { agent, agentHome, root, skills }) {
       '.gemini',
       '.omp',
       '.zcode',
+      ...Object.values(portableRoots).filter(Boolean),
       '.parkth1026-pstack-orca',
     ]
     const head = relative(home, root).split(sep)[0].toLowerCase()
@@ -301,7 +303,7 @@ export function registry(home) {
     (hasRemoved && (
       !Array.isArray(state.removed) ||
       new Set(state.removed).size !== state.removed.length ||
-      !state.removed.every((id) => roots.some((x) => x.agent === id))
+      !state.removed.every((id) => supportedHosts.includes(id))
     ))
   )
     throw Error('Invalid host registry: ' + path)
@@ -309,6 +311,10 @@ export function registry(home) {
   for (const id of state.hosts) {
     const host = roots.find((x) => x.agent === id)
     const entry = state.entries?.[id]
+    if (isPortable(id)) {
+      if (!validPortableEntry(id, entry, home, base)) throw Error('Invalid portable registration: ' + id)
+      continue
+    }
     const legacyClaude = id === 'claude' && entry?.root === legacyClaudeRoot
     if (
       !host ||
@@ -478,15 +484,16 @@ function acquireLock(target) {
 }
 
 function deploy(
-  { home = homedir(), tree = TREE, dryRun = false, only, onImpact, intent = 'manual', expectedChecksum } = {},
+  { home = homedir(), tree = TREE, dryRun = false, only, detected = [], onImpact, intent = 'manual', expectedChecksum } = {},
   remove = false,
 ) {
   home = resolve(home)
   const target = pstackHome(home)
-  const all = agentRoots(home)
-  const selected = all.filter((h) => !only || only.includes(h.agent))
-  if (only?.some((name) => !all.some((h) => h.agent === name))) throw Error('Unknown agent')
   const previous = registry(home)
+  if (only?.some(id => !supportedHosts.includes(id))) throw Error('Unknown agent')
+  const portable = [...new Set([...previous.hosts, ...(only ?? detected)])].filter(isPortable)
+  const all = [...agentRoots(home), ...portable.map(agent => ({ agent }))]
+  const selected = all.filter((h) => !only || only.includes(h.agent))
   if (expectedChecksum !== undefined && previous.checksum !== expectedChecksum)
     throw Error('Registry changed during installation')
   const hosts = new Set(previous.hosts)
@@ -497,6 +504,10 @@ function deploy(
   const hostChanges = new Map()
   if (!remove) {
     for (const host of selected) {
+      if (isPortable(host.agent)) {
+        hosts.add(host.agent)
+        continue
+      }
       const present = kind(host.agentHome) !== 'none'
       const agyReady = host.agent !== 'antigravity' || kind(join(home, '.gemini/config/.migrated')) === 'file'
       if (present && agyReady) hosts.add(host.agent)
@@ -519,9 +530,23 @@ function deploy(
   const skills = remove ? [] : readdirSync(join(tree, 'skills')).sort()
   const legacyClaudeRoot = legacyClaudePluginRoot(home)
   const scope = all.filter(h => selected.includes(h) || previous.hosts.includes(h.agent))
+  const participants = remove ? selected : scope
+  for (const { agent } of participants) {
+    if (!isPortable(agent)) continue
+    if (remove) hosts.delete(agent)
+    hostChanges.set(agent, new Set())
+  }
+  planPortable({ home, base: target, previous, hosts, entries, releaseRoot: release.releaseRoot, changes, hostChanges, remove })
   const blockedErrors = []
-  for (const host of remove ? selected : scope) {
+  for (const host of participants) {
     const { agent, root } = host
+    if (isPortable(agent)) {
+      agents.push({
+        agent, portable: true, mode: 'orca', status: remove ? 'removed' : 'ok', conflicts: [],
+        gateway: remove ? null : join(entries[agent].root, portableKey),
+      })
+      continue
+    }
     const report = { agent, root: host.skills, placed: 0, added: 0, skipped: [], orphans: [] }
     if (!hosts.has(agent)) {
       agents.push(remove ? { agent, root: host.skills, removed: 0 } : { ...report, status: 'not-installed' })
@@ -678,7 +703,7 @@ function deploy(
   for (const id of hosts) priorRemoved.delete(id)
   const persistRegistry = Boolean(previous.checksum || hosts.size || (remove && priorRemoved.size))
   const removedList = persistRegistry
-    ? all.map(h => h.agent).filter(id => priorRemoved.has(id))
+    ? [...agentRoots(home).map(h => h.agent), ...Object.keys(portableRoots)].filter(id => priorRemoved.has(id))
     : []
   const state = {
     schema: 2,
@@ -724,8 +749,13 @@ function deploy(
   const configExisted = kind(configDir) === 'dir'
   mkdirSync(target, { recursive: true })
   const lock = acquireLock(target)
-  const rollbackRoots = new Set([target, ...all.flatMap((h) => [h.agentHome, h.root])])
-  const cleanupRoots = new Set([target, ...all.flatMap((h) => [h.agentHome, h.root, h.skills, managedPath(h.agent, h.root, 'agents')])])
+  const profiles = all.filter(h => !isPortable(h.agent))
+  const rollbackRoots = new Set([target, home, ...profiles.flatMap((h) => [h.agentHome, h.root])])
+  const cleanupRoots = new Set([target, home, ...profiles.flatMap((h) => [h.agentHome, h.root, h.skills, managedPath(h.agent, h.root, 'agents')])])
+  for (const id of previous.hosts.filter(isPortable)) {
+    const dir = previous.entries[id].root
+    if (dir !== target) cleanupRoots.add(join(dir, 'skills'))
+  }
   let publishedNow = false
   try {
     const current = readOptional(join(target, HOSTS))
@@ -771,15 +801,14 @@ export function readyHosts(home = homedir()) {
   )
 }
 
-export function autoSync({ home = homedir(), tree = TREE } = {}) {
+export function autoSync({ home = homedir(), tree = TREE, detected = [] } = {}) {
   home = resolve(home)
   for (let attempt = 0; attempt < 2; attempt++) {
     const state = registry(home)
     const removed = new Set(state.removed ?? [])
     const added = state.exists && !state.hasRemoved
       ? []
-      : readyHosts(home)
-          .map(h => h.agent)
+      : [...readyHosts(home).map(h => h.agent), ...detected.filter(isPortable)]
           .filter(id => !state.hosts.includes(id) && !removed.has(id))
     if (!state.hosts.length && !added.length) return null
     const incoming = prepare(tree, pstackHome(home))
@@ -873,7 +902,7 @@ function hostStatus(home, host, entry, releaseRoot, skills, versions) {
     conflicts: [],
   }
   if (!entry) return result
-  result.orca = agent === 'zcode' ? 'source only' : 'not checked'
+  result.orca = 'not checked'
   const manifest = manifestIssue(agent, entry)
   const issues = {}
   if (manifest) {
@@ -945,7 +974,9 @@ export function status({ home = homedir(), only, tree = TREE } = {}) {
     },
     agents: agentRoots(home)
       .filter((h) => !only || only.includes(h.agent))
-      .map((h) => hostStatus(resolve(home), h, state.hosts.includes(h.agent) && state.entries[h.agent], releaseRoot, skills, versions)),
+      .map((h) => hostStatus(resolve(home), h, state.hosts.includes(h.agent) && state.entries[h.agent], releaseRoot, skills, versions))
+      .concat((only ?? state.hosts).filter(isPortable).map(id =>
+        portableStatus(id, state.hosts.includes(id) && state.entries[id], releaseRoot, versions))),
   }
 }
 
@@ -975,7 +1006,7 @@ function statusLine(entry, bundle) {
   const details = issues.slice(0, 5).map(([name, reason]) => name + ' (' + reason + ')')
   if (issues.length > 5) details.push('+' + (issues.length - 5) + ' more')
   const routing = entry.mode.endsWith('-native') ? ', standalone ' + hostNames[entry.agent]
-    : entry.agent === 'zcode' ? ', Orca source only' : ''
+    : entry.agent === 'zcode' ? ', Orca host defaults only' : ''
   return entry.agent + ': ' + entry.placed + '/' + bundle.skills + ' skills, ' + count +
     routing + ', ' + state + (details.length ? ' | ' + details.join(', ') : '')
 }
@@ -1022,7 +1053,10 @@ export function summarize(result, { includeImpact = true, inOrca = false } = {})
   }
   const removed = result.dryRun ? 'would be removed' : 'removed'
   for (const entry of agents) {
-    if (result.bundle) lines.push(statusLine(entry, result.bundle))
+    if (entry.portable) {
+      if (!entry.gateway) lines.push(entry.agent + ': ' + (entry.status === 'removed' ? 'portable registration removed' : 'not registered'))
+      else lines.push(entry.agent + ': Orca portable entry (' + (entry.installed ?? entry.status) + '), roles by path: ' + entry.gateway)
+    } else if (result.bundle) lines.push(statusLine(entry, result.bundle))
     else if (entry.status === 'not-installed') lines.push(`${entry.agent}: agent not found, nothing placed`)
     else if (entry.status === 'blocked')
       lines.push(`${entry.agent}: ${entry.reason ?? `${entry.root} is not a folder`}, nothing placed`)
@@ -1055,7 +1089,9 @@ export function summarize(result, { includeImpact = true, inOrca = false } = {})
   if (result.keptModels) lines.push(`kept your model choices: ${join(result.home, MODELS_FILE)}`)
   if (result.models && !result.dryRun) {
     const active = agents.filter(a => (a.registered || a.status === 'ok') && !a.conflicts.length)
-    const orca = active.filter(a => a.mode === 'orca')
+    const orca = active.filter(a => a.mode === 'orca' && !a.portable)
+    if (active.some(a => a.portable))
+      lines.push('In Orca ask the agent to read the portable SKILL.md above with its agent ID and setup-pstack, then poteto-mode and your goal.')
     if (orca.length) {
       lines.push('In Orca open a new chat. Use help, check settings before delegation, then start a task.')
       for (const { agent } of orca) {
