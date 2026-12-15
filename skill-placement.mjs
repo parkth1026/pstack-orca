@@ -1,8 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { managedPath, hasNestedAgent } from './runtime/integrity.mjs'
+import { acquireLock, assertIdle, journalName } from './runtime/lock.mjs'
+import { commitInstallation, recoverInstallation } from './transaction.mjs'
 import { executionMode, isPortable, portableKey, portableRoots, supportedHosts, validPortableEntry } from './runtime/execution.mjs'
 import { planPortable, portableStatus } from './portable.mjs'
 import { roleFiles } from './agent-placement.mjs'
@@ -10,7 +12,6 @@ import { planClaudeSettings } from './claude-settings.mjs'
 import { TEAM_KIT_SKILLS } from './bundle-sources.mjs'
 import {
   checkDir,
-  commit,
   digest,
   emptyDir,
   isDigest,
@@ -51,8 +52,9 @@ export function pstackHome(home = homedir()) {
 }
 
 const legacyClaudePluginRoot = (home) => join(pstackHome(home), 'claude-plugin')
+const privateClaudeRoot = home => join(pstackHome(home), 'claude-profile')
 
-export function agentRoots(home = homedir()) {
+export function agentRoots(home = homedir(), claudeProfile = 'global') {
   home = resolve(home)
   const cli = join(home, '.gemini', 'antigravity-cli')
   let agy = cli
@@ -77,7 +79,7 @@ export function agentRoots(home = homedir()) {
     codexPolicy: agent === 'codex',
   })
   return [
-    host('claude', join(home, '.claude')),
+    host('claude', join(home, '.claude'), claudeProfile === 'private' ? privateClaudeRoot(home) : join(home, '.claude')),
     host('codex', codex),
     host('antigravity', cli, agy),
     host('omp', join(home, '.omp', 'agent')),
@@ -280,18 +282,25 @@ export function registry(home) {
   home = resolve(home)
   const base = pstackHome(home)
   if (checkDir(base) === 'none') return { hosts: [], removed: [], hasRemoved: false, exists: false, entries: {} }
+  assertIdle(base)
   const path = join(base, HOSTS)
   const bytes = readOptional(path)
   if (!bytes) {
     const names = readdirSync(base)
     if (names.some((name) => !['releases', 'config'].includes(name)))
-      throw Error('Unmanaged bundle: ' + base)
+      throw Error('Unmanaged bundle: ' + base + '. ' + recovery)
     if (names.includes('config') && readdirSync(join(base, 'config')).some((name) => name !== 'pstack-models.md'))
-      throw Error('Unmanaged bundle: ' + base)
+      throw Error('Unmanaged bundle: ' + base + '. ' + recovery)
     return { hosts: [], removed: [], hasRemoved: false, exists: false, entries: {} }
   }
+  return decodeRegistry(home, bytes)
+}
+
+function decodeRegistry(home, bytes) {
+  const base = pstackHome(home)
+  const path = join(base, HOSTS)
   const state = JSON.parse(bytes)
-  const roots = agentRoots(home)
+  const roots = agentRoots(home, state?.entries?.claude?.root === privateClaudeRoot(home) ? 'private' : 'global')
   const hasRemoved = state.removed !== undefined
   if (
     state?.owner !== OWNER ||
@@ -323,7 +332,9 @@ export function registry(home) {
       typeof entry.files !== 'object' ||
       Array.isArray(entry.files)
     )
-      throw Error('Missing or changed host root: ' + id)
+      throw Error('Missing or changed host root: ' + id + (id === 'codex'
+        ? '. Use the same CODEX_HOME as the original installation. Check the registered path in ' + path
+        : ''))
     for (const [key, hash] of Object.entries(entry.files)) {
       if (!isDigest(hash) || !(skillFile.test(key) || roleFile.test(key) || (legacyClaude && [PLUGIN, MARKETPLACE].includes(key))))
         throw Error('Invalid host inventory: ' + key)
@@ -450,49 +461,30 @@ function verifyInstalledRelease(root, release) {
   }
 }
 
-function isPidAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return error.code === 'EPERM'
-  }
+export function currentClaudeProfile(home, state) {
+  return state.hosts.includes('claude') && state.entries.claude.root === join(resolve(home), '.claude') ? 'global' : 'private'
 }
 
-function acquireLock(target) {
-  const lock = join(target, '.install.lock')
-  const payload = JSON.stringify({ pid: process.pid, startedAt: Date.now() }) + '\n'
-  try {
-    writeFileSync(lock, payload, { flag: 'wx' })
-    return lock
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error
-    try {
-      const raw = readFileSync(lock, 'utf8').trim()
-      const parsed = raw.startsWith('{') ? JSON.parse(raw) : (/^\d+$/.test(raw) ? { pid: Number(raw) } : null)
-      if (parsed && Number.isInteger(parsed.pid) && !isPidAlive(parsed.pid)) {
-        rmSync(lock, { force: true })
-        writeFileSync(lock, payload, { flag: 'wx' })
-        return lock
-      }
-    } catch {
-      /* Preserve unparseable or actively held lock files. */
-    }
-    throw error
-  }
+export function recover(home = homedir()) {
+  home = resolve(home)
+  recoverInstallation(pstackHome(home), bytes => decodeRegistry(home, bytes), false)
+  return registry(home)
 }
 
 function deploy(
-  { home = homedir(), tree = TREE, dryRun = false, only, detected = [], onImpact, intent = 'manual', expectedChecksum } = {},
+  { home = homedir(), tree = TREE, dryRun = false, only, detected = [], onImpact, onPlan, intent = 'manual', expectedChecksum, claudeProfile } = {},
   remove = false,
 ) {
   home = resolve(home)
   const target = pstackHome(home)
-  const previous = registry(home)
   if (only?.some(id => !supportedHosts.includes(id))) throw Error('Unknown agent')
+  if (claudeProfile !== undefined && (!['global', 'private'].includes(claudeProfile) || remove || (only && !only.includes('claude'))))
+    throw Error('Select claude and use --claude-profile private or global when installing.')
+  recoverInstallation(target, bytes => decodeRegistry(home, bytes), dryRun || intent !== 'manual')
+  const previous = registry(home)
+  const profile = claudeProfile ?? currentClaudeProfile(home, previous)
   const portable = [...new Set([...previous.hosts, ...(only ?? detected)])].filter(isPortable)
-  const all = [...agentRoots(home), ...portable.map(agent => ({ agent }))]
+  const all = [...agentRoots(home, profile), ...portable.map(agent => ({ agent }))]
   const selected = all.filter((h) => !only || only.includes(h.agent))
   if (expectedChecksum !== undefined && previous.checksum !== expectedChecksum)
     throw Error('Registry changed during installation')
@@ -554,7 +546,7 @@ function deploy(
     }
     const explicit = intent !== 'auto' && Boolean(only?.includes(agent))
     const canDegrade = !remove && !explicit && !previous.hosts.includes(agent)
-    const legacyClaudeEntry = agent === 'claude' && previous.entries.claude?.root === legacyClaudeRoot
+    const legacyClaudeEntry = agent === 'claude' && previous.hosts.includes('claude') && previous.entries.claude.root !== root
       ? previous.entries.claude
       : null
     const prior = previous.hosts.includes(agent) && !legacyClaudeEntry ? previous.entries[agent].files : undefined
@@ -615,6 +607,8 @@ function deploy(
       }
     }
     if (legacyClaudeEntry) {
+      if (!remove && (planned.skipped.length || planned.skippedRoles.length))
+        throw Error('Cannot switch Claude profiles. Resolve conflicts first: ' + planned.conflictPaths.join(', '))
       for (const [key, hash] of Object.entries(legacyClaudeEntry.files)) {
         plan(key, null, legacyClaudeEntry.root, hash, 'legacy:' + key)
         if (!changed.has('legacy:' + key)) continue
@@ -738,9 +732,14 @@ function deploy(
       else if (!affected) reason = 'identical files'
       else if (previous.release !== state.release) reason = 'shared release changed'
       else if (previous.renderer !== state.renderer) reason = 'renderer changed'
-      return { agent, requested, registered, affected, filesChanged, reason }
+      const path = isPortable(agent) ? join((entries[agent] ?? previous.entries[agent])?.root ?? target, portableKey) : host.skills
+      return { agent, requested, registered, affected, filesChanged, reason, path,
+        ...(agent === 'claude' ? { profile, priorRoot: previous.entries.claude?.root ?? null } : {}) }
     }),
   }
+  // A confirmation covers exactly the reviewed registry, destinations and file bytes.
+  onPlan?.(digest(json([previous.checksum, state, result.impact,
+    changes.map(({ path, before, after }) => [path, before && digest(before), after && digest(after)])])))
   if (dryRun) return result
   onImpact?.(result.impact)
   if (!changes.length && !publishRelease) return result
@@ -748,7 +747,7 @@ function deploy(
   const configDir = join(target, 'config')
   const configExisted = kind(configDir) === 'dir'
   mkdirSync(target, { recursive: true })
-  const lock = acquireLock(target)
+  const unlock = acquireLock(target)
   const profiles = all.filter(h => !isPortable(h.agent))
   const rollbackRoots = new Set([target, home, ...profiles.flatMap((h) => [h.agentHome, h.root])])
   const cleanupRoots = new Set([target, home, ...profiles.flatMap((h) => [h.agentHome, h.root, h.skills, managedPath(h.agent, h.root, 'agents')])])
@@ -756,33 +755,24 @@ function deploy(
     const dir = previous.entries[id].root
     if (dir !== target) cleanupRoots.add(join(dir, 'skills'))
   }
-  let publishedNow = false
   try {
+    if (kind(join(target, journalName)) !== 'none') throw Error('Installation interrupted. Retry to recover.')
     const current = readOptional(join(target, HOSTS))
     const currentHash = current ? digest(current) : undefined
     if (currentHash !== previous.checksum || (expectedChecksum !== undefined && currentHash !== expectedChecksum))
       throw Error('Registry changed during installation')
     if (!remove && hosts.size > 0) {
       mkdirSync(configDir, { recursive: true })
-      if (publishRelease) {
-        publish(release)
-        publishedNow = true
-      }
+      if (publishRelease) publish(release)
     }
-    commit(changes, rollbackRoots)
-    removeEmptyParents(changes, cleanupRoots)
+    commitInstallation(target, changes, rollbackRoots, previous, state, () => removeEmptyParents(changes, cleanupRoots))
   } catch (error) {
-    if (publishedNow && !previous.checksum) {
-      rmSync(release.releaseRoot, { recursive: true, force: true })
-      emptyDir(dirname(release.releaseRoot))
-    }
     if (!configExisted) emptyDir(configDir)
-    rmSync(lock, { force: true })
-    if (!targetExisted) emptyDir(target)
     throw error
+  } finally {
+    unlock()
+    if (!targetExisted) emptyDir(target)
   }
-  rmSync(lock, { force: true })
-  if (!targetExisted) emptyDir(target)
   return result
 }
 
@@ -801,16 +791,11 @@ export function readyHosts(home = homedir()) {
   )
 }
 
-export function autoSync({ home = homedir(), tree = TREE, detected = [] } = {}) {
+export function autoSync({ home = homedir(), tree = TREE } = {}) {
   home = resolve(home)
   for (let attempt = 0; attempt < 2; attempt++) {
     const state = registry(home)
-    const removed = new Set(state.removed ?? [])
-    const added = state.exists && !state.hasRemoved
-      ? []
-      : [...readyHosts(home).map(h => h.agent), ...detected.filter(isPortable)]
-          .filter(id => !state.hosts.includes(id) && !removed.has(id))
-    if (!state.hosts.length && !added.length) return null
+    if (!state.hosts.length) return null
     const incoming = prepare(tree, pstackHome(home))
     const outdated = state.hosts.length > 0 && (
       state.renderer !== renderer ||
@@ -818,12 +803,12 @@ export function autoSync({ home = homedir(), tree = TREE, detected = [] } = {}) 
       !state.hasRemoved ||
       state.entries.claude?.root === legacyClaudePluginRoot(home)
     )
-    if (!added.length && !outdated) {
+    if (!outdated) {
       verifyInstalledRelease(incoming.releaseRoot, state.release)
       return null
     }
     try {
-      return deploy({ home, tree, only: added, intent: 'auto', expectedChecksum: state.checksum })
+      return deploy({ home, tree, only: [], intent: 'auto', expectedChecksum: state.checksum })
     } catch (error) {
       if (attempt === 0 && /Registry changed during installation/.test(error.message)) continue
       throw error
@@ -832,20 +817,7 @@ export function autoSync({ home = homedir(), tree = TREE, detected = [] } = {}) 
   return null
 }
 
-export function autoUpdate({ home = homedir(), tree = TREE } = {}) {
-  home = resolve(home)
-  const state = registry(home)
-  if (!state.hosts.length) return null
-  const incoming = prepare(tree, pstackHome(home))
-  if (
-    state.renderer !== renderer ||
-    state.release !== incoming.release ||
-    state.entries.claude?.root === legacyClaudePluginRoot(home)
-  )
-    return install({ home, tree, only: [] })
-  verifyInstalledRelease(incoming.releaseRoot, state.release)
-  return null
-}
+export const autoUpdate = autoSync
 
 function fileIssue(entry, key, agent) {
   const path = managedPath(agent, entry.root, key)
@@ -952,7 +924,7 @@ export function status({ home = homedir(), only, tree = TREE } = {}) {
   const extraSkills = TEAM_KIT_SKILLS.filter((name) => skills.includes(name))
   const config = join(target, MODELS_FILE)
   if (releaseRoot) checkDir(dirname(config))
-  return {
+  const report = {
     home: target,
     pluginVersion,
     ...versions,
@@ -972,12 +944,15 @@ export function status({ home = homedir(), only, tree = TREE } = {}) {
             .map((f) => f.slice(0, -3))
         : [],
     },
-    agents: agentRoots(home)
+    agents: agentRoots(home, currentClaudeProfile(home, state))
       .filter((h) => !only || only.includes(h.agent))
       .map((h) => hostStatus(resolve(home), h, state.hosts.includes(h.agent) && state.entries[h.agent], releaseRoot, skills, versions))
       .concat((only ?? state.hosts).filter(isPortable).map(id =>
         portableStatus(id, state.hosts.includes(id) && state.entries[id], releaseRoot, versions))),
   }
+  assertIdle(target)
+  if (registry(home).checksum !== state.checksum) throw Error('Registration changed. Refresh status.')
+  return report
 }
 
 export function upgradeHint({ agents, home }) {
@@ -1027,6 +1002,9 @@ export function summarizeImpact(impact) {
   for (const host of impact.hosts) {
     const scope = host.registered ? 'already registered' : 'not registered'
     lines.push(`${host.agent}: ${host.affected ? 'affected' : 'unchanged'} (${scope}, ${host.reason}, ${host.filesChanged} file changes)`)
+    if (host.path && host.affected) lines.push('  ' + host.path)
+    if (host.agent === 'claude' && host.priorRoot && dirname(host.path) !== host.priorRoot)
+      lines.push('  Move only managed entries from ' + host.priorRoot)
   }
   return lines.join('\n')
 }
@@ -1053,6 +1031,11 @@ export function summarize(result, { includeImpact = true, inOrca = false } = {})
   }
   const removed = result.dryRun ? 'would be removed' : 'removed'
   for (const entry of agents) {
+    if (entry.agent === 'claude' && (entry.status === 'ok' || entry.registered)) {
+      lines.push(dirname(entry.root) === join(result.home, 'claude-profile')
+        ? 'Private Claude Code: start Claude with CLAUDE_CONFIG_DIR=' + dirname(entry.root) + '. Default Claude sessions will not see these commands.'
+        : 'Global Claude Code: Grok can discover duplicate skills and roles. Choose the private profile to isolate them.')
+    }
     if (entry.portable) {
       if (!entry.gateway) lines.push(entry.agent + ': ' + (entry.status === 'removed' ? 'portable registration removed' : 'not registered'))
       else lines.push(entry.agent + ': Orca portable entry (' + (entry.installed ?? entry.status) + '), roles by path: ' + entry.gateway)

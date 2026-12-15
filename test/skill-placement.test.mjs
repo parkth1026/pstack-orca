@@ -72,7 +72,7 @@ test('exactly the three listed entrypoints are visible across all five agents an
     assert.ok(manual.length >= 50, `expected >= 50 remaining manual skills, got ${manual.length}`)
     assert.ok(manual.includes('arena') && manual.includes('swarm') && manual.includes('why'))
 
-    const res = install({ home })
+    const res = install({ claudeProfile: 'global', home })
     assert.equal(res.agents.length, 5)
     assert.equal(res.agents.find((a) => a.agent === 'claude').status, 'ok')
     assert.equal(res.agents.find((a) => a.agent === 'codex').status, 'ok')
@@ -146,7 +146,7 @@ test('poteto-help stub acts as compact routing catalog for remaining manual skil
   const home = makeScratchHome(['claude', 'codex'])
   try {
     const { listed, manual, alwaysListed } = classifyTreeSkills()
-    const placement = install({ home })
+    const placement = install({ claudeProfile: 'global', home })
     const target = placement.releaseRoot.split('\\').join('/')
     for (const root of [join(home, '.claude', 'skills'), join(home, '.codex', 'skills')]) {
       const md = readFileSync(join(root, 'poteto-help', 'SKILL.md'), 'utf8')
@@ -262,7 +262,7 @@ test('poteto-help description truncates cleanly at <= 1024 chars when a tree has
 test('doctor detects edited stubs and foreign policy, install leaves both alone', () => {
   const home = makeScratchHome(['claude', 'codex'])
   try {
-    install({ home })
+    install({ claudeProfile: 'global', home })
     const claudeStub = join(home, '.claude', 'skills', 'poteto-mode', 'SKILL.md')
     const original = readFileSync(claudeStub, 'utf8')
     writeFileSync(claudeStub, original.replace('icon: crown', 'disable-model-invocation: true\nicon: crown'))
@@ -327,7 +327,7 @@ test('autoUpdate upgrades a previous release and never repairs user edits silent
   cpSync(TREE, tree, { recursive: true })
   const adapter = join(tree, 'docs/harness/orca.md')
   writeFileSync(adapter, 'previous adapter')
-  const previous = install({ home, tree, only: ['claude'] })
+  const previous = install({ claudeProfile: 'global', home, tree, only: ['claude'] })
   assert.equal(autoUpdate({ home, tree }), null)
   const upgraded = autoUpdate({ home })
   assert.deepEqual(
@@ -426,7 +426,7 @@ test('upgrading five hosts retires managed prefixes and verifies official names 
     const path = join(dir, 'SKILL.md')
     writeFileSync(path, readFileSync(path, 'utf8').replace('name: ' + name, 'name: pstack-' + name))
   }
-  const prior = install({ home, tree })
+  const prior = install({ claudeProfile: 'global', home, tree })
   const shared = join(home, '.agents/skills/tdd')
   mkdirSync(shared, { recursive: true })
   writeFileSync(join(shared, 'SKILL.md'), 'independent')

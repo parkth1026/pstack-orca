@@ -20,13 +20,15 @@ Use [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612
 
 Use **Orca 1.4.248+** and **Node.js 22+**. Start and sign in to your coding agent first. For Antigravity CLI, run `agy agents` once. Choose agent defaults in **Settings → Agents**.
 
-> **Using the official pstack plugin in Grok?** This plugin can install global Claude Code skills automatically. Grok can discover those skills under the same names. Check the [v0.6.0 conflict report](https://github.com/parkth1026/pstack-orca/issues/13) before installing.
-
 ```sh
 orca plugin install parkth1026/pstack-orca
 ```
 
-The plugin runs a local Node.js worker to detect agents and install skills or a portable entry. If Orca returns `approval_required` (exit 3), review the requested access. If you accept, run the exact approval command Orca prints. For an existing install, update in **Settings → Plugins**.
+1. Review access for the local Node.js worker. If Orca returns `approval_required` (exit 3), run the approval command it prints only if you accept. For an existing install, update in **Settings → Plugins**.
+2. Open **pstack setup** in the sidebar. Select the agents you use and click **Preview changes**. Existing registrations share updates. New agents stay unselected.
+3. Check the paths, then click **Confirm install**. **Cancel** leaves your files untouched.
+
+**Using Grok and Claude Code together?** Leave **Use global Claude Code profile** off. If it was already on, clear it before previewing. [Start Claude with the private profile](./docs/reference.md#claude-code-and-grok) to use its commands. Ordinary Claude sessions use separate settings.
 
 ### Start your first chat
 
@@ -129,7 +131,7 @@ The plugin bundles [60 skills from pstack 0.15.51](./tree/VERSION), [deslop](./t
 
 ## Help and maintenance
 
-- **Installation problems.** [Troubleshoot missing skills or failed reviews](./docs/reference.md#troubleshooting). In v0.6.0, [run one installer at a time](https://github.com/parkth1026/pstack-orca/issues/11). If a first install stops with [`Unmanaged bundle`](https://github.com/parkth1026/pstack-orca/issues/12), preserve the files and lock for diagnosis.
+- **Installation problems.** [Recover an interrupted installation](./docs/reference.md#troubleshooting) or [check a Grok conflict](./docs/host-isolation.md). Keep the lock and recovery journal in place.
 - **Files and settings.** Review [files, configuration and delegated work](./docs/reference.md#what-the-plugin-writes). See [update and removal instructions](./docs/reference.md#updating-and-removing-the-plugin) for existing installations.
 - **Learn more.** [10-part guide](./tree/docs/guide/README.md) · [Recipes and pitfalls](./tree/docs/guide/10-recipes-and-pitfalls.md) · [CI results](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 - **Feedback.** [Search issues](https://github.com/parkth1026/pstack-orca/issues) · [Report a bug](https://github.com/parkth1026/pstack-orca/issues/new?template=bug.yml) · [Request a feature](https://github.com/parkth1026/pstack-orca/issues/new?template=feature.yml)

@@ -9,7 +9,7 @@ The plugin installs skill entries and the `poteto-agent` and `comment-sicko` rol
 | Agent | Skills and roles | Standalone behavior |
 | --- | --- | --- |
 | Codex | `$CODEX_HOME/skills` and `$CODEX_HOME/agents`. The default home is `~/.codex`. | `codex-native` |
-| Claude Code | `~/.claude/skills` and `~/.claude/agents` | `claude-native` |
+| Claude Code | `skills/` and `agents/` under the [selected profile](#claude-code-and-grok). New installs use `~/.parkth1026-pstack-orca/claude-profile`. | `claude-native` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills` and `~/.gemini/config/agents`. Run `agy agents` first. | `antigravity-native` |
 | OMP (oh-my-pi) | `~/.omp/agent/skills` and `~/.omp/agent/agents` | `catalog` requires Orca's model catalog |
 | ZCode | `~/.zcode/skills` and `~/.zcode/agents` | `catalog` requires Orca's model catalog |
@@ -54,19 +54,47 @@ Use **Change budget** in setup to scale explicitly configured reasoning effort. 
 
 See the [Orca adapter](../tree/docs/harness/orca.md) for worker checks, project boundaries and how Cursor-specific features map to Orca worktrees, GitHub CLI and browser tools.
 
+## Claude Code and Grok
+
+Grok can discover skills and roles under `~/.claude`. If you use the official pstack plugin, leave **Use global Claude Code profile** off in **pstack setup**. Existing global installations keep their location until you clear this option and confirm. The migration checks the old files and the new paths before moving managed entries. It leaves personal skills and sign-in data in place.
+
+Start Claude with the private directory. It has its own [settings, credentials and history](https://code.claude.com/docs/en/env-vars). You may need to sign in again. Use a separate terminal or pass the same variable to the Claude process launched by Orca. If the launcher cannot pass it, use the terminal command below or choose another registered agent. A default Claude session cannot see the private commands.
+
+```sh
+CLAUDE_CONFIG_DIR="$HOME/.parkth1026-pstack-orca/claude-profile" claude
+```
+
+In PowerShell, run this in a new terminal. Close the terminal when done.
+
+```powershell
+$env:CLAUDE_CONFIG_DIR = Join-Path $HOME '.parkth1026-pstack-orca/claude-profile'
+claude
+```
+
+From a checkout, preview and apply the migration with these commands. Use `global` in both commands to switch back. This can bring back [duplicate entries in Grok](./host-isolation.md). The installer refreshes existing registrations together, even with `--agent`. Without `--agent`, the CLI targets all initialized native profiles. Add `--detect-orca` to include detected portable agents.
+
+```sh
+node scripts/place.mjs install --agent claude --claude-profile private --dry-run
+node scripts/place.mjs install --agent claude --claude-profile private
+node scripts/doctor.mjs --home "$HOME"
+```
+
 ## Troubleshooting
 
 | Symptom | Next step |
 | --- | --- |
 | `approval_required` with exit code 3 | Check the proposed permissions, version and repository. Run the exact approval command Orca printed if you accept. |
-| Missing skills or roles | Open **pstack: Show installed skills and native roles**. Check for a missing profile, modified entry, or name conflict. Preserve your own files. After resolving the conflict, run **pstack: Install or update skills for my agents** and open a new chat. |
+| Missing skills or roles | Run **pstack: Show installed skills and native roles**. Check the profile, local edits and conflicts. Preserve your own files. Review and confirm in **pstack setup**, then open a new chat. |
+| `Installation locked` or `Interrupted installation` | Wait for the writer to exit. Run **pstack: Recover an interrupted installation** and preview again, or repeat the original install or uninstall command. Status, doctor and dry runs are read-only. |
+| `Recovery conflict` or `Unmanaged bundle` | Back up the named files, including the private registry and journal. Compare with a trusted backup. Move personal files aside only after review. Older interrupted installs without ownership records need manual inspection. Never delete the lock, journal or profile to force a retry. |
+| `Missing or changed host root: codex` | Check the registered path in `.hosts.json`. Use the original `CODEX_HOME` for this command. Account-specific shells may select another directory. |
 | A reviewer did not start | Run setup again. Check the available agents, selected model and worker result. The status bar verifies files only. |
 | Arena has no eligible judge | Configure a model with a known vendor different from the lead's. You can still use ordinary tasks or review. |
 | Updating or uninstalling the wrong instance | Run `orca plugin list --json` and match `pluginKey` to the installation source. A folder install can have a different key from a Git install. |
 
 ## Updating and removing the plugin
 
-Update in **Settings → Plugins**, or replace `<pluginKey>` with the value from the list command and run `orca plugin update <pluginKey>`. Open a fresh chat.
+Update in **Settings → Plugins**, or replace `<pluginKey>` with the value from the list command and run `orca plugin update <pluginKey>`. Open **pstack setup**, preview the selected registrations, confirm and start a fresh chat. Activation and status checks do not enroll agents. To remove a single registration, run `node scripts/place.mjs uninstall --agent claude` from the checkout, replacing `claude` with the target ID.
 
 To uninstall, first run **pstack: Remove skills from my agents** in Orca. Then run `orca plugin uninstall <pluginKey>`. Removal keeps your settings and user-owned skills.
 

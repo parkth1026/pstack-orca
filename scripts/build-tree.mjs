@@ -170,7 +170,7 @@ function compile(path, bytes) {
     if (!setup.test(text)) throw new Error("Review upstream poteto-help setup section");
     text = text.replace(setup, [
       "## Get set up", "",
-      "In Orca, skills install automatically for detected agents when the plugin activates, or use **pstack: Install or update skills for my agents**. Preview from the plugin checkout with `node scripts/place.mjs install --dry-run`. Open a new chat. Click **pstack** in the status bar to verify registration. Use **pstack: Remove skills from my agents** to uninstall.",
+      "In Orca, open **pstack setup**, select agents, preview the paths and confirm. For private Claude Code, launch with the CLAUDE_CONFIG_DIR shown in status. Preview from the plugin checkout with `node scripts/place.mjs install --dry-run`. Open a new chat. Click **pstack** in the status bar to verify registration. Use **pstack: Remove skills from my agents** to uninstall.",
       "In Codex use `$setup-pstack` and `$poteto-mode`. In Claude Code, Antigravity, OMP and ZCode use `/setup-pstack` and `/poteto-mode`. Other Orca agents use the registered `pstack-orca` entry with the actual agent ID and skill name.",
       "Run [setup](../setup-pstack/SKILL.md) once before delegation in Orca. Existing choices take priority. Review sources, missing choices and warnings. In standalone Codex use `$poteto-mode`. No setup is required in native sessions.", "", ""
     ].join("\n"))

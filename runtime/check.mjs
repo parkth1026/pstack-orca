@@ -1,5 +1,6 @@
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { assertIdle } from './lock.mjs'
 import { executionMode, isPortable, portableKey, supportedHosts, validPortableEntry } from './execution.mjs'
 import { checkDir, managedPath, hasNestedAgent, digest, isDigest, kind, readOptional, sameEntry, verifyRelease } from './integrity.mjs'
 
@@ -31,13 +32,12 @@ function verify(host, entry, ...extra) {
     !sameEntry(entryPath, source)
   )
     throw Error('Unexpected runtime location')
-  const lock = join(base, '.install.lock')
+  assertIdle(base)
   const inventory = join(base, '.hosts.json')
   const before = readOptional(inventory)
   const state = JSON.parse(before)
   const active = state?.entries?.[host]
   if (
-    kind(lock) !== 'none' ||
     state?.owner !== 'parkth1026/pstack-orca' ||
     state.schema !== 2 ||
     state.release !== release ||
@@ -58,7 +58,8 @@ function verify(host, entry, ...extra) {
       throw Error('Unregistered or modified portable entry')
     const path = role ? join(entryRoot, 'agents', name + '.md') : join(entryRoot, 'skills', name, 'SKILL.md')
     if (kind(path) !== 'file') throw Error('Unknown bundled entry: ' + entry)
-    if (kind(lock) !== 'none' || !readOptional(inventory)?.equals(before)) throw Error('Installation changed')
+    assertIdle(base)
+    if (!readOptional(inventory)?.equals(before)) throw Error('Installation changed')
     return { host, entry, release, path, gateway, mode: 'orca', adapter: join(entryRoot, 'docs/harness/orca.md') }
   }
   const suffix = role ? 'agents/' + name + (host === 'codex' ? '.toml' : '.md') : 'skills/' + name + '/SKILL.md'
@@ -95,13 +96,17 @@ function verify(host, entry, ...extra) {
     if (!sameEntry(path, selected) && (kind(path) !== 'none' || (agyRole && hasNestedAgent(path))))
       throw Error('Ambiguous source: ' + path)
   }
-  const homeDirs = host === 'claude' ? ['.claude'] : role ? [] : ['.agents']
+  const privateClaude = host === 'claude' && sameEntry(active.root, join(base, 'claude-profile'))
+  if (privateClaude && (!process.env.CLAUDE_CONFIG_DIR || !sameEntry(process.env.CLAUDE_CONFIG_DIR, active.root)))
+    throw Error('Start Claude Code with CLAUDE_CONFIG_DIR=' + active.root)
+  const homeDirs = host === 'claude' ? (privateClaude ? [] : ['.claude']) : role ? [] : ['.agents']
   for (const dir of homeDirs) checkCandidate(join(home, dir))
   for (let dir = process.cwd(); dir !== dirname(dir) && !sameEntry(home, dir); dir = dirname(dir)) {
     for (const prefix of roots) checkCandidate(join(dir, prefix))
     if (kind(join(dir, '.git')) !== 'none') break
   }
-  if (kind(lock) !== 'none' || !readOptional(inventory)?.equals(before)) throw Error('Installation changed')
+  assertIdle(base)
+  if (!readOptional(inventory)?.equals(before)) throw Error('Installation changed')
   const mode = executionMode(host)
   const adapter = mode.endsWith('-native') ? host + '.md' : 'orca.md'
   return { host, entry, release, path: selected, mode, adapter: join(entryRoot, 'docs/harness', adapter) }

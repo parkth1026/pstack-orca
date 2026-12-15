@@ -20,12 +20,14 @@ Use a full Git checkout and Node.js 22 or later. The test suite reads historical
 ```sh
 node --test test/*.test.mjs
 orca plugin validate . --json
+orca plugin check . --json
+orca plugin test ./ui --json
 orca plugin release-entry . --json
 node scripts/place.mjs install --detect-orca --dry-run
 node scripts/doctor.mjs --home "$HOME"
 ```
 
-The last command checks an existing installation. A missing or partial install can produce a nonzero exit code. Keep both READMEs and the [agent guides](./docs/orca-agents.md) in sync. In a pull request, include the commands you ran, their results and anything you could not verify.
+The last command checks an existing installation. A missing or partial install can produce a nonzero exit code. Scope Orca's Node.js runner to `ui`. The vendored `watch-pr` tests require Bun and a POSIX shell. See the [host discovery checks](./docs/host-isolation.md) for the optional Claude Code and Grok integration test. Keep both READMEs and the [agent guides](./docs/orca-agents.md) in sync. In a pull request, include the commands you ran, their results and anything you could not verify.
 
 ## Rebuild the upstream tree
 

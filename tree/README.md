@@ -14,7 +14,7 @@ fork it. improve it. make it yours. PRs are welcome!
 
 ## install
 
-Enable the pstack Orca plugin (or run **pstack: Install or update skills for my agents**). Open a new Orca chat. Codex uses `$poteto-mode`. Claude Code, Antigravity CLI, OMP and ZCode use `/poteto-mode`. For other agents, open the pstack status, copy the portable SKILL.md path and ask the agent to read it with its Orca ID and the skill name `poteto-mode`.
+Open **pstack setup**, select agents, preview the paths and confirm. For private Claude Code, launch with the CLAUDE_CONFIG_DIR shown in status. Open a new Orca chat. Codex uses `$poteto-mode`. Claude Code, Antigravity CLI, OMP and ZCode use `/poteto-mode`. For other agents, open the pstack status, copy the portable SKILL.md path and ask the agent to read it with its Orca ID and the skill name `poteto-mode`.
 
 ## get started
 

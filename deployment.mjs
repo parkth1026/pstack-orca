@@ -17,7 +17,7 @@ export { checkDir, digest, isDigest, kind, readOptional, verifyRelease } from '.
 export function prepare(tree, base) {
   checkDir(tree)
   const files = contents(tree)
-  for (const name of ['models.mjs', 'shared.mjs', 'check.mjs', 'integrity.mjs', 'execution.mjs']) {
+  for (const name of ['models.mjs', 'shared.mjs', 'check.mjs', 'integrity.mjs', 'execution.mjs', 'lock.mjs']) {
     const key = 'runtime/' + name
     if (files.has(key)) throw Error('Unexpected runtime in upstream')
     files.set(key, readFileSync(fileURLToPath(new URL('./' + key, import.meta.url))))
@@ -74,7 +74,7 @@ export function planChange(changes, path, next, expected) {
   if (after ? !before?.equals(after) : before) changes.push({ path, before, after })
 }
 
-function replace(path, before, after) {
+function replace(path, before, after, id = randomUUID()) {
   function checkTarget() {
     checkDir(dirname(path))
     const current = readOptional(path)
@@ -86,7 +86,7 @@ function replace(path, before, after) {
     return
   }
   mkdirSync(dirname(path), { recursive: true })
-  const pending = path + '.' + randomUUID() + '.pending'
+  const pending = path + '.' + id + '.pending'
   const mode = before ? statSync(path).mode & 0o777 : 0o600
   writeFileSync(pending, after, { flag: 'wx', mode })
   try {
@@ -108,7 +108,7 @@ function replace(path, before, after) {
   }
 }
 
-export function commit(changes, stopRoots = new Set()) {
+export function commit(changes, stopRoots = new Set(), id) {
   const missingParents = new Set()
   for (const { path, after } of changes) {
     if (!after) continue
@@ -119,14 +119,14 @@ export function commit(changes, stopRoots = new Set()) {
   const done = []
   try {
     for (const change of changes) {
-      replace(change.path, change.before, change.after)
+      replace(change.path, change.before, change.after, id)
       done.push(change)
     }
   } catch (cause) {
     const errors = [cause]
     for (const { path, before, after } of done.reverse()) {
       try {
-        replace(path, after, before)
+        replace(path, after, before, id)
       } catch (error) {
         errors.push(error)
       }
