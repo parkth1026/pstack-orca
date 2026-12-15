@@ -142,7 +142,7 @@ test('transcript access stays inside the current workspace', () => {
   for (const host of HOSTS) {
     assert.doesNotMatch(adapter(host), /--agent[= ]+["']?(?:grok|cursor)|orca search|\.pstack-orca[\\/]/, host)
   }
-  assert.match(adapter('claude'), /~\/\.claude\/projects\/<slug>\/\*\.jsonl`, where `<slug>` is the workspace path with each `\/` and `\.` changed to `-`\. Never glob across its sibling project folders or read another project's transcripts\./)
+  assert.match(adapter('claude'), /~\/\.claude\/projects\/<slug>\/\*\.jsonl`, where `<slug>` is the resolved workspace path with every character outside `A-Za-z0-9` replaced by `-`; before using any `\.jsonl` file there, verify its recorded `cwd` matches this workspace\. Never glob across sibling project folders or read another project's transcripts\./)
   for (const host of ['codex', 'antigravity']) {
     assert.match(adapter(host), /current session's evidence and transcripts supplied for this workspace\. Never scan global session stores across projects\./)
   }
@@ -161,13 +161,21 @@ test('compiler refuses host-global and private project paths and keeps workspace
     'write ~/.agents/skills/foo', 'read ~/.cursor/skills/foo', 'glob ~/.claude/projects/*/', '%USERPROFILE%\\.claude\\skills\\foo',
     'read .cursor/rules/foo.mdc', 'write .pstack-orca/skills/verify-app/SKILL.md', 'run orca search --query x',
     'write .agents/rules/foo', 'read .claude/rules/foo',
+    'Edit ./.claude/settings.json', '<root>/.claude/hooks/pre.sh', './.claude/rules/x', './.claude/projects/other/file.jsonl',
+    'C:/Users/me/.claude/agents/x.md', '/home/me/.claude/settings.json', '/c/Users/parking/.agents/skills/x/SKILL.md',
+    '/c/Users/parking/.cursor/skills/x/SKILL.md', ':USERPROFILE/.claude/skills/x/SKILL.md', '~/.claude/projects/<slug>/../other/*.jsonl',
+    '.agents/skills/../rules/x', '.agents/skills/..', 'rm -rf ~/.agents', 'rm -rf .claude.', 'read .claude-plugin/plugin.json',
+    '--flag=.claude/settings.json', 'export X=.cursor/rules', 'a|.agents/rules/x', 'echo x>.cursor/rules/y',
+    '**.claude/settings.json**', ':.claude/x', '{.cursor}/rules', '**.agents/rules/**', 'export G=.grok/rules', '**.pstack-orca/**',
+    'cp .agents/skills/a>.claude/settings.json', '.agents/skills/a:~/.claude/rules', 'read .agents/skills/x/.claude/settings.json',
+    'read .agents/skills//x', 'read .agents/skills//',
   ]) {
     assert.throws(() => isolate('skills/future/SKILL.md', text), /Unreviewed host access/, text)
   }
   for (const text of [
     'A Grok Bot over a webhook',
     'write .agents/skills/verify-app/SKILL.md', 'write .claude/skills/verify-app/SKILL.md', 'write .cursor/skills/verify-app/SKILL.md',
-    'read ~/.claude/projects/<slug>/*.jsonl',
+    'read ~/.claude/projects/<slug>/*.jsonl', 'https://api2.cursor.sh/automations/webhook/<id>',
   ]) {
     assert.equal(isolate('skills/future/SKILL.md', text), text)
   }

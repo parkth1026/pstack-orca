@@ -135,7 +135,22 @@ const rules = {
 };
 
 const sourceRestricted = /\.(?:cursor|grok|claude|agents)[\\/]|\.cursor-plugin|agent-transcripts|pstack-models\.mdc?\b|--agent(?:=|\s+)["']?(?:grok|cursor)|\b(?:grok|cursor)-(?:\d|opus|sonnet|gpt)|Application Support[\\/]Cursor|\/plugin (?:install|marketplace)|\/add-plugin\b|(?:dispatch|delegate|route|fallback|fall back|spawn)\s+(?:to\s+)?(?:grok|cursor)\b/i;
-const outputRestricted = /(?:~|\$HOME|%USERPROFILE%)[\\/]\.(?:cursor|grok|agents)[\\/]|(?:~|\$HOME|%USERPROFILE%)[\\/]\.claude[\\/](?!projects[\\/]<slug>[\\/])|\.grok[\\/]|\.cursor[\\/](?!skills[\\/])|(?:^|[^~\\/a-z0-9_-])\.claude[\\/](?!skills[\\/])|\.agents[\\/](?!skills[\\/])|\.pstack-orca[\\/]|\.cursor-plugin|agent-transcripts|pstack-models\.mdc?\b|--agent(?:=|\s+)["']?(?:grok|cursor)|\b(?:grok|cursor)-(?:\d|opus|sonnet|gpt)|Application Support[\\/]Cursor|\/plugin (?:install|marketplace)|\/add-plugin\b|(?:dispatch|delegate|route|fallback|fall back|spawn)\s+(?:to\s+)?(?:grok|cursor)\b|\borca search\b/i;
+const outputRestricted = /(?:^|[^a-z0-9_-])\.(?:grok|pstack-orca)(?![a-z0-9_-])|\.(?:cursor|claude)-plugin|agent-transcripts|pstack-models\.mdc?\b|--agent(?:=|\s+)["']?(?:grok|cursor)|\b(?:grok|cursor)-(?:\d|opus|sonnet|gpt)|Application Support[\\/]Cursor|\/plugin (?:install|marketplace)|\/add-plugin\b|(?:dispatch|delegate|route|fallback|fall back|spawn)\s+(?:to\s+)?(?:grok|cursor)\b|\borca search\b/i;
+const agentDir = /(?:^|[^a-z0-9_-])\.(?:agents|claude|cursor)(?![a-z0-9_-])/i;
+const skillPathSegment = /^(?:[A-Za-z0-9_*-]|<[A-Za-z0-9_-]+>)(?:[A-Za-z0-9._*-]|<[A-Za-z0-9_-]+>)*$/;
+
+function isWorkspaceAgentPath(token) {
+  if (token === '~/.claude/projects/<slug>/*.jsonl') return true;
+  const match = /^\.(?:agents|claude|cursor)\/skills\/(.*)$/.exec(token);
+  if (!match) return false;
+  const segments = match[1].split('/');
+  if (segments.at(-1) === '') segments.pop();
+  return segments.every(segment => skillPathSegment.test(segment));
+}
+
+function isRestrictedOutputLine(line) {
+  return outputRestricted.test(line) || line.split(/[\s`"'\(\)\[\],;]+/).some(token => agentDir.test(token) && !isWorkspaceAgentPath(token));
+}
 
 const reviewedSourceDigests = {
   'README.md': '6ebf1a6cbf5bbd1a751cea22',
@@ -177,7 +192,7 @@ export function isolate(path, source) {
     if (next === text) throw new Error('Review upstream change in ' + path + ': ' + pattern);
     text = next;
   }
-  const suspect = text.split('\n').find(line => outputRestricted.test(line));
+  const suspect = text.split('\n').find(isRestrictedOutputLine);
   if (suspect) throw new Error('Unreviewed host access in ' + path + ': ' + suspect);
   return text;
 }
