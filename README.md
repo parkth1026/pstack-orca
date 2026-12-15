@@ -6,11 +6,11 @@ English · [简体中文](./README.zh-CN.md)
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**Let one coding agent write the change. Ask others to prove what breaks.**
+**One agent writes the fix. Others challenge it with checks you can rerun.**
 
-Run [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) in [Orca](https://github.com/stablyai/orca) with the agents you already use. For example, write a fix in Codex and run `$interrogate`. With all three agents configured and available, Claude Code and Antigravity CLI can review independently. Codex reruns their checks and reports only reproducible failures.
+Use [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) in [Orca](https://github.com/stablyai/orca) to review a branch, fix a bug or compare solutions. For example, run `$interrogate` in Codex. With Claude Code and Antigravity CLI configured as reviewers, each can test the change independently. Codex reruns their checks and reports what it can reproduce.
 
-[Install](#install) · [Try the example](#try-it) · [Choose a workflow](#workflows) · [47 agent IDs](./docs/orca-agents.md) · [Guide](./tree/docs/guide/README.md)
+[Try without Orca](#try-it) · [Install](#install) · [47 agent IDs](./docs/orca-agents.md) · [Workflows](#workflows) · [Get help](#help-and-maintenance)
 
 ![pstack for Orca. Write code, review changes and run tests.](./docs/assets/pstack-for-orca.png)
 
@@ -18,55 +18,67 @@ Run [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612
 
 ## Install
 
-You need **Orca 1.4.248+**, **Node.js 22+** and a signed-in coding agent. Choose your default model and effort in **Settings → Agents** where available. For Antigravity CLI, run `agy agents` once first.
+Use **Orca 1.4.248+** and **Node.js 22+**. Start and sign in to your coding agent first. For Antigravity CLI, run `agy agents` once. Choose agent defaults in **Settings → Agents**.
+
+> **Using the official pstack plugin in Grok?** This plugin can install global Claude Code skills automatically. Grok can discover those skills under the same names. Check the [v0.6.0 conflict report](https://github.com/parkth1026/pstack-orca/issues/13) before installing.
 
 ```sh
 orca plugin install parkth1026/pstack-orca
 ```
 
-The plugin runs a local Node.js worker. It detects installed agents and writes native skills and roles or a portable entry. If Orca returns `approval_required` (exit 3), review the requested access. To proceed, run the exact command Orca prints with its approval fingerprint. You can also install or update from **Settings → Plugins**.
+The plugin runs a local Node.js worker to detect agents and install skills or a portable entry. If Orca returns `approval_required` (exit 3), review the requested access. If you accept, run the exact approval command Orca prints. For an existing install, update in **Settings → Plugins**.
 
-1. Click **pstack** in the status bar. For native profiles, look for `61/61 skills` and `2/2 native roles`. The installer skips user-owned files. [Check conflicts](./docs/reference.md#troubleshooting) if the count is lower.
-2. For a [portable agent](./docs/orca-agents.md#using-a-portable-entry), look for `Orca portable entry (yes)`. Copy the displayed `SKILL.md` path and use the example below the table.
-3. Open a **new Orca chat** in your project. Run setup once, check the proposed agents and confirm your settings. All agents share this configuration.
+### Start your first chat
 
-| Agent | Setup | Help | Start a task |
-| --- | --- | --- | --- |
-| Codex | `$setup-pstack` | `$poteto-help` | `$poteto-mode <goal>` |
-| Claude Code, Antigravity CLI, OMP, ZCode | `/setup-pstack` | `/poteto-help` | `/poteto-mode <goal>` |
+Click **pstack** in the status bar. A complete native installation shows `61/61 skills` and `2/2 native roles`. If the counts are lower, [check for conflicts](./docs/reference.md#troubleshooting).
 
-<details>
-<summary>Start with a portable entry (Copilot example)</summary>
+Open a **new Orca chat** with your agent. Send the two messages separately. First, review and confirm the proposed configuration. All agents share it. Then ask for a review prompt. Expect a suggested command and a guide link. You can decide whether to start the review.
 
-Replace `<path>` with the path from the status bar and `copilot` with the [current agent ID](./docs/orca-agents.md). Send the first request, review the configuration and confirm it. Send the second request separately.
+**Codex**
 
 ```text
-Read "<path>" for pstack-orca.
-My Orca agent ID is copilot.
-Run setup-pstack.
+$setup-pstack
 ```
 
 ```text
-Read "<path>" for pstack-orca.
-My Orca agent ID is copilot.
-Use poteto-help to explain how to
-review this branch without editing.
+$poteto-help How do I review this branch?
 ```
 
-</details>
+**Claude Code, Antigravity CLI, OMP or ZCode**
+
+```text
+/setup-pstack
+```
+
+```text
+/poteto-help How do I review this branch?
+```
+
+**Copilot and 41 other agents** use a file instead. Copy the `SKILL.md` path next to `Orca portable entry (yes)` and [use the two portable prompts](./docs/orca-agents.md#using-a-portable-entry).
 
 ## Try it
 
-**Can a fix pass a count check and still lose the original notification?** Alice retries an order. Bob has the same order number, and Alice has another order. Each user should get the first notification for each order exactly once.
+**Both fixes leave three notifications. Which one lost Alice’s first message?** Alice retries an order. Bob has the same order number. Alice has a second order. Each user should receive only the first message for each order.
 
-Use a test copy of this repository. From its root, run the [example](./examples/notification-retry/) with Node.js. No extra packages or model calls are needed.
+Download [the current source ZIP](https://github.com/parkth1026/pstack-orca/archive/refs/heads/main.zip) and unzip it, or use a fresh checkout of `main`. From the root, run the [offline example](./examples/notification-retry/) with **Node.js 22+**. It needs no Orca installation, packages or model calls.
 
 ```sh
 cd examples/notification-retry
-node repro.mjs
+node repro.mjs --compare
 ```
 
-The first run should fail with exit code `1`. Open the repository root in Orca and send this to Codex. Other native agents use `/` in place of `$`.
+Look at `alice/order-7`. The overwrite fix keeps attempt `[2]`. The correct fix keeps `[1]`. The comparison prints all three outcomes and exits with `0`. The last column shows the exit code when you test each implementation separately with `node repro.mjs`.
+
+| Implementation | Test output | Exit |
+| --- | --- | --- |
+| `current` · original | `FAIL  total=4  alice/order-7=[1,2]  others=true` | 1 |
+| `overwrite` · replace the first | `FAIL  total=3  alice/order-7=[2]  others=true` | 1 |
+| `keepFirst` · keep the first | `PASS  total=3  alice/order-7=[1]  others=true` | 0 |
+
+<details>
+<summary>Try the fix with an agent in Orca</summary>
+
+Open the checkout or extracted folder in Orca. Send this to Codex. Other native agents use `/` in place of `$`.
 
 ```text
 $poteto-mode Fix duplicate notifications
@@ -77,15 +89,9 @@ in that directory before and after.
 Report outputs and exit codes. No commits.
 ```
 
-Rerun the same command yourself. Both proposed fixes leave three messages. Only one keeps Alice's **first** attempt.
+Run `node repro.mjs` yourself in the example directory. The exit code should change from `1` to `0`. [Compare the fixes](./examples/notification-retry/solutions.mjs). This example checks the code. It does not measure how often an agent finds a bug.
 
-| Implementation | Test output | Exit |
-| --- | --- | --- |
-| Original | `FAIL  total=4  alice/order-7=[1,2]  others=true` | 1 |
-| Overwrite the first message | `FAIL  total=3  alice/order-7=[2]  others=true` | 1 |
-| Keep the first message | `PASS  total=3  alice/order-7=[1]  others=true` | 0 |
-
-Compare the [three implementations](./examples/notification-retry/README.md). The table shows [local test results](./examples/notification-retry/repro.mjs). It does not measure how often an agent catches the bug.
+</details>
 
 ## Workflows
 
@@ -123,9 +129,9 @@ The plugin bundles [60 skills from pstack 0.15.51](./tree/VERSION), [deslop](./t
 
 ## Help and maintenance
 
-- **Where does the plugin write?** Review [files, configuration and delegated work](./docs/reference.md#what-the-plugin-writes) before using private repositories.
-- **Update or remove the plugin.** Find the matching `pluginKey` with `orca plugin list --json`. [Follow the update and removal steps](./docs/reference.md#updating-and-removing-the-plugin).
-- **Check what was tested.** [CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml) runs the test suite on Linux, macOS and Windows. For a live task, check which agents actually ran and inspect their results.
-- **Get help.** Read the [10-part guide](./tree/docs/guide/README.md), [recipes](./tree/docs/guide/10-recipes-and-pitfalls.md) or [report a port issue](https://github.com/parkth1026/pstack-orca/issues).
+- **Installation problems.** [Troubleshoot missing skills or failed reviews](./docs/reference.md#troubleshooting). In v0.6.0, [run one installer at a time](https://github.com/parkth1026/pstack-orca/issues/11). If a first install stops with [`Unmanaged bundle`](https://github.com/parkth1026/pstack-orca/issues/12), preserve the files and lock for diagnosis.
+- **Files and settings.** Review [files, configuration and delegated work](./docs/reference.md#what-the-plugin-writes). See [update and removal instructions](./docs/reference.md#updating-and-removing-the-plugin) for existing installations.
+- **Learn more.** [10-part guide](./tree/docs/guide/README.md) · [Recipes and pitfalls](./tree/docs/guide/10-recipes-and-pitfalls.md) · [CI results](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
+- **Feedback.** [Search issues](https://github.com/parkth1026/pstack-orca/issues) · [Report a bug](https://github.com/parkth1026/pstack-orca/issues/new?template=bug.yml) · [Request a feature](https://github.com/parkth1026/pstack-orca/issues/new?template=feature.yml)
 
 [Contributing](./CONTRIBUTING.md) · [Changelog](./CHANGELOG.md) · [MIT license](./LICENSE) · [Notices](./NOTICE.md)

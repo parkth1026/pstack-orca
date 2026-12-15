@@ -1,33 +1,61 @@
 # Orca agent compatibility
 
-[English README](../README.md) · [中文说明](../README.zh-CN.md)
+[English README](../README.md) · [简体中文](./orca-agents.zh-CN.md)
 
-This port recognizes the 47 IDs in the [Orca v1.4.310 agent catalog](https://github.com/stablyai/orca/blob/v1.4.310/src/shared/agent-launch/catalog/tui-agent-display-names.ts). Check `orca agent installed --worktree current --json` for the agents available on your execution host. Availability varies with the Orca version, machine, sign-in and workspace.
+## Find your agent
+
+In an Orca project terminal, list the agents available on the machine running that workspace.
+
+```sh
+orca agent installed --worktree current
+```
+
+The first column is the agent ID. GitHub Copilot is `copilot` and DeepSeek Harness is `dsh`. Find your ID in the table or the [Orca 1.4.310 catalog](https://github.com/stablyai/orca/blob/v1.4.310/src/shared/agent-launch/catalog/tui-agent-display-names.ts).
+
+Click **pstack** in the status bar to check which entries the plugin installed. If an agent is missing, check **Settings → Agents**, start that agent once and run **pstack: Install or update skills for my agents**.
 
 ## Entry points
 
-| Installation | Agent IDs | How to start |
-| --- | --- | --- |
-| 5 native profiles | `codex`, `claude`, `antigravity`, `omp`, `zcode` | Initialize the profile first. Use the [native commands](../README.md#install). |
-| 31 shared profiles | `gemini`, `droid`, `muse`, `autohand`, `goose`, `crush`, `command-code`, `mistral-vibe`, `qwen-code`, `rovo`, `openclaw`, `devin`, `opencode`, `pi`, `amp`, `kilo`, `cline`, `kimi`, `copilot`, `opencode2`, `mimo-code`, `minimax-code`, `prime-agent`, `qoder`, `qoder-cn`, `codebuff`, `freebuff`, `ante`, `jcode`, `dsh`, `reasonix` | Read `~/.agents/skills/pstack-orca/SKILL.md` in Orca. |
-| 6 separate profiles | `continue`, `trae`, `aug`, `codebuddy`, `kiro`, `openclaude` | Read `skills/pstack-orca/SKILL.md` under the existing profile. The default directories are `~/.continue`, `~/.trae-cn`, `~/.augment`, `~/.codebuddy`, `~/.kiro` and `~/.openclaude`, respectively. |
-| 5 private entries | `cursor`, `grok`, `aider`, `hermes`, `claude-agent-teams` | Read `~/.parkth1026-pstack-orca/skills/pstack-orca/SKILL.md` in Orca. |
+Use native commands for the first five agents. The other 42 use the same portable prompts with different file locations.
 
-Orca lists [skill installation rules](https://github.com/stablyai/orca/blob/v1.4.310/src/shared/skills/installation/skill-install-providers.ts) for 44 IDs. This port keeps Grok and Cursor plugin directories untouched. Aider, Hermes and Claude Agent Teams have no installation rule in that version. All five use an explicit private path. The installer also uses the private path when a preferred profile is unavailable, linked or already contains a foreign entry.
+| Entry | Agent IDs |
+| --- | --- |
+| 5 [native profiles](../README.md#start-your-first-chat) | `codex`, `claude`, `antigravity`, `omp`, `zcode` |
+| 31 [shared profiles](#using-a-portable-entry) | `amp`, `ante`, `autohand`, `cline`, `codebuff`, `command-code`, `copilot`, `crush`, `devin`, `droid`, `dsh`, `freebuff`, `gemini`, `goose`, `jcode`, `kilo`, `kimi`, `mimo-code`, `minimax-code`, `mistral-vibe`, `muse`, `openclaw`, `opencode`, `opencode2`, `pi`, `prime-agent`, `qoder`, `qoder-cn`, `qwen-code`, `reasonix`, `rovo` |
+| 6 [separate profiles](#using-a-portable-entry) | `aug`, `codebuddy`, `continue`, `kiro`, `openclaude`, `trae` |
+| 5 [private entries](#using-a-portable-entry) | `aider`, `claude-agent-teams`, `cursor`, `grok`, `hermes` |
+
+<details>
+<summary>Where does the file live?</summary>
+
+Look for `skills/pstack-orca/SKILL.md` under the selected root. The shared root is usually `~/.agents`. The private root is `~/.parkth1026-pstack-orca`. Separate profiles normally use `~/.augment`, `~/.codebuddy`, `~/.continue`, `~/.kiro`, `~/.openclaude` and `~/.trae-cn`, respectively. If a preferred profile is unavailable, linked or already contains a foreign entry, the installer can use the private directory instead. Always copy the path shown for your agent.
+
+Orca lists [installation rules](https://github.com/stablyai/orca/blob/v1.4.310/src/shared/skills/installation/skill-install-providers.ts) for 44 IDs. Aider, Hermes and Claude Agent Teams have no rule in this version. This port also keeps Grok and Cursor entries outside their official plugin directories. Grok can still discover global Claude Code skills. See [the v0.6.0 report](https://github.com/parkth1026/pstack-orca/issues/13).
+
+</details>
 
 ## Using a portable entry
 
-1. Activate the plugin. If you added an agent later, run **pstack: Install or update skills for my agents**. Click **pstack** in the status bar. Copy the path next to the agent ID. Use the path shown there even when it differs from the table.
-2. Start a new Orca chat with that agent. For example, for Copilot replace `<path>` with its full path and send the first request below. Review the proposed settings before approving them.
-3. Send the second request to start a task. Use `poteto-help` to find other skills.
+The agent must be able to read files and run Node.js and the Orca CLI. In **pstack**, copy the full `SKILL.md` path next to `Orca portable entry (yes)`. Start a new Orca chat with that agent. Replace `<path>` and `copilot` below with the actual path and agent ID.
+
+**1. Configure once.** Review the proposed settings before you confirm.
 
 ```text
-Read "<path>" for pstack-orca. My Orca agent ID is copilot. Run setup-pstack.
-
-Read "<path>" for pstack-orca. My Orca agent ID is copilot. Use poteto-mode to fix the failing retry test and rerun it. Do not commit.
+Read "<path>" for pstack-orca.
+My Orca agent ID is copilot.
+Run setup-pstack.
 ```
 
-Portable sessions share one file per installation directory. They load the 61 skills and both role definitions from the verified release by path. They require file access and permission to run Node and the Orca CLI. A client that cannot perform these actions cannot complete this workflow. Native role registration, automatic skill discovery and slash commands vary by client. A successful status check verifies the files only.
+**2. Ask for help in a separate message.** Expect a review prompt and a guide link. You can then decide whether to run the review.
+
+```text
+Read "<path>" for pstack-orca.
+My Orca agent ID is copilot.
+Use poteto-help to explain how to
+review this branch without editing.
+```
+
+Several agents may share one file. It loads the 61 skills and both role definitions by path. Native slash commands and automatic discovery vary by client. The status bar checks installed files. Use a task result to confirm execution.
 
 ## Worker and judge limits
 
@@ -38,9 +66,9 @@ Portable sessions share one file per installation directory. They load the 61 sk
 
 ## Local development
 
-From a checkout, preview the detected agents or check the entry of one named agent. Remove `--dry-run` to apply a reviewed installation.
+From a checkout, preview the detected agents or check one named entry. These commands do not install skills.
 
-```bash
+```sh
 node scripts/place.mjs install --detect-orca --dry-run
 node scripts/place.mjs install --agent copilot --dry-run
 node scripts/place.mjs status --agent copilot --json

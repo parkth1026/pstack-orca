@@ -2,7 +2,16 @@
 
 [English README](./README.md) · [开发与贡献](#开发与贡献) · [中文首页](./README.zh-CN.md)
 
-Report port issues [in this repository](https://github.com/parkth1026/pstack-orca/issues). Include the plugin and Orca versions, OS, Node.js version, agent, installation source, command, expected behavior and actual output. Remove credentials, personal paths, private code and chat history.
+[Search existing issues](https://github.com/parkth1026/pstack-orca/issues) · [Report a bug](https://github.com/parkth1026/pstack-orca/issues/new?template=bug.yml) · [Request a feature](https://github.com/parkth1026/pstack-orca/issues/new?template=feature.yml)
+
+For agent problems, tell us which step failed. Did the status bar show the entry? Did the agent load the skill? Did a task run? Include the smallest reproducible example. Remove credentials, personal paths, private code and chat history.
+
+For a documentation change, run these focused checks from the repository root with Node.js 22+. They compare the English and Chinese agent lists against the runtime and replay the [three notification cases](./examples/notification-retry/) in separate temporary directories.
+
+```sh
+node --test test/notification-retry.test.mjs
+node --test --test-name-pattern "installation group" test/portable.test.mjs
+```
 
 ## Check a change
 
@@ -16,7 +25,7 @@ node scripts/place.mjs install --detect-orca --dry-run
 node scripts/doctor.mjs --home "$HOME"
 ```
 
-The last command checks an existing installation. A missing or partial install can produce a nonzero exit code. Keep the two READMEs in sync. The [notification example](./examples/notification-retry/) should fail before the fix and pass after it. Verify that the overwrite variant still fails.
+The last command checks an existing installation. A missing or partial install can produce a nonzero exit code. Keep both READMEs and the [agent guides](./docs/orca-agents.md) in sync. In a pull request, include the commands you ran, their results and anything you could not verify.
 
 ## Rebuild the upstream tree
 
@@ -32,8 +41,10 @@ After editing adapters, omit `--check` to regenerate `tree/`, review the diff an
 
 ## 开发与贡献
 
-移植版问题请提交到[本仓库](https://github.com/parkth1026/pstack-orca/issues)。请提供插件和 Orca 版本、操作系统、Node.js 版本、代理、安装来源、复现命令、预期行为和实际输出。删去凭据、个人路径、私有代码和聊天记录。
+[搜索已有问题](https://github.com/parkth1026/pstack-orca/issues) · [反馈缺陷](https://github.com/parkth1026/pstack-orca/issues/new?template=bug.yml) · [提出需求](https://github.com/parkth1026/pstack-orca/issues/new?template=feature.yml)
+
+反馈代理问题时，请说明状态栏是否显示入口、代理是否加载技能、任务是否执行。附上最小复现示例，删去凭据、个人路径、私有代码和聊天记录。
 
 1. 使用包含完整历史的 Git 副本和 Node.js 22 或更新版本。执行[检查命令](#check-a-change)。插件校验依赖 Orca CLI。`release-entry` 检查已提交的 HEAD。`--dry-run` 预览安装，最后一条命令检查已有安装。未安装或安装不完整时，检查可能返回非零退出码。
-2. 修改使用说明时同步更新中英文首页。验证[通知样例](./examples/notification-retry/)的三种实现。原始实现和覆盖写入应失败，只保留首次通知时应通过。
+2. 修改使用说明时同步更新中英文首页和[代理指南](./docs/orca-agents.zh-CN.md)。本文开头的两条测试命令会在三个临时目录中验证[通知样例](./examples/notification-retry/)，并核对中英文代理清单和实际代码。
 3. 修改适配逻辑时，编辑 [adapter](./adapter/) 或[生成脚本](./scripts/build-tree.mjs)。按[上游重建步骤](#rebuild-the-upstream-tree)在仓库外准备独立副本，使用 [tree/VERSION](./tree/VERSION) 记录的提交。去掉 `--check` 重新生成 `tree/`，检查改动后再次运行校验。提交变更时附上验证命令和结果。

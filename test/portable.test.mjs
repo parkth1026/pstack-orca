@@ -8,16 +8,24 @@ import { autoSync, install, pstackHome, registry, status, uninstall } from '../s
 import { contents, fingerprint } from '../runtime/integrity.mjs'
 import { isPortable, portableKey, portableRoots, supportedHosts } from '../runtime/execution.mjs'
 
-test('the compatibility table lists every registered ID once in the right installation group', () => {
-  const table = readFileSync(new URL('../docs/orca-agents.md', import.meta.url), 'utf8')
-  const groups = table.split('\n').filter(line => /^\| \d+ /.test(line))
-  const ids = groups.map(line => Array.from(line.split('|')[2].matchAll(/`([a-z0-9-]+)`/g), m => m[1]))
-  assert.deepEqual(ids.flat().sort(), [...supportedHosts].sort())
-  assert.ok(ids[0].every(id => !isPortable(id)))
-  assert.ok(ids[1].every(id => portableRoots[id] === '.agents'))
-  assert.ok(ids[2].every(id => portableRoots[id] && portableRoots[id] !== '.agents'))
-  assert.ok(ids[3].every(id => portableRoots[id] === null))
-})
+for (const file of ['orca-agents.md', 'orca-agents.zh-CN.md']) {
+  test(`${file} lists every registered ID once in the right installation group`, () => {
+    const table = readFileSync(new URL('../docs/' + file, import.meta.url), 'utf8')
+    const groups = table.split('\n').filter(line => /^\| \d+ /.test(line))
+    assert.equal(groups.length, 4)
+    const ids = groups.map(line => {
+      const [, group, agents] = line.split('|')
+      const names = Array.from(agents.matchAll(/`([a-z0-9-]+)`/g), m => m[1])
+      assert.equal(names.length, Number.parseInt(group, 10), group)
+      return names
+    })
+    assert.deepEqual(ids.flat().sort(), [...supportedHosts].sort())
+    assert.ok(ids[0].every(id => !isPortable(id)))
+    assert.ok(ids[1].every(id => portableRoots[id] === '.agents'))
+    assert.ok(ids[2].every(id => portableRoots[id] && portableRoots[id] !== '.agents'))
+    assert.ok(ids[3].every(id => portableRoots[id] === null))
+  })
+}
 
 function fixture(t) {
   const home = mkdtempSync(join(tmpdir(), 'pstack portable '))

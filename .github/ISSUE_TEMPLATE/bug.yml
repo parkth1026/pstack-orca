@@ -1,0 +1,40 @@
+name: Bug report · 反馈缺陷
+description: Report an installation, agent or workflow problem. 反馈安装、代理或流程问题。
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [troubleshooting](https://github.com/parkth1026/pstack-orca/blob/main/docs/reference.md#troubleshooting) and [open issues](https://github.com/parkth1026/pstack-orca/issues) first. English or Chinese is welcome.
+
+        请先查看[常见问题](https://github.com/parkth1026/pstack-orca/blob/main/docs/reference.zh-CN.md#常见问题)和[已有反馈](https://github.com/parkth1026/pstack-orca/issues)。中英文均可。
+
+        **Public report · 公开内容** — Remove credentials, personal paths, private code and chat history. 请删去凭据、个人路径、私有代码和聊天记录。
+  - type: input
+    id: environment
+    attributes:
+      label: Environment · 运行环境
+      description: Plugin version and source, Orca, OS, Node.js and agent ID if known. 请填写已知的插件版本和来源、Orca 版本、系统、Node.js 版本及代理 ID。
+      placeholder: "v0.6.0 (GitHub), Orca 1.4.310, Windows 11, Node 24, codex"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce · 复现步骤
+      description: Include the smallest example and the exact command or action. 请提供最小示例、命令或操作步骤。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result · 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Actual result · 实际结果
+      description: Which step failed (installation, loading or execution)? Include a redacted error or exit code if available. 请说明是安装、加载还是执行失败。如有报错，请附脱敏摘要或退出码。
+    validations:
+      required: true

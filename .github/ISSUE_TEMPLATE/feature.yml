@@ -1,0 +1,29 @@
+name: Feature request · 提出需求
+description: Describe the task you want to complete in Orca. 说明你希望在 Orca 中完成的任务。
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search existing requests](https://github.com/parkth1026/pstack-orca/issues) first. Use a public example without private code, credentials or chat history.
+
+        请先[搜索已有需求](https://github.com/parkth1026/pstack-orca/issues)。请使用可公开的例子，删去私有代码、凭据和聊天记录。
+  - type: textarea
+    id: task
+    attributes:
+      label: Task and obstacle · 任务和困难
+      description: Which agent are you using? Where do you get stuck? 你使用哪个代理？在哪一步遇到困难？
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired result · 期望结果
+      description: Give one example of how you would check success. 举一个可以验证结果的例子。
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Current workaround · 现有做法
+      description: What have you tried so far? 你已经试过哪些方法？
