@@ -1,10 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import {
-  closeSync,
   lstatSync,
   mkdirSync,
-  openSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -15,6 +13,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { executionMode, isPortable, nativeHosts, orcaCommand, supportedHosts as hosts, validPortableEntry } from './execution.mjs'
 import { officialRules, mapModel } from './shared.mjs'
+import { acquireLock, assertIdle, journalName } from './lock.mjs'
 
 const selfAliases = ['auto', 'inherit-parent']
 const peerAliases = ['peer-1', 'peer-2']
@@ -42,7 +41,6 @@ const version = dirname(dirname(source))
 const release = basename(version)
 const root = dirname(dirname(version))
 const registry = join(root, '.hosts.json')
-const lock = join(root, '.install.lock')
 const directory = join(root, 'config')
 const config = join(directory, 'pstack-models.md')
 
@@ -83,7 +81,8 @@ function registration(writing = false) {
     'Unsafe runtime path',
   )
   check(present(registry), 'Missing registration')
-  if (!writing) check(!present(lock), 'Installation locked')
+  if (!writing) assertIdle(root)
+  else check(!present(join(root, journalName)), 'Interrupted installation. Retry installation first.')
   const state = JSON.parse(readFileSync(registry, 'utf8'))
   check(
     state.owner === 'parkth1026/pstack-orca' &&
@@ -203,7 +202,7 @@ function read() {
 
 function write(expected, data, registered, shared) {
   const next = parse(data, shared)
-  const fd = openSync(lock, 'wx', 0o600)
+  const unlock = acquireLock(root)
   const temp = join(directory, randomUUID() + '.tmp')
   try {
     const current = registration(true)
@@ -220,8 +219,7 @@ function write(expected, data, registered, shared) {
     }
     return next
   } finally {
-    closeSync(fd)
-    unlinkSync(lock)
+    unlock()
   }
 }
 
@@ -678,7 +676,9 @@ function main(command, ...args) {
 }
 
 try {
-  console.log(JSON.stringify(main(...process.argv.slice(2))))
+  const result = main(...process.argv.slice(2))
+  if (process.argv[2] !== 'write' && result.state !== 'saved') registration()
+  console.log(JSON.stringify(result))
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1

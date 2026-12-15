@@ -103,7 +103,15 @@ if (flag !== '--home' || !value || value.startsWith('-') || extra.length)
 const home = resolve(value)
 if (!isFolder(home)) fail(`Not a folder: ${home}`)
 
-const state = registry(home)
+function inspectState() {
+  try {
+    return registry(home)
+  } catch (error) {
+    console.error(error.message)
+    process.exit(1)
+  }
+}
+const state = inspectState()
 const base = pstackHome(home)
 const target = state.release ? join(base, 'releases', state.release) : base
 let issues = 0
@@ -112,7 +120,6 @@ function issue(text) {
   issues++
 }
 if (!state.hosts.length) issue('No active private installation.')
-if (kind(join(base, '.install.lock')) !== 'none') issue('Deployment or configuration lock present.')
 if (state.hosts.length) {
   try {
     verifyRelease(target, state.release)
@@ -248,6 +255,7 @@ for (const { agent, skills: root, ...shape } of agentRoots(home)) {
   if (strange.length)
     console.log(`  unreadable marker, ${MARKER} is not one the installer writes: ${listed(strange)}`)
 }
+if (inspectState().checksum !== state.checksum) issue('Installation changed during diagnosis. Run doctor again.')
 if (bad || unreadable || adapterOutdated || issues) console.log(recovery)
 if (unreadable)
   console.log('Check each folder with an unreadable marker. The installer takes it as yours and leaves it alone.')

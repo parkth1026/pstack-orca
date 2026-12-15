@@ -1,8 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { managedPath, hasNestedAgent } from './runtime/integrity.mjs'
+import { acquireLock, assertIdle, journalName } from './runtime/lock.mjs'
+import { commitInstallation, recoverInstallation } from './transaction.mjs'
 import { executionMode, isPortable, portableKey, portableRoots, supportedHosts, validPortableEntry } from './runtime/execution.mjs'
 import { planPortable, portableStatus } from './portable.mjs'
 import { roleFiles } from './agent-placement.mjs'
@@ -10,7 +12,6 @@ import { planClaudeSettings } from './claude-settings.mjs'
 import { TEAM_KIT_SKILLS } from './bundle-sources.mjs'
 import {
   checkDir,
-  commit,
   digest,
   emptyDir,
   isDigest,
@@ -280,16 +281,23 @@ export function registry(home) {
   home = resolve(home)
   const base = pstackHome(home)
   if (checkDir(base) === 'none') return { hosts: [], removed: [], hasRemoved: false, exists: false, entries: {} }
+  assertIdle(base)
   const path = join(base, HOSTS)
   const bytes = readOptional(path)
   if (!bytes) {
     const names = readdirSync(base)
     if (names.some((name) => !['releases', 'config'].includes(name)))
-      throw Error('Unmanaged bundle: ' + base)
+      throw Error('Unmanaged bundle: ' + base + '. ' + recovery)
     if (names.includes('config') && readdirSync(join(base, 'config')).some((name) => name !== 'pstack-models.md'))
-      throw Error('Unmanaged bundle: ' + base)
+      throw Error('Unmanaged bundle: ' + base + '. ' + recovery)
     return { hosts: [], removed: [], hasRemoved: false, exists: false, entries: {} }
   }
+  return decodeRegistry(home, bytes)
+}
+
+function decodeRegistry(home, bytes) {
+  const base = pstackHome(home)
+  const path = join(base, HOSTS)
   const state = JSON.parse(bytes)
   const roots = agentRoots(home)
   const hasRemoved = state.removed !== undefined
@@ -450,47 +458,15 @@ function verifyInstalledRelease(root, release) {
   }
 }
 
-function isPidAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return error.code === 'EPERM'
-  }
-}
-
-function acquireLock(target) {
-  const lock = join(target, '.install.lock')
-  const payload = JSON.stringify({ pid: process.pid, startedAt: Date.now() }) + '\n'
-  try {
-    writeFileSync(lock, payload, { flag: 'wx' })
-    return lock
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error
-    try {
-      const raw = readFileSync(lock, 'utf8').trim()
-      const parsed = raw.startsWith('{') ? JSON.parse(raw) : (/^\d+$/.test(raw) ? { pid: Number(raw) } : null)
-      if (parsed && Number.isInteger(parsed.pid) && !isPidAlive(parsed.pid)) {
-        rmSync(lock, { force: true })
-        writeFileSync(lock, payload, { flag: 'wx' })
-        return lock
-      }
-    } catch {
-      /* Preserve unparseable or actively held lock files. */
-    }
-    throw error
-  }
-}
-
 function deploy(
   { home = homedir(), tree = TREE, dryRun = false, only, detected = [], onImpact, intent = 'manual', expectedChecksum } = {},
   remove = false,
 ) {
   home = resolve(home)
   const target = pstackHome(home)
-  const previous = registry(home)
   if (only?.some(id => !supportedHosts.includes(id))) throw Error('Unknown agent')
+  recoverInstallation(target, bytes => decodeRegistry(home, bytes), dryRun || intent === 'auto')
+  const previous = registry(home)
   const portable = [...new Set([...previous.hosts, ...(only ?? detected)])].filter(isPortable)
   const all = [...agentRoots(home), ...portable.map(agent => ({ agent }))]
   const selected = all.filter((h) => !only || only.includes(h.agent))
@@ -748,7 +724,7 @@ function deploy(
   const configDir = join(target, 'config')
   const configExisted = kind(configDir) === 'dir'
   mkdirSync(target, { recursive: true })
-  const lock = acquireLock(target)
+  const unlock = acquireLock(target)
   const profiles = all.filter(h => !isPortable(h.agent))
   const rollbackRoots = new Set([target, home, ...profiles.flatMap((h) => [h.agentHome, h.root])])
   const cleanupRoots = new Set([target, home, ...profiles.flatMap((h) => [h.agentHome, h.root, h.skills, managedPath(h.agent, h.root, 'agents')])])
@@ -756,33 +732,25 @@ function deploy(
     const dir = previous.entries[id].root
     if (dir !== target) cleanupRoots.add(join(dir, 'skills'))
   }
-  let publishedNow = false
   try {
+    if (kind(join(target, journalName)) !== 'none') throw Error('Installation interrupted. Retry to recover.')
     const current = readOptional(join(target, HOSTS))
     const currentHash = current ? digest(current) : undefined
     if (currentHash !== previous.checksum || (expectedChecksum !== undefined && currentHash !== expectedChecksum))
       throw Error('Registry changed during installation')
     if (!remove && hosts.size > 0) {
       mkdirSync(configDir, { recursive: true })
-      if (publishRelease) {
-        publish(release)
-        publishedNow = true
-      }
+      if (publishRelease) publish(release)
     }
-    commit(changes, rollbackRoots)
+    commitInstallation(target, changes, rollbackRoots, previous, state)
     removeEmptyParents(changes, cleanupRoots)
   } catch (error) {
-    if (publishedNow && !previous.checksum) {
-      rmSync(release.releaseRoot, { recursive: true, force: true })
-      emptyDir(dirname(release.releaseRoot))
-    }
     if (!configExisted) emptyDir(configDir)
-    rmSync(lock, { force: true })
-    if (!targetExisted) emptyDir(target)
     throw error
+  } finally {
+    unlock()
+    if (!targetExisted) emptyDir(target)
   }
-  rmSync(lock, { force: true })
-  if (!targetExisted) emptyDir(target)
   return result
 }
 
@@ -952,7 +920,7 @@ export function status({ home = homedir(), only, tree = TREE } = {}) {
   const extraSkills = TEAM_KIT_SKILLS.filter((name) => skills.includes(name))
   const config = join(target, MODELS_FILE)
   if (releaseRoot) checkDir(dirname(config))
-  return {
+  const report = {
     home: target,
     pluginVersion,
     ...versions,
@@ -978,6 +946,9 @@ export function status({ home = homedir(), only, tree = TREE } = {}) {
       .concat((only ?? state.hosts).filter(isPortable).map(id =>
         portableStatus(id, state.hosts.includes(id) && state.entries[id], releaseRoot, versions))),
   }
+  assertIdle(target)
+  if (registry(home).checksum !== state.checksum) throw Error('Registration changed. Refresh status.')
+  return report
 }
 
 export function upgradeHint({ agents, home }) {

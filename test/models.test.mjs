@@ -33,6 +33,8 @@ function setup(t) {
   copyFileSync(new URL('../runtime/models.mjs', import.meta.url), cli)
   copyFileSync(new URL('../runtime/shared.mjs', import.meta.url), join(runtime, 'shared.mjs'))
   copyFileSync(new URL('../runtime/execution.mjs', import.meta.url), join(runtime, 'execution.mjs'))
+  for (const file of ['integrity.mjs', 'lock.mjs'])
+    copyFileSync(new URL('../runtime/' + file, import.meta.url), join(runtime, file))
   const register = (changes = {}) => writeFileSync(join(root, '.hosts.json'),
     JSON.stringify({owner: 'parkth1026/pstack-orca', hosts, release, ...changes}))
   register()
