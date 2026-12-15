@@ -6,7 +6,7 @@ import { checkDir, kind, readOptional } from './integrity.mjs'
 export const journalName = '.install-journal.json'
 const lockName = '.install.lock'
 const ownerPattern = /^([1-9]\d*)-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
-const busy = path => Error('Installation locked. Wait for the other writer and retry: ' + path)
+const busy = path => Error('Installation locked. Once the writer exits, retry install or uninstall. Keep the lock in place: ' + path)
 
 export function assertIdle(base) {
   if (kind(join(base, journalName)) !== 'none')

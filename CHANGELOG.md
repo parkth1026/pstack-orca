@@ -2,6 +2,16 @@
 
 All notable changes to `pstack-orca` are documented in this file.
 
+## [0.7.0] - 2026-12-16
+
+### Changed
+- Open **pstack setup** to choose agents, review the destination paths and confirm changes. Activation, preview, cancellation and status no longer enroll agents. After a plugin update, confirm the refresh in this panel.
+- Fresh Claude Code installations use a [private profile](./docs/reference.md#claude-code-and-grok). Existing global entries stay in place until you clear **Use global Claude Code profile** and confirm. Launch Claude with the displayed `CLAUDE_CONFIG_DIR`. See the [discovery results](./docs/host-isolation.md) for Grok and Claude Code.
+
+### Fixed
+- A delayed cleanup can no longer release another installer's lock. Installation, removal and model configuration writes share the lock. A competing writer may need to retry.
+- Interrupted operations retain a recovery journal. Retry the original command or run **pstack: Recover an interrupted installation**. If a file changed, review the reported path before retrying. Older unowned files require manual inspection.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   agentRoots,
+  currentClaudeProfile,
   nativeRoleCount,
   nativeRoleStatus,
   pstackHome,
@@ -182,7 +183,7 @@ const listed = (names) =>
 
 let bad = 0
 let unreadable = 0
-for (const { agent, skills: root, ...shape } of agentRoots(home)) {
+for (const { agent, skills: root, ...shape } of agentRoots(home, currentClaudeProfile(home, state))) {
   if (!state.hosts.includes(agent)) {
     console.log(agent + ': not registered')
     continue

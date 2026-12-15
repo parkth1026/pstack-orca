@@ -12,11 +12,11 @@ orca agent installed --worktree current
 
 第一列是代理 ID。例如，GitHub Copilot 对应 `copilot`，DeepSeek Harness 对应 `dsh`。用 ID 查下表或 [Orca 1.4.310 代理目录](https://github.com/stablyai/orca/blob/v1.4.310/src/shared/agent-launch/catalog/tui-agent-display-names.ts)。
 
-要检查插件为哪些代理安装了入口，点击状态栏的 **pstack**。若缺少入口，先检查 **Settings → Agents**，启动一次该代理，再运行 **pstack: Install or update skills for my agents**。
+点击状态栏的 **pstack** 检查已登记的入口。若缺少入口，先检查 **Settings → Agents**，启动一次该代理，再打开 **pstack setup**。勾选代理，预览路径，确认安装。
 
 ## 入口类型
 
-前 5 个代理可以直接用原生命令。其余 42 个都从通用入口开始，区别在于文件位置。
+前 5 个代理可以用原生命令。使用 Claude Code 时，请[从选定的配置目录启动](./reference.zh-CN.md#claude-code-与-grok)。其余 42 个都从通用入口开始，区别在于文件位置。
 
 | 代理数与入口 | 代理 ID |
 | --- | --- |

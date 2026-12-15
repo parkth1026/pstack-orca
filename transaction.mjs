@@ -20,7 +20,7 @@ function inventory(state) {
 
 // The registry is the last rename. Its digest decides whether recovery must
 // undo a prefix of the writes or just finish cleanup after a successful commit.
-export function commitInstallation(base, changes, roots, previous, next) {
+export function commitInstallation(base, changes, roots, previous, next, cleanup) {
   if (!changes.length) return
   const id = randomUUID()
   const path = join(base, journalName)
@@ -32,8 +32,10 @@ export function commitInstallation(base, changes, roots, previous, next) {
   for (const c of changes) {
     for (let d = dirname(c.path); !roots.has(d) && kind(d) === 'none'; d = dirname(d)) missing.add(d)
   }
+  const priorRegistry = changes.find(c => c.path === registry)?.before
   const record = JSON.stringify({
     id, base, from: previous.checksum ?? null, next, edits, missing: [...missing],
+    priorRegistry: priorRegistry?.toString('base64'),
   })
   const staging = join(base, 'releases', id + '.journal')
   writeFileSync(staging, JSON.stringify({ digest: digest(record), record }), { flag: 'wx', mode: 0o600, flush: true })
@@ -44,6 +46,7 @@ export function commitInstallation(base, changes, roots, previous, next) {
     if (!(error instanceof AggregateError)) unlinkSync(path)
     throw error
   }
+  cleanup()
   unlinkSync(path)
 }
 
@@ -60,7 +63,9 @@ function restore(base, bytes, decode) {
   const committed = checksum(current) !== tx.from
   if (committed && !current?.equals(next)) throw conflict(registry)
   const after = inventory(decode(next))
-  const old = current ? decode(current) : { hosts: [] }
+  const from = committed ? (tx.priorRegistry ? Buffer.from(tx.priorRegistry, 'base64') : null) : current
+  if (checksum(from) !== tx.from) throw conflict(journal)
+  const old = from ? decode(from) : { hosts: [] }
   const before = inventory(old)
   const legacy = old.entries?.claude?.root === join(base, 'claude-plugin')
   const settings = new Set(['settings.json', 'plugins/known_marketplaces.json', 'plugins/installed_plugins.json']
@@ -82,13 +87,25 @@ function restore(base, bytes, decode) {
     if (paths.has(path)) throw conflict(path)
     paths.add(path)
     const prior = edit.before === null ? null : Buffer.from(edit.before, 'base64')
-    if (!committed && !(legacy && settings.has(path))) {
+    if (!(legacy && settings.has(path))) {
       if (!before.has(path) && !after.has(path)) throw conflict(path)
       if (prior && checksum(prior) !== before.get(path)) throw conflict(path)
       if (edit.after !== (after.get(path) ?? null)) throw conflict(path)
     }
-    // A committed registry only authorizes cleanup of the journal itself.
-    if (committed) continue
+    if (committed) {
+      // Only retire empty folders of skills that the previous registry owned.
+      // A leftover folder would block a later reinstall or profile switch.
+      if (prior && edit.after === null && before.has(path) && /[\\/]skills[\\/][a-z0-9-]+[\\/]SKILL\.md$/.test(path)) {
+        const dir = dirname(path)
+        checkDir(dir)
+        parents.add(dir)
+        if (before.has(join(dir, 'agents/openai.yaml'))) {
+          checkDir(join(dir, 'agents'))
+          parents.add(join(dir, 'agents'))
+        }
+      }
+      continue
+    }
     checkDir(dirname(path))
     checkPending(path, checksum(prior), edit.after)
     const data = readOptional(path)
@@ -101,7 +118,7 @@ function restore(base, bytes, decode) {
       parents.add(d)
   }
   // Validate the entire interrupted operation before changing even one file.
-  for (const dir of parents) {
+  if (!committed) for (const dir of parents) {
     if (kind(dir) !== 'dir') continue
     for (const name of readdirSync(dir)) {
       const item = join(dir, name)
@@ -117,8 +134,13 @@ function restore(base, bytes, decode) {
 export function recoverInstallation(base, decode, readOnly) {
   if (checkDir(base) !== 'dir') return
   const path = join(base, journalName)
-  if (kind(path) === 'none' && kind(join(base, '.install.lock')) === 'none') return
+  const lockType = kind(join(base, '.install.lock'))
+  if (kind(path) === 'none' && lockType === 'none') return
   if (readOnly) return assertIdle(base)
+  if (lockType === 'file') {
+    const bytes = readOptional(join(base, '.hosts.json'))
+    if (bytes) decode(bytes)
+  }
   const unlock = acquireLock(base)
   try {
     const bytes = readOptional(path)

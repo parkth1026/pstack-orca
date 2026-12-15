@@ -85,7 +85,7 @@ function buildLegacy032Fixture(t) {
   return { home, legacyRoot, settingsPath, knownPath, installedPath }
 }
 
-test('fresh 0.4.0 Claude install writes directly to ~/.claude/skills and ~/.claude/agents without touching settings.json', t => {
+test('an explicit global Claude install writes skills and roles without touching settings.json', t => {
   const home = mkdtempSync(join(tmpdir(), 'claude-standard-'))
   t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }))
   mkdirSync(join(home, '.claude'), { recursive: true })
@@ -93,9 +93,9 @@ test('fresh 0.4.0 Claude install writes directly to ~/.claude/skills and ~/.clau
   const original = JSON.stringify({ model: 'opus', enabledPlugins: { 'user@plugin': true } })
   writeFileSync(settingsPath, original)
 
-  const dry = install({ home, only: ['claude'], dryRun: true })
+  const dry = install({ home, only: ['claude'], claudeProfile: 'global', dryRun: true })
   assert.doesNotMatch(summarize(dry), /extraKnownMarketplaces|pstack-orca:/)
-  const applied = install({ home, only: ['claude'] })
+  const applied = install({ home, only: ['claude'], claudeProfile: 'global' })
   assert.equal(readFileSync(settingsPath, 'utf8'), original)
   assert.equal(existsSync(join(pstackHome(home), 'claude-plugin')), false)
   assert.equal(existsSync(join(home, '.claude/skills/setup-pstack/SKILL.md')), true)
@@ -121,8 +121,9 @@ test('upgrading from 0.3.2 retires claude-plugin and settings.json registration 
   const upgraded = autoSync({ home })
   assert.ok(upgraded)
   assert.equal(existsSync(legacyRoot), false)
-  assert.equal(existsSync(join(home, '.claude/skills/setup-pstack/SKILL.md')), true)
-  assert.equal(existsSync(join(home, '.claude/agents/poteto-agent.md')), true)
+  assert.equal(existsSync(join(home, '.claude/skills/setup-pstack/SKILL.md')), false)
+  assert.equal(existsSync(join(pstackHome(home), 'claude-profile/skills/setup-pstack/SKILL.md')), true)
+  assert.equal(existsSync(join(pstackHome(home), 'claude-profile/agents/poteto-agent.md')), true)
 
   const cleanedSettings = readJson(settingsPath)
   assert.equal(cleanedSettings.model, 'keep')
@@ -184,8 +185,10 @@ test('uninstall decisions persist across blank-home opt-out, 0.3.2 full/partial 
   mkdirSync(join(blank, '.codex'), { recursive: true })
   uninstall({ home: blank, only: ['claude'] })
   const syncedBlank = autoSync({ home: blank })
-  assert.ok(syncedBlank)
+  assert.equal(syncedBlank, null)
   assert.equal(existsSync(join(blank, '.claude/skills')), false)
+  assert.equal(existsSync(join(blank, '.codex/skills/poteto-mode/SKILL.md')), false)
+  install({ home: blank, only: ['codex'] })
   assert.equal(existsSync(join(blank, '.codex/skills/poteto-mode/SKILL.md')), true)
 
   // 2. 0.3.2 full uninstall (hosts: [], no removed key) is respected by 0.4.0 autoSync

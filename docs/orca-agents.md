@@ -12,11 +12,11 @@ orca agent installed --worktree current
 
 The first column is the agent ID. GitHub Copilot is `copilot` and DeepSeek Harness is `dsh`. Find your ID in the table or the [Orca 1.4.310 catalog](https://github.com/stablyai/orca/blob/v1.4.310/src/shared/agent-launch/catalog/tui-agent-display-names.ts).
 
-Click **pstack** in the status bar to check which entries the plugin installed. If an agent is missing, check **Settings → Agents**, start that agent once and run **pstack: Install or update skills for my agents**.
+Click **pstack** in the status bar to check registered entries. To add an agent, check **Settings → Agents**, start it once, then open **pstack setup**. Select the agent, preview the paths and confirm.
 
 ## Entry points
 
-Use native commands for the first five agents. The other 42 use the same portable prompts with different file locations.
+Use native commands for the first five agents. For Claude Code, [start with the selected profile](./reference.md#claude-code-and-grok). The other 42 use the same portable prompts with different file locations.
 
 | Entry | Agent IDs |
 | --- | --- |

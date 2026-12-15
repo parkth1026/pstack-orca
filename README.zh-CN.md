@@ -20,13 +20,15 @@
 
 准备 **Orca 1.4.248+** 和 **Node.js 22+**。先启动并登录你要使用的 Agent (代理)。如果使用 Antigravity CLI，先运行一次 `agy agents`。代理的默认设置在 **Settings → Agents** 中。
 
-> **同时使用 Grok 官方 pstack 的用户请注意。** 插件激活时可能自动为 Claude Code 安装全局技能。Grok 也能发现这些技能，可能与官方技能重名。安装前请查看 [v0.6.0 冲突记录](https://github.com/parkth1026/pstack-orca/issues/13)。
-
 ```sh
 orca plugin install parkth1026/pstack-orca
 ```
 
-插件会运行本地 Node.js 进程，检测代理并安装原生技能或通用入口。如果 Orca 返回 `approval_required`（退出码 3），先核对权限。接受后，执行终端给出的完整批准命令。已安装的用户可以在 **Settings → Plugins** 更新。
+1. 核对本地 Node.js 进程申请的权限。如果 Orca 返回 `approval_required`（退出码 3），接受后执行终端给出的批准命令。已安装的用户可以在 **Settings → Plugins** 更新。
+2. 打开侧边栏的 **pstack setup**，勾选要使用的代理，点击 **Preview changes**。已登记的代理会一起更新。新发现的代理默认不勾选。
+3. 核对写入路径，点击 **Confirm install**。点击 **Cancel** 不会写入文件。
+
+**同时使用 Grok 和 Claude Code 时**，请保持 **Use global Claude Code profile** 未勾选。旧版用户可在预览前取消勾选，迁移已登记的入口。之后要[用隔离目录启动 Claude](./docs/reference.zh-CN.md#claude-code-与-grok)，才能看到这些命令。
 
 ### 第一次使用
 
@@ -129,7 +131,7 @@ flowchart LR
 
 ## 帮助与维护
 
-- **安装与审查问题**　[排查缺失技能或审查失败](./docs/reference.zh-CN.md#常见问题)。使用 v0.6.0 时，[请逐次安装，避免并发](https://github.com/parkth1026/pstack-orca/issues/11)。首装中断后，如果出现 [`Unmanaged bundle`](https://github.com/parkth1026/pstack-orca/issues/12)，请保留现场文件和锁，方便排查。
+- **安装与审查问题**　[恢复中断的安装](./docs/reference.zh-CN.md#常见问题)，或[检查 Grok 技能冲突](./docs/host-isolation.md)。请保留安装锁和恢复日志。
 - **私有代码与配置**　先了解[文件写入和任务委派范围](./docs/reference.zh-CN.md#插件会写入哪些文件)。已有安装请查看[更新与卸载步骤](./docs/reference.zh-CN.md#更新与卸载)。
 - **深入了解**　[10 章使用指南](./tree/docs/guide/README.md) · [常见场景与陷阱](./tree/docs/guide/10-recipes-and-pitfalls.md) · [CI (持续集成) 结果](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 - **反馈**　[搜索已有问题](https://github.com/parkth1026/pstack-orca/issues) · [反馈缺陷](https://github.com/parkth1026/pstack-orca/issues/new?template=bug.yml) · [提出需求](https://github.com/parkth1026/pstack-orca/issues/new?template=feature.yml)

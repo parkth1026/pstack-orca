@@ -44,11 +44,11 @@ test('five standard native roots, uniform unprefixed commands and untouched Clau
   const roots = agentRoots(home)
   assert.equal(new Set(roots.map((x) => x.skills)).size, 5)
   assert.equal(
-    install({ home, dryRun: true }).agents.every((x) => x.placed === 61),
+    install({ claudeProfile: 'global', home, dryRun: true }).agents.every((x) => x.placed === 61),
     true,
   )
   assert.ok(!existsSync(pstackHome(home)))
-  const r = install({ home })
+  const r = install({ claudeProfile: 'global', home })
   assert.match(summarize(r), /\/setup-pstack/)
   assert.doesNotMatch(summarize(status({ home })), /pstack-orca:/)
   assert.match(r.releaseRoot, /releases[\\/][a-f0-9]{64}$/)
@@ -80,7 +80,7 @@ test('five standard native roots, uniform unprefixed commands and untouched Clau
   assert.ok(!existsSync(join(home, '.claude/skills/poteto-mode/SKILL.md')))
   assert.ok(!existsSync(join(home, '.claude/agents/poteto-agent.md')))
   assert.ok(existsSync(join(home, '.codex/skills/poteto-mode/SKILL.md')))
-  install({ home, only: ['claude'] })
+  install({ claudeProfile: 'global', home, only: ['claude'] })
   assert.ok(existsSync(join(home, '.claude/skills/poteto-mode/SKILL.md')))
   assert.ok(existsSync(join(home, '.claude/agents/poteto-agent.md')))
 })
@@ -145,7 +145,7 @@ test('status never counts a foreign, edited, missing or linked role as installed
 
 test('status checks skill content and role files, not just markers', (t) => {
   const home = fixture(t)
-  install({ home, only: ['codex', 'claude'] })
+  install({ claudeProfile: 'global', home, only: ['codex', 'claude'] })
   rmSync(join(home, '.codex/skills/poteto-mode/SKILL.md'))
   writeFileSync(join(home, '.claude/agents/poteto-agent.md'), 'edited')
   const text = summarize(status({ home }))
@@ -161,7 +161,7 @@ test('user-owned entries in ~/.agents/skills or ~/.claude/skills are skipped con
   const claudeOwned = join(home, '.claude/skills/teach')
   mkdirSync(claudeOwned, { recursive: true })
   writeFileSync(join(claudeOwned, 'SKILL.md'), 'my-claude-teach')
-  const result = install({ home })
+  const result = install({ claudeProfile: 'global', home })
   assert.equal(read(join(shared, 'SKILL.md')), 'old-shared')
   assert.equal(read(join(claudeOwned, 'SKILL.md')), 'my-claude-teach')
   const claude = result.agents.find((a) => a.agent === 'claude')
@@ -181,12 +181,11 @@ test('user-owned entries in ~/.agents/skills or ~/.claude/skills are skipped con
   assert.equal(check('claude', 'tdd').status, 0)
 })
 
-test('a blocked or fully occupied single host degrades without blocking autoSync for other hosts', async (t) => {
-  const { autoSync } = await import('../skill-placement.mjs')
+test('a blocked global host does not block other hosts during an explicit bulk install', (t) => {
   const home = fixture(t)
   const claudeSkills = join(home, '.claude/skills')
   symlinkSync(join(home, '.agents/skills'), claudeSkills, 'junction')
-  const synced = autoSync({ home })
+  const synced = install({ home, claudeProfile: 'global' })
   assert.ok(synced)
   assert.equal(synced.agents.find((a) => a.agent === 'claude').status, 'blocked')
   assert.equal(synced.agents.find((a) => a.agent === 'codex').placed, 61)
@@ -210,7 +209,7 @@ test('linked parent, linked policy subdirectory and unmanaged Claude plugin are 
   rmSync(dir)
   const claudeSkills = join(home, '.claude/skills')
   symlinkSync(shared, claudeSkills, 'junction')
-  assert.throws(() => install({ home, only: ['claude'] }), /link|unsafe/i)
+  assert.throws(() => install({ claudeProfile: 'global', home, only: ['claude'] }), /link|unsafe/i)
   assert.deepEqual(readdirSync(shared), [])
 })
 
@@ -339,7 +338,7 @@ test('runtime refuses project shadowing, a modified entry, inactive host and cha
   mkdirSync(shadow, { recursive: true })
   writeFileSync(join(shadow, 'SKILL.md'), 'project')
   assert.match(verify('poteto-mode').stderr, /ambiguous/i)
-  install({ home, only: ['claude'] })
+  install({ claudeProfile: 'global', home, only: ['claude'] })
   const codexOnlyProjectSkill = join(home, 'repo/.codex/skills/teach')
   mkdirSync(codexOnlyProjectSkill, { recursive: true })
   writeFileSync(join(codexOnlyProjectSkill, 'SKILL.md'), 'codex-project-only')
@@ -396,7 +395,7 @@ test('OS mount link ancestor above home works end to end while links at or insid
 
   await t.test('models.mjs accepts an OS-linked ancestor above home while rejecting a linked home', () => {
     const realHome = makeHome(join(realTmp, 'models-home'))
-    const installed = install({ home: realHome, only: ['codex', 'claude'] })
+    const installed = install({ claudeProfile: 'global', home: realHome, only: ['codex', 'claude'] })
     const aliasRelease = installed.releaseRoot.replace(realTmp, aliasTmp)
     const aliasModels = join(aliasRelease, 'runtime/models.mjs')
     const env = {
@@ -476,6 +475,7 @@ test('OS mount link ancestor above home works end to end while links at or insid
     assert.equal(installed.status, 0, installed.stderr || installed.stdout)
     const installJson = JSON.parse(installed.stdout)
     const releaseRoot = installJson.releaseRoot
+    env.CLAUDE_CONFIG_DIR = join(home, '.parkth1026-pstack-orca', 'claude-profile')
 
     const statusOut = runNode([join(repoRoot, 'scripts/place.mjs'), 'status', '--home', home, '--json'])
     assert.equal(statusOut.status, 0, statusOut.stderr || statusOut.stdout)

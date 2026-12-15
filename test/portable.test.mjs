@@ -91,7 +91,8 @@ test('Orca 1.4.310 portable agents share one checked entry per scope without ins
 test('shared gateway stays until last owner leaves, revokes old entries and protects local edits', t => {
   const {home, run} = fixture(t)
   const detected = ['copilot', 'dsh']
-  const {releaseRoot} = autoSync({home,detected})
+  assert.equal(autoSync({home,detected}), null)
+  const {releaseRoot} = install({home,only:detected})
   assert.equal(autoSync({home,detected}), null)
   const check = join(releaseRoot,'runtime/check.mjs')
   const gateway = join(home,'.agents',portableKey)

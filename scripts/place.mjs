@@ -5,8 +5,8 @@ import { supportedHosts } from '../runtime/execution.mjs'
 import { detectPortable } from '../portable.mjs'
 
 const USAGE = `Usage: node scripts/place.mjs <install|uninstall|status> [--dry-run] [--json] [--home <dir>] [--agent <name>]... [--detect-orca]
---agent: install gives first stubs to the named agents alone and still updates every agent that has stubs;
-         uninstall and status handle the named agents alone.`
+--agent: enroll only the named agents and refresh existing entries. For status and uninstall, limit the scope to the named agents.
+--claude-profile private|global: new Claude installations use a private profile. Global entries can also appear in Grok.`
 const commands = new Map([
   ['install', install],
   ['uninstall', uninstall],
@@ -29,6 +29,11 @@ for (let index = 0; index < rest.length; index += 1) {
   const flag = rest[index]
   if (flag === '--dry-run') options.dryRun = true
   else if (flag === '--json') continue
+  else if (flag === '--claude-profile' && command === 'install') {
+    const value = rest[++index]
+    if (!['private', 'global'].includes(value) || options.claudeProfile) fail('--claude-profile needs private or global')
+    options.claudeProfile = value
+  }
   else if (flag === '--detect-orca' && command === 'install') options.detect = true
   else if (flag === '--home') {
     const value = rest[(index += 1)]

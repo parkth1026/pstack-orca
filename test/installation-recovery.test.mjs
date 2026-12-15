@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import test from 'node:test'
-import { contents, fingerprint } from '../runtime/integrity.mjs'
+import { contents, digest, fingerprint, managedPath } from '../runtime/integrity.mjs'
 import { acquireLock } from '../runtime/lock.mjs'
-import { install } from '../skill-placement.mjs'
+import { install, recover } from '../skill-placement.mjs'
 
 const root = new URL('../', import.meta.url)
 const preload = new URL('fixtures/stop-install.mjs', import.meta.url).href
@@ -74,11 +74,17 @@ test('a delayed stale-lock cleanup cannot remove a live installer or lose a regi
   }
   run(place('zcode'))
   assert.deepEqual(registry().hosts.sort(), ['codex', 'omp', 'zcode'])
+  const verified = {}
   for (const id of registry().hosts) {
+    const { root, files } = registry().entries[id]
+    for (const [name, hash] of Object.entries(files))
+      assert.equal(digest(readFileSync(managedPath(id, root, name))), hash)
+    verified[id] = Object.keys(files).length
     const file = join(installed.releaseRoot, 'runtime/check.mjs')
     const p = spawnSync(process.execPath, [file, id, 'poteto-mode'], { ...opts, cwd: home })
     assert.equal(p.status, 0, p.stderr)
   }
+  t.diagnostic(JSON.stringify({ platform: process.platform, stale: 1, writer: 0, retry: 0, verified }))
 })
 
 test('a delayed release cannot remove a new owner, live and malformed locks are preserved', t => {
@@ -113,6 +119,8 @@ for (const phase of ['release', 'pending', 'skill', 'before-registry', 'after-re
     assert.ok(!existsSync(lock) && !existsSync(journal))
     assert.ok(![...contents(home).keys()].some(p => p.endsWith('.pending')))
     assert.match(run(doctor), /61 stubs, 0 broken.*2\/2 native roles/)
+    const check = join(result.releaseRoot, 'runtime/check.mjs')
+    assert.equal(JSON.parse(run([check, 'codex', 'poteto-mode'])).entry, 'poteto-mode')
     const after = fingerprint(contents(base))
     assert.equal(JSON.parse(run(args)).impact.registryChanged, false)
     assert.equal(fingerprint(contents(base)), after)
@@ -169,6 +177,31 @@ test('a killed upgrade and uninstall recover the complete release on retry', t =
   run(doctor)
 })
 
+test('Claude migration can recover or switch back across either side of the registry commit', t => {
+  const { home, run, place, registry, doctor } = lab(t)
+  const global = join(home, '.claude')
+  const skill = join(global, 'skills/poteto-mode/SKILL.md')
+  const settings = join(global, 'settings.json')
+  mkdirSync(global)
+  writeFileSync(settings, '{"env":{"EXAMPLE":"keep"}}')
+  const apply = mode => [...place('claude'), '--claude-profile', mode]
+  run(apply('global'))
+  const before = read(skill)
+  run(apply('private'), 79, 'before-registry')
+  recover(home)
+  assert.equal(registry().entries.claude.root, global)
+  assert.equal(read(skill), before)
+  run(doctor)
+  run(apply('private'), 79, 'after-registry')
+  recover(home)
+  assert.ok(!existsSync(skill))
+  assert.equal(registry().entries.claude.root, join(home, '.parkth1026-pstack-orca/claude-profile'))
+  run(doctor)
+  run(apply('global'))
+  assert.equal(read(skill), before)
+  assert.equal(read(settings), '{"env":{"EXAMPLE":"keep"}}')
+})
+
 test('unowned first-install residue and linked recovery paths cannot be adopted', t => {
   const { home, base, run, lock, place, doctor } = lab(t)
   mkdirSync(base)
@@ -176,6 +209,11 @@ test('unowned first-install residue and linked recovery paths cannot be adopted'
   const args = place('codex')
   assert.match(run(args, 1), /lock/)
   assert.ok(existsSync(lock))
+  const registry = join(base, '.hosts.json')
+  writeFileSync(registry, '{}')
+  assert.match(run(args, 1), /Invalid host registry/)
+  assert.ok(existsSync(lock))
+  rmSync(registry)
   rmSync(lock)
   writeFileSync(join(base, 'foreign'), 'mine')
   assert.match(run(args, 1), /Unmanaged bundle/)

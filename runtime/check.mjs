@@ -96,7 +96,10 @@ function verify(host, entry, ...extra) {
     if (!sameEntry(path, selected) && (kind(path) !== 'none' || (agyRole && hasNestedAgent(path))))
       throw Error('Ambiguous source: ' + path)
   }
-  const homeDirs = host === 'claude' ? ['.claude'] : role ? [] : ['.agents']
+  const privateClaude = host === 'claude' && sameEntry(active.root, join(base, 'claude-profile'))
+  if (privateClaude && (!process.env.CLAUDE_CONFIG_DIR || !sameEntry(process.env.CLAUDE_CONFIG_DIR, active.root)))
+    throw Error('Start Claude Code with CLAUDE_CONFIG_DIR=' + active.root)
+  const homeDirs = host === 'claude' ? (privateClaude ? [] : ['.claude']) : role ? [] : ['.agents']
   for (const dir of homeDirs) checkCandidate(join(home, dir))
   for (let dir = process.cwd(); dir !== dirname(dir) && !sameEntry(home, dir); dir = dirname(dir)) {
     for (const prefix of roots) checkCandidate(join(dir, prefix))

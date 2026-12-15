@@ -14,7 +14,7 @@ function fixture(t, only) {
   for (const dir of ['.claude', '.gemini/antigravity-cli', '.gemini/config', '.omp/agent', '.zcode'])
     mkdirSync(join(home, dir), { recursive: true })
   writeFileSync(join(home, '.gemini/config/.migrated'), '')
-  const { releaseRoot } = install({ home, only })
+  const { releaseRoot } = install({ home, only, ...(only.includes('claude') && { claudeProfile: 'global' }) })
   const env = { ...process.env, USERPROFILE: home, HOME: home, CODEX_HOME: join(home, '.codex') }
   for (const key of Object.keys(env)) if (/^ORCA_/i.test(key)) delete env[key]
   env.ORCA_CLI_COMMAND = join(home, 'absent-orca')

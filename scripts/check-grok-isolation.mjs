@@ -1,10 +1,22 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const grokHome = process.env.GROK_HOME || join(homedir(), '.grok')
 const exe = process.platform === 'win32' ? join(grokHome, 'bin', 'agent-host.exe') : 'grok'
+
+function managed(skill) {
+  if (skill.source.plugin_name === 'pstack-orca' ||
+      /[\\/]\.(parkth1026-)?pstack-orca[\\/]/i.test(skill.source.path ?? '')) return true
+  try {
+    const marker = join(dirname(skill.source.path), '.parkth1026-pstack-orca.json')
+    const data = JSON.parse(readFileSync(marker, 'utf8'))
+    return data.owner === 'parkth1026/pstack-orca' && data.skill === skill.name
+  } catch {
+    return false
+  }
+}
 
 function inspect(env) {
   const data = JSON.parse(
@@ -18,19 +30,14 @@ function inspect(env) {
     (s) => s.source.plugin_name !== 'pstack' && (names.has(s.name) || /^pstack-(tdd|teach|unslop)$/.test(s.name)),
   )
   const agents = data.agents.filter((a) => /(?:^|:)(?:pstack-)?(?:poteto-agent|comment-sicko)$/.test(a.name))
-  const independent = new Set(['tdd', 'teach', 'unslop'])
-  const port = data.skills.filter(
-    (s) =>
-      s.source.plugin_name === 'pstack-orca' ||
-      /[\\/]\.(parkth1026-)?pstack-orca[\\/]/i.test(s.source.path ?? '') ||
-      (s.source.plugin_name !== 'pstack' && !independent.has(s.name) && names.has(s.name)),
-  )
+  const port = data.skills.filter(s => s.source.plugin_name !== 'pstack' && managed(s))
   return {
     path: plugin.path,
     skills: skills.length,
     collisions: skills.filter((s) => s.collidesWith).length,
     externalSkills: other.map((s) => s.name),
-    portOrUnknown: port.map((s) => s.name),
+    managedByPort: port.map((s) => s.name),
+    otherOrUnknown: other.filter(s => !port.includes(s)).map(s => ({ name: s.name, path: s.source.path })),
     ruleLoaded: data.projectInstructions?.some((r) =>
       /[\\/]\.cursor[\\/]rules[\\/]pstack-models\.mdc$/i.test(r.path),
     ),
@@ -50,7 +57,7 @@ try {
       result.skills !== current.skills ||
       result.path !== current.path ||
       result.collisions ||
-      result.portOrUnknown.length ||
+      result.managedByPort.length ||
       result.externalSkills.length ||
       result.roles.length !== 2 ||
       result.roles.some((name) => !name.startsWith('pstack:'))
