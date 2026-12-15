@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readdirSync, readFileSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, parse, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { claudeStartup, pluginId } from '../claude-settings.mjs'
@@ -24,9 +24,15 @@ function reader(home, blockers) {
   const contents = new WeakMap()
   function inspect(path, expected = 'file') {
     try {
-      const full = join(home, path)
-      let current = parse(full).root
-      for (const part of full.slice(current.length).split(sep)) {
+      const homeStat = lstatSync(home)
+      if (homeStat.isSymbolicLink()) return issue('link')
+      if (!homeStat.isDirectory()) return issue('invalid-parent')
+      const full = resolve(home, path)
+      const rel = relative(home, full)
+      if (rel.startsWith('..') || isAbsolute(rel)) return issue('invalid-path')
+      if (rel === '') return expected === 'file' ? issue('not-file') : { kind: 'directory' }
+      let current = home
+      for (const part of rel.split(sep)) {
         current = join(current, part)
         const stat = lstatSync(current)
         if (stat.isSymbolicLink()) {
@@ -236,7 +242,18 @@ export function auditLegacy({ home = homedir() } = {}) {
     grok, claudeRegistrations, externalLinks, blockers: [...blockers] }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isEntry(url) {
+  try {
+    return (
+      Boolean(process.argv[1]) &&
+      relative(realpathSync(resolve(process.argv[1])), realpathSync(fileURLToPath(url))) === ''
+    )
+  } catch {
+    return false
+  }
+}
+
+if (isEntry(import.meta.url)) {
   try {
     const { values } = parseArgs({ options: { home: { type: 'string' }, json: { type: 'boolean' } } })
     if (values.home === '') throw new Error()

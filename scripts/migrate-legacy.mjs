@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -47,12 +47,13 @@ function exportBaseline(dir) {
 }
 
 export async function legacyFixture(home) {
-  const rel = relative(tmpdir(), home)
+  home = resolve(home)
+  const validRel = (base) => {
+    const rel = relative(base, home)
+    return Boolean(rel) && !rel.startsWith('..') && !rel.includes(sep) && rel.startsWith('pstack-cutover-')
+  }
   if (
-    !rel ||
-    rel.startsWith('..') ||
-    rel.includes(sep) ||
-    !rel.startsWith('pstack-cutover-') ||
+    (!validRel(resolve(tmpdir())) && !validRel(realpathSync(tmpdir()))) ||
     checkDir(home) !== 'dir' ||
     readdirSync(home).length
   )
@@ -229,7 +230,15 @@ export async function migrate(home, mode = 'preview') {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === here) {
+function isEntry(path) {
+  try {
+    return Boolean(process.argv[1]) && relative(realpathSync(resolve(process.argv[1])), realpathSync(path)) === ''
+  } catch {
+    return false
+  }
+}
+
+if (isEntry(here)) {
   try {
     const { values } = parseArgs({
       options: { home: { type: 'string' }, apply: { type: 'boolean' }, rollback: { type: 'boolean' } },

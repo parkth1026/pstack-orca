@@ -11,6 +11,9 @@ All notable changes to `pstack-orca` are documented in this file.
   - `/recall`, `/reflect`, `/automate-me`, and `session-pickup` allow reading verified current-workspace transcripts (`orca orchestration worker-read`, current-worktree `orca worktree ps` / `orca agent read` excluding `grok`/`cursor`, and `cwd`-verified `~/.claude/projects/<slug>/*.jsonl` in `claude-native`) while keeping cross-project session stores off-limits.
   - `/setup-pstack` checks `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/` once after saving/checking settings and mentions `/create-verification-skill` when absent.
   - `adapter/isolation.mjs` `outputRestricted` and `isWorkspaceAgentPath` compiler guards reject `.pstack-orca/` and non-skill agent paths in `tree/`.
+- **Cross-platform CI & macOS OS mount symlink compatibility**:
+  - Allowed trusted OS root mount symlink ancestors (`/var`, `/tmp`, `/etc`, `TMPDIR`, and `dirname(homedir())`) in `runtime/integrity.mjs`, `runtime/check.mjs`, `runtime/models.mjs`, `scripts/legacy-audit.mjs`, and `scripts/migrate-legacy.mjs` while preserving strict symlink/junction rejection at and inside `home`.
+  - Set `fetch-depth: 0` in `.github/workflows/ci.yml` so historical baseline objects required by `test/migration.test.mjs` are available in GitHub Actions pull-request runs.
 
 ## [0.5.0] - 2026-12-15
 

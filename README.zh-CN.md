@@ -133,7 +133,7 @@ $poteto-mode 使用 Arena 为重试去重函数生成两份实现：Codex 和 Cl
 ## 开发与贡献
 
 ```bash
-# 运行全量单元测试（96 项，Node >= 22）
+# 运行全量单元测试（100 项，Node >= 22）
 node --test test/*.test.mjs
 
 # 校验插件清单与发布条目

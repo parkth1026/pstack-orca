@@ -133,7 +133,7 @@ $poteto-mode Use Arena to build two implementations of the retry deduplicator wi
 ## Development & Contributing
 
 ```bash
-# Run the full unit test suite (96 tests, Node >= 22)
+# Run the full unit test suite (100 tests, Node >= 22)
 node --test test/*.test.mjs
 
 # Validate plugin manifest and release entry
