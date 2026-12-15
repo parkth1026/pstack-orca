@@ -2,6 +2,17 @@
 
 All notable changes to `pstack-orca` are documented in this file.
 
+## [0.6.0] - 2026-12-15
+
+### Added
+- [Orca agent compatibility](./docs/orca-agents.md) covers 47 IDs in Orca 1.4.310. Five profiles receive native skills and roles. Another 42 can use a verified file entry inside Orca. Portable agents need file access, Node.js and the Orca CLI.
+- The status view shows the portable entry path for each registered agent. Profiles can share one file. Removing one registration keeps the file while other agents still need it.
+- The [English](./README.md) and [Chinese](./README.zh-CN.md) guides include a [runnable notification example](./examples/notification-retry/), a review diagram and troubleshooting steps.
+
+### Changed
+- ZCode can now run workers using its default model. Seven agents support explicit model selection when the live catalog accepts the model. The other 40 use their configured defaults and cannot judge Arena.
+- After updating, open a new chat and check **pstack** in the status bar. Registration checks verify files. Actual execution depends on the installed agents, permissions and model availability.
+
 ## [0.5.1] - 2026-12-15
 
 ### Fixed

@@ -1,0 +1,73 @@
+# Agent and model reference
+
+[Home](../README.md) · [简体中文](./reference.zh-CN.md) · [Setup workflow](../tree/skills/setup-pstack/SKILL.md)
+
+## Agent support
+
+The plugin installs skill entries and the `poteto-agent` and `comment-sicko` roles for five native profiles. In Orca, run setup once and review the proposed routes. The table describes what happens when you use the same profile **outside Orca**.
+
+| Agent | Skills and roles | Standalone behavior |
+| --- | --- | --- |
+| Codex | `$CODEX_HOME/skills` and `$CODEX_HOME/agents`. The default home is `~/.codex`. | `codex-native` |
+| Claude Code | `~/.claude/skills` and `~/.claude/agents` | `claude-native` |
+| Antigravity CLI | `~/.gemini/antigravity-cli/skills` and `~/.gemini/config/agents`. Run `agy agents` first. | `antigravity-native` |
+| OMP (oh-my-pi) | `~/.omp/agent/skills` and `~/.omp/agent/agents` | `catalog` requires Orca's model catalog |
+| ZCode | `~/.zcode/skills` and `~/.zcode/agents` | `catalog` requires Orca's model catalog |
+
+The three `*-native` modes inherit the current session's model and effort. They skip Orca setup, review locally and cannot run Arena. Inside Orca, the five profiles allow automatic discovery of `poteto-mode`, `interrogate` and `poteto-help`. Call the remaining skills by name.
+
+Since v0.6.0, [42 additional Orca agent IDs](./orca-agents.md) use explicit file entries. ZCode can run workers with the host default. Codex, Claude Code, Antigravity CLI, OMP, Copilot, Muse and Pi support explicit models if the catalog validates the choice. The other 40 use defaults and cannot judge Arena.
+
+## How Orca chooses agents
+
+Use `$setup-pstack` in Codex or `/setup-pstack` in other native profiles. Check the preview before confirming. Repeat setup to check saved routes. If a role becomes unavailable, restore that agent or choose a replacement under **Customize**. Other valid routes can continue.
+
+| Role | Recommended configuration |
+| --- | --- |
+| Features, refactors, fixes, performance work, hillclimbing, writing and swarm workers | `inherit-parent` follows the active agent when eligible. |
+| `interrogate reviewers` | With multiple eligible agents, `peer-1` and `peer-2` prefer other agents from Codex, Claude Code and Antigravity CLI. Other eligible agents come next, then the active agent. With only one eligible agent, setup recommends a single reviewer. |
+| `arena runners` | Two candidate implementations in separate worktrees. One agent can fill both slots. |
+| `arena cross-judge pool` | One judge from an ordered list. Arena needs an explicit model from a known vendor different from the lead agent's vendor. If the lead vendor is unknown or no judge qualifies, Arena stops before launching candidates. |
+
+Selecting a different agent does not guarantee a different model vendor. [Interrogate](../tree/skills/interrogate/SKILL.md) verifies findings by rerunning commands. [Arena](../tree/skills/arena/SKILL.md) compares alternatives against a rubric and retests the combined result.
+
+## Models and cost
+
+For day-to-day changes, use Orca **Settings → Agents** or the agent CLI. When the plugin passes only an agent ID, Orca uses that agent's defaults. These can differ from the current chat. The plugin omits both `--model` and `--effort` in this case.
+
+Use **Change budget** in setup to scale explicitly configured reasoning effort. A budget is an effort ceiling. It does not cap token usage, spending or the number of agents.
+
+| Budget | Lead tasks and judge | Parallel workers and reviewers |
+| --- | --- | --- |
+| `small` | `medium` | `low` |
+| `medium` (default) | `high` | `medium` |
+| `large` | `xhigh` | `high` |
+
+[Model routing](../runtime/models.mjs) checks explicit model IDs and catalog defaults marked `isDefault` for restricted names (`grok`, `cursor`, `xai`). With a host default, the final selection belongs to Orca or the CLI.
+
+## What the plugin writes
+
+- **Installation.** A local Node.js worker stores the bundle under `~/.parkth1026-pstack-orca/releases/<sha256>/`. It checks the release and managed entries before use. The installer skips conflicting user files. Check the entry source if a project skill has the same name.
+- **Configuration.** Setup manages `~/.parkth1026-pstack-orca/config/pstack-models.md`. Use setup to change it. The first run can read compatible rules from `~/.cursor/rules/pstack-models.mdc` and `~/.claude/rules/pstack-models.md`. References such as `@cursor` and `@claude` follow later edits. The plugin does not write those official rules.
+- **Your repository.** Creating project skills can write files to `.agents/skills/` and forwarding files to `.claude/skills/`. Existing `.cursor/skills/` entries are also discoverable. Some workflows write `decisions.tsv` or `.audit/`. Review these files before sharing them.
+- **Delegation.** Reviewers can receive your uncommitted changes in separate worktrees. Check the configured agents and their data policies before sharing private code. Review instructions ask workers to leave the code unchanged. Inspect the working tree after a run.
+
+See the [Orca adapter](../tree/docs/harness/orca.md) for worker checks, project boundaries and how Cursor-specific features map to Orca worktrees, GitHub CLI and browser tools.
+
+## Troubleshooting
+
+| Symptom | Next step |
+| --- | --- |
+| `approval_required` with exit code 3 | Check the proposed permissions, version and repository. Run the exact approval command Orca printed if you accept. |
+| Missing skills or roles | Open **pstack: Show installed skills and native roles**. Check for a missing profile, modified entry, or name conflict. Preserve your own files. After resolving the conflict, run **pstack: Install or update skills for my agents** and open a new chat. |
+| A reviewer did not start | Run setup again. Check the available agents, selected model and worker result. The status bar verifies files only. |
+| Arena has no eligible judge | Configure a model with a known vendor different from the lead's. You can still use ordinary tasks or review. |
+| Updating or uninstalling the wrong instance | Run `orca plugin list --json` and match `pluginKey` to the installation source. A folder install can have a different key from a Git install. |
+
+## Updating and removing the plugin
+
+Update in **Settings → Plugins**, or replace `<pluginKey>` with the value from the list command and run `orca plugin update <pluginKey>`. Open a fresh chat.
+
+To uninstall, first run **pstack: Remove skills from my agents** in Orca. Then run `orca plugin uninstall <pluginKey>`. Removal keeps your settings and user-owned skills.
+
+[Development and contribution guide](../CONTRIBUTING.md) · [Report a problem with this port](https://github.com/parkth1026/pstack-orca/issues)

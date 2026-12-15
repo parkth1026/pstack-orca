@@ -8,7 +8,7 @@ This port recognizes the 47 IDs in the [Orca v1.4.310 agent catalog](https://git
 
 | Installation | Agent IDs | How to start |
 | --- | --- | --- |
-| 5 native profiles | `codex`, `claude`, `antigravity`, `omp`, `zcode` | Initialize the profile first. Use the [native commands](../README.md#4-run-setup-once--start-a-task). |
+| 5 native profiles | `codex`, `claude`, `antigravity`, `omp`, `zcode` | Initialize the profile first. Use the [native commands](../README.md#install). |
 | 31 shared profiles | `gemini`, `droid`, `muse`, `autohand`, `goose`, `crush`, `command-code`, `mistral-vibe`, `qwen-code`, `rovo`, `openclaw`, `devin`, `opencode`, `pi`, `amp`, `kilo`, `cline`, `kimi`, `copilot`, `opencode2`, `mimo-code`, `minimax-code`, `prime-agent`, `qoder`, `qoder-cn`, `codebuff`, `freebuff`, `ante`, `jcode`, `dsh`, `reasonix` | Read `~/.agents/skills/pstack-orca/SKILL.md` in Orca. |
 | 6 separate profiles | `continue`, `trae`, `aug`, `codebuddy`, `kiro`, `openclaude` | Read `skills/pstack-orca/SKILL.md` under the existing profile. The default directories are `~/.continue`, `~/.trae-cn`, `~/.augment`, `~/.codebuddy`, `~/.kiro` and `~/.openclaude`, respectively. |
 | 5 private entries | `cursor`, `grok`, `aider`, `hermes`, `claude-agent-teams` | Read `~/.parkth1026-pstack-orca/skills/pstack-orca/SKILL.md` in Orca. |

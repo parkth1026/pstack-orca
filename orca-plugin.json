@@ -3,7 +3,7 @@
   "execution": "trusted-worker",
   "id": "parkth1026-pstack-orca",
   "name": "pstack for Orca",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Run pstack workflows in Orca. Coordinate coding, testing and cross-agent review with native skills or a portable pstack-orca entry.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",
