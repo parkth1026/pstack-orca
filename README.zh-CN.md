@@ -116,7 +116,7 @@ $poteto-mode 使用 Arena 为重试去重函数生成两份实现：Codex 和 Cl
 
 - 五端统一仅暴露 **3 个自动发现入口**（`poteto-mode`、`interrogate`、`poteto-help`），其余 58 个技能保持手动调用（Codex 同步写入 `agents/openai.yaml`），避免撑爆上下文窗口。
 - Cursor 专属服务（Automations、Bugbot、Cloud Agents）已自动映射为 Orca 原生能力（`new-child` 子工作树、`gh` CLI、Orca 内置浏览器/终端）或以单行提示跳过。
-- **与官方 pstack 无缝共享项目资产**：项目级验证与工作流技能默认写入 `<repo>/.agents/skills/`（独立 `claude-native` 模式写入 `<repo>/.claude/skills/`），并同时兼容检索 `.agents/skills/`、`.claude/skills/` 与 `.cursor/skills/`；决策账本与运行恢复文件沿用原版根目录 `decisions.tsv` 与 `.audit/`，在同一仓库切换 Orca 与官方 Grok / Cursor `pstack` 时完全互通。
+- **与官方 pstack 无缝共享项目资产**：在全部宿主与运行模式（含独立 `claude-native`）下，项目级验证与工作流技能统一将完整文件写入 `<repo>/.agents/skills/`，并在 `<repo>/.claude/skills/<name>/SKILL.md` 写入普通文件格式的委派存根（无符号链接）。已有项目技能同时兼容检索 `.agents/skills/`、`.claude/skills/` 与 `.cursor/skills/`。决策账本与运行恢复文件沿用项目根目录 `decisions.tsv` 与 `.audit/`，在同一仓库切换 Orca 与官方 Grok / Cursor `pstack` 时直接互通。
 
 ---
 

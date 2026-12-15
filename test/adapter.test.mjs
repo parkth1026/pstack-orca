@@ -90,37 +90,68 @@ test('project skills use the roots every host scans, never a private project dir
   }
   const skill = (name) => tree('skills/' + name + '/SKILL.md')
   assert.match(skill('create-verification-skill'), /Write `\.agents\/skills\/verify-<app>\/SKILL\.md`/)
-  assert.match(tree('docs/guide/06-verify-and-ship.md'), /It writes `\.agents\/skills\/verify-<app>\/`/)
+  assert.match(skill('create-verification-skill'), /Create `\.agents\/skills\/verify-<app>\/features\/README\.md`/)
+  assert.match(skill('create-verification-skill'), /`\.claude\/skills\/verify-<app>\/SKILL\.md` pointing to `\.agents\/skills\/verify-<app>\/SKILL\.md` and `\.agents\/skills\/verify-<app>\/`/)
   assert.match(skill('create-formal-verification-skill'), /project-local skill in `\.agents\/skills\/<name>\/SKILL\.md`/)
+  assert.match(skill('create-formal-verification-skill'), /`\.claude\/skills\/<name>\/SKILL\.md` pointing to `\.agents\/skills\/<name>\/SKILL\.md` and `\.agents\/skills\/<name>\/`/)
+  assert.match(skill('automate-me'), /Look recursively in `\.agents\/skills\/`, `\.claude\/skills\/` and `\.cursor\/skills\/` for `\*-mode\/SKILL\.md`/)
+  assert.match(skill('automate-me'), /use `\.agents\/skills\/<handle>\/<handle>-mode\/SKILL\.md`.*default to `\.agents\/skills\/<handle>-mode\/SKILL\.md` in the project/)
+  assert.match(skill('automate-me'), /`\.claude\/skills\/<handle>-mode\/SKILL\.md` pointing to that canonical `\.agents\/skills\/`/)
+  assert.doesNotMatch(skill('automate-me'), /standalone Claude Code|or `\.claude\/skills\/<handle>-mode\/SKILL\.md`/)
+  for (const name of ['create-verification-skill', 'create-formal-verification-skill', 'automate-me']) {
+    const body = skill(name)
+    assert.match(body, /plain UTF-8 regular file without symlinks, junctions, or hard links/, name)
+    assert.match(body, /`name`, `description`, and any `disable-model-invocation: true`/, name)
+    assert.match(body, /two-sentence delegating body.*reading the canonical `SKILL\.md` under `\.agents\/skills\/` from the repository root in full.*resolving.*`features\/`, `scripts\/`, and `references\/`.*canonical `\.agents\/skills\/` directory/, name)
+  }
+
   assert.match(skill('maintain-verification-skill'), /usually `\.agents\/skills\/verify-\*\/`, `\.claude\/skills\/verify-\*\/`, or `\.cursor\/skills\/verify-\*\/`/)
   assert.match(skill('maintain-formal-verification-skill'), /search `\.agents\/skills\/`, `\.claude\/skills\/` and `\.cursor\/skills\/` in this project for a project skill/)
+  for (const [label, section] of [
+    ['maintain-verification-skill', skill('maintain-verification-skill')],
+    ['maintain-formal-verification-skill', skill('maintain-formal-verification-skill')],
+    ['automate-me step 0', skill('automate-me').split('### 1.')[0]],
+    ['reflect', skill('reflect')],
+  ]) {
+    assert.match(section, /Treat a `\.claude\/skills\/` delegating stub and its canonical `\.agents\/skills\/` target as one skill\./, label)
+    assert.match(section, /Edit the canonical `\.agents\/skills\/` skill.*sync the `\.claude\/skills\/` stub frontmatter when frontmatter changes\./, label)
+  }
+
   for (const path of ['skills/no-prose/SKILL.md', 'docs/guide/09-make-it-yours.md']) {
     assert.match(tree(path), /`\.agents\/skills\/\*\*`, `\.claude\/skills\/\*\*`, `\.cursor\/skills\/\*\*`/)
   }
-  assert.match(skill('automate-me'), /Look recursively in `\.agents\/skills\/`, `\.claude\/skills\/` and `\.cursor\/skills\/` for `\*-mode\/SKILL\.md`/)
-  assert.match(skill('automate-me'), /use `\.agents\/skills\/<handle>\/<handle>-mode\/SKILL\.md`.*default to `\.agents\/skills\/<handle>-mode\/SKILL\.md` in the project \(or `\.claude\/skills\/<handle>-mode\/SKILL\.md` in standalone Claude Code\)/)
-  assert.match(tree('docs/guide/09-make-it-yours.md'), /drafts `\.agents\/skills\/<your-name>-mode\/SKILL\.md`/)
+  assert.match(tree('docs/guide/06-verify-and-ship.md'), /It writes `\.agents\/skills\/verify-<app>\/` and a delegating stub at `\.claude\/skills\/verify-<app>\/SKILL\.md`/)
+  assert.match(tree('docs/guide/06-verify-and-ship.md'), /project-local skill in `\.agents\/skills\/<name>\/SKILL\.md` with a delegating stub at `\.claude\/skills\/<name>\/SKILL\.md`/)
+  assert.match(tree('docs/guide/09-make-it-yours.md'), /drafts the canonical skill at `\.agents\/skills\/<your-name>-mode\/SKILL\.md` with a delegating stub at `\.claude\/skills\/<your-name>-mode\/SKILL\.md`/)
 
   const orca = adapter('orca')
-  assert.match(orca, /Write a new project skill to `\.agents\/skills\/<name>\/SKILL\.md`/)
-  assert.match(orca, /also sync `\.claude\/skills\/<name>\/SKILL\.md`/)
   assert.match(orca, /`control-ui`.*`verify-<app>` under `\.agents\/skills\/`, `\.claude\/skills\/` or `\.cursor\/skills\/`/)
   assert.match(orca, /`control-cli`.*verification skill under `\.agents\/skills\/`, `\.claude\/skills\/` or `\.cursor\/skills\/`/)
-  for (const host of ['codex', 'antigravity']) {
-    assert.match(adapter(host), /Write new project skills under `\.agents\/skills\/<name>\/SKILL\.md`.*locate existing ones under `\.agents\/skills\/`, `\.claude\/skills\/` or `\.cursor\/skills\/`/)
+  for (const host of HOSTS) {
+    const body = adapter(host)
+    assert.match(body, /Write new project skills to `\.agents\/skills\/<name>\/SKILL\.md` at the current project root as the canonical skill directory/, host)
+    assert.match(body, /plain UTF-8 regular-file delegating stub to `\.claude\/skills\/<name>\/SKILL\.md` without symlinks, junctions, or hard links/, host)
+    assert.match(body, /`name`, `description`, and any `disable-model-invocation: true`.*stub YAML frontmatter/, host)
+    assert.match(body, /two-sentence.*reading `\.agents\/skills\/<name>\/SKILL\.md` from the repository root in full.*resolving `features\/`, `scripts\/`, and `references\/` from `\.agents\/skills\/<name>\/`/, host)
+    assert.match(body, /Locate existing project skills under `\.agents\/skills\/`, `\.claude\/skills\/`, or `\.cursor\/skills\/`\./, host)
+    assert.doesNotMatch(body, /Write new project skills under `\.claude\/skills\/<name>\/SKILL\.md`|when native Claude Code slash discovery is needed/, host)
   }
-  assert.match(adapter('claude'), /Write new project skills under `\.claude\/skills\/<name>\/SKILL\.md`.*locate existing ones under `\.claude\/skills\/`, `\.agents\/skills\/` or `\.cursor\/skills\/`/)
+  assert.match(adapter('codex'), /Never modify the installed release or host configuration\./)
+  assert.doesNotMatch(adapter('codex'), /other agents' files/)
 })
 
 test('project skills are edited in place after approval and never shadow a bundled skill', () => {
   const reflect = tree('skills/reflect/SKILL.md')
   assert.match(reflect, /existing project skill under `\.agents\/skills\/<skill>\/`, `\.claude\/skills\/<skill>\/` or `\.cursor\/skills\/<skill>\/` is edited in place after approval/)
-  assert.match(reflect, /distinct project-specific name under `\.agents\/skills\/`/)
+  assert.match(reflect, /distinct project-specific name under `\.agents\/skills\/` with its matching `\.claude\/skills\/` delegating stub/)
   assert.doesNotMatch(reflect, /Copy a release skill/)
-  for (const host of ['orca', 'codex', 'antigravity']) {
-    assert.match(adapter(host), /Never modify a bundled pstack skill.*distinct project-specific name under `\.agents\/skills\/`/)
+  for (const host of HOSTS) {
+    const body = adapter(host)
+    assert.match(body, /Treat a `\.claude\/skills\/` delegating stub and its `\.agents\/skills\/` target as one skill\./, host)
+    assert.match(body, /Edit the canonical project skill in place only after approval, and keep the `\.claude\/skills\/` stub frontmatter synced when frontmatter changes\./, host)
+    assert.match(body, /Never modify a bundled pstack skill.*distinct project-specific name under `\.agents\/skills\/` with its matching `\.claude\/skills\/` delegating stub/, host)
+    assert.doesNotMatch(body, /distinct project-specific name under `\.claude\/skills\/`/, host)
   }
-  assert.match(adapter('claude'), /Never modify a bundled pstack skill.*distinct project-specific name under `\.claude\/skills\/`/)
 })
 
 test('decision trail and run notes stay in the current project root', () => {

@@ -116,7 +116,7 @@ $poteto-mode Use Arena to build two implementations of the retry deduplicator wi
 
 - Only **3 entrypoints** (`poteto-mode`, `interrogate`, `poteto-help`) are exposed for implicit discovery; the remaining 58 skills stay manual (with `agents/openai.yaml` policies for Codex) to keep context windows lean.
 - Cursor-only features (Cursor Automations, Bugbot, Cursor Cloud Agents) are mapped to Orca equivalents (`new-child` worktrees, `gh` CLI, Orca browser/terminal) or skipped with an explicit one-line note.
-- **Shared Project Artifacts with Official pstack**: Project-local verification and mode skills write to `<repo>/.agents/skills/` (`<repo>/.claude/skills/` in standalone `claude-native`) and resolve across `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/`; decision trails and run notes use `decisions.tsv` and `.audit/` at the project root, interoperating seamlessly when switching between Orca and official Grok/Cursor `pstack`.
+- **Shared Project Artifacts with Official pstack**: Project-local verification and mode skills write canonical files to `<repo>/.agents/skills/` and a plain-file delegating stub to `<repo>/.claude/skills/<name>/SKILL.md` across all hosts, including standalone `claude-native`. Existing project skills resolve across `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/`. Decision trails and run notes use `decisions.tsv` and `.audit/` at the project root so the repository interoperates between Orca and official Grok/Cursor `pstack`.
 
 ---
 

@@ -9,6 +9,8 @@ const catalog = 'In `orca` or `catalog` mode run ' + read + ' for this role. Bef
 const dispatch = native + ' follow the verified adapter, check the native role and inherit the parent model and effort. Skip all catalog instructions. ' + catalog;
 const review = 'For a plain review, stay read-only and local. Skip no-comments and all editing steps. Respect the requested scope. Report findings with file, line, evidence and impact, or say no verified findings. Do not start Arena, require another vendor or simulate reviewers.';
 const history = "Use only this workspace's transcripts: those the user supplied, the current session, or the sources the adapter names for the verified mode. Never read another project's transcripts or search across projects.";
+const stub = 'Write the stub as a plain UTF-8 regular file without symlinks, junctions, or hard links. Copy `name`, `description`, and any `disable-model-invocation: true` field from the canonical YAML frontmatter so the stub frontmatter matches. Write a two-sentence delegating body that instructs reading the canonical `SKILL.md` under `.agents/skills/` from the repository root in full and resolving `features/`, `scripts/`, and `references/` relative to that canonical `.agents/skills/` directory.';
+const dedupe = 'Treat a `.claude/skills/` delegating stub and its canonical `.agents/skills/` target as one skill. Edit the canonical `.agents/skills/` skill in place and sync the `.claude/skills/` stub frontmatter when frontmatter changes.';
 const install = 'Enable the pstack Orca plugin (or run **pstack: Install or update skills for my agents**). Open a new Orca chat. Codex uses `$poteto-mode`; Claude Code, Antigravity CLI, OMP and ZCode use `/poteto-mode`.';
 const config = 'In Orca run `/setup-pstack` once (`$setup-pstack` in Codex). Review the recommended budget and grouped roles, or customize them. Repeat to check existing settings without rewriting them. Run setup before the first dispatch. If a shared role becomes unavailable, stop only that role.';
 const setup = readFileSync(new URL('./setup-pstack.md', import.meta.url), 'utf8').trimEnd();
@@ -67,28 +69,30 @@ const rules = {
   ],
   'skills/automate-me/SKILL.md': [
     [/^Look recursively for `\.cursor\/skills\/\*\*\/\*-mode\/SKILL\.md` and `~\/\.cursor\/skills\/\*-mode\/SKILL\.md` matching/m, 'Look recursively in `.agents/skills/`, `.claude/skills/` and `.cursor/skills/` for `*-mode/SKILL.md` matching'],
-    ['(`.cursor/skills/<handle>/`)', '(such as `.agents/skills/<handle>/`)'],
-    [/^- Path: preserve an existing mode skill's category\..*$/m, "- Path: preserve an existing mode skill's category. For a new mode, use `.agents/skills/<handle>/<handle>-mode/SKILL.md` when the repo has an established personal category for that handle. Otherwise default to `.agents/skills/<handle>-mode/SKILL.md` in the project (or `.claude/skills/<handle>-mode/SKILL.md` in standalone Claude Code)."],
+    ['(`.cursor/skills/<handle>/`), not only at the top level.', '(such as `.agents/skills/<handle>/`), not only at the top level. ' + dedupe],
+    [/^- Path: preserve an existing mode skill's category\..*$/m, "- Path: preserve an existing mode skill's category under `.agents/skills/`. For a new mode, use `.agents/skills/<handle>/<handle>-mode/SKILL.md` when the repo has an established personal category for that handle, or default to `.agents/skills/<handle>-mode/SKILL.md` in the project. Also write `.claude/skills/<handle>-mode/SKILL.md` pointing to that canonical `.agents/skills/` skill file and directory. " + stub],
     [/^Locate the active workspace's transcripts.*$/m, history],
-    [/Cursor's built-in `create-skill`/g, 'the adapter’s `create-skill` guidance'],
+    [/Cursor's built-in `create-skill`/g, "the adapter's `create-skill` guidance"],
   ],
   'skills/reflect/SKILL.md': [
     ['Read the whole transcript.', history + ' Read the whole current transcript.'],
-    [/^Never edit a skill under .*$/m, "Before approval show the destination in this project: an existing project skill under `.agents/skills/<skill>/`, `.claude/skills/<skill>/` or `.cursor/skills/<skill>/` is edited in place after approval. Never modify a bundled pstack skill in the release, write one to a user-level skill directory, or copy one into a project skill directory under its bundled name. A project customization of a bundled skill uses a distinct project-specific name under `.agents/skills/`. Never overwrite an unrelated skill, open a PR or push."],
+    [/^Never edit a skill under .*$/m, "Before approval show the destination in this project: an existing project skill under `.agents/skills/<skill>/`, `.claude/skills/<skill>/` or `.cursor/skills/<skill>/` is edited in place after approval. " + dedupe + " Never modify a bundled pstack skill in the release, write one to a user-level skill directory, or copy one into a project skill directory under its bundled name. A project customization of a bundled skill uses a distinct project-specific name under `.agents/skills/` with its matching `.claude/skills/` delegating stub. Never overwrite an unrelated skill, open a PR or push."],
   ],
   'skills/create-formal-verification-skill/SKILL.md': [
     ['Write a project-local skill with', 'Write a project-local skill in `.agents/skills/<name>/SKILL.md` with'],
+    ['leave no placeholders.', 'leave no placeholders. Also write `.claude/skills/<name>/SKILL.md` pointing to `.agents/skills/<name>/SKILL.md` and `.agents/skills/<name>/`. ' + stub],
   ],
   'skills/create-verification-skill/SKILL.md': [
     ['(`.cursor/skills/verify-<app>/`)', '(`.agents/skills/verify-<app>/`)'],
     ['Write `.cursor/skills/verify-<app>/SKILL.md`', 'Write `.agents/skills/verify-<app>/SKILL.md`'],
+    [/^## 3\. Seed the feature map/m, 'Also write `.claude/skills/verify-<app>/SKILL.md` pointing to `.agents/skills/verify-<app>/SKILL.md` and `.agents/skills/verify-<app>/`. ' + stub + '\n\n## 3. Seed the feature map'],
     ['Create `.cursor/skills/verify-<app>/features/README.md`', 'Create `.agents/skills/verify-<app>/features/README.md`'],
   ],
   'skills/maintain-verification-skill/SKILL.md': [
-    ['(usually `.cursor/skills/verify-*/`)', '(usually `.agents/skills/verify-*/`, `.claude/skills/verify-*/`, or `.cursor/skills/verify-*/`)'],
+    ['(usually `.cursor/skills/verify-*/`).', '(usually `.agents/skills/verify-*/`, `.claude/skills/verify-*/`, or `.cursor/skills/verify-*/`). ' + dedupe],
   ],
   'skills/maintain-formal-verification-skill/SKILL.md': [
-    ['find it by what it does:', 'search `.agents/skills/`, `.claude/skills/` and `.cursor/skills/` in this project for'],
+    ['find it by what it does: a project skill that runs a model checker, a prover, or another verifier against named code.', 'search `.agents/skills/`, `.claude/skills/` and `.cursor/skills/` in this project for a project skill that runs a model checker, a prover, or another verifier against named code. ' + dedupe],
   ],
   'skills/no-prose/SKILL.md': [
     ['`.cursor/rules/**`, `.cursor/skills/**`', '`.agents/skills/**`, `.claude/skills/**`, `.cursor/skills/**`'],
@@ -126,11 +130,12 @@ const rules = {
     [/^From here you can type normal follow-ups\..*$/m, 'Use the same command again in a new chat.'],
   ],
   'docs/guide/06-verify-and-ship.md': [
-    ['It writes `.cursor/skills/verify-<app>/`', 'It writes `.agents/skills/verify-<app>/`'],
+    ['It writes `.cursor/skills/verify-<app>/`, agent-facing instructions', 'It writes `.agents/skills/verify-<app>/` and a delegating stub at `.claude/skills/verify-<app>/SKILL.md`. The canonical directory holds agent-facing instructions'],
+    ['It writes a project-local skill that tells', 'It writes a project-local skill in `.agents/skills/<name>/SKILL.md` with a delegating stub at `.claude/skills/<name>/SKILL.md`. The skill tells'],
   ],
   'docs/guide/07-overnight.md': [[/Point an agent at its .*?to set it up\./, 'This upstream automation is unavailable in this release.']],
   'docs/guide/09-make-it-yours.md': [
-    ['It drafts `.cursor/skills/<your-name>-mode/SKILL.md` through Cursor\'s built-in `create-skill` flow', 'It drafts `.agents/skills/<your-name>-mode/SKILL.md` in this project'],
+    ['It drafts `.cursor/skills/<your-name>-mode/SKILL.md` through Cursor\'s built-in `create-skill` flow', 'It drafts the canonical skill at `.agents/skills/<your-name>-mode/SKILL.md` with a delegating stub at `.claude/skills/<your-name>-mode/SKILL.md`'],
     ['`.cursor/rules/**`, `.cursor/skills/**`', '`.agents/skills/**`, `.claude/skills/**`, `.cursor/skills/**`']],
 };
 

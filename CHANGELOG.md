@@ -6,11 +6,11 @@ All notable changes to `pstack-orca` are documented in this file.
 
 ### Fixed
 - **Upstream project-directory & ledger alignment (#9)**: Eliminated private `.pstack-orca/` project directories so project artifacts interoperate directly with official Grok/Cursor `pstack`:
-  - Project verification and workflow skills (`create-verification-skill`, `create-formal-verification-skill`, `automate-me`, `authoring-a-skill`) now write to `<repo>/.agents/skills/<name>/SKILL.md` (`<repo>/.claude/skills/<name>/SKILL.md` in `claude-native`), and locate existing skills across `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/`.
+  - Project verification and workflow skills (`create-verification-skill`, `create-formal-verification-skill`, `automate-me`, `authoring-a-skill`) now write canonical files to `<repo>/.agents/skills/<name>/SKILL.md` with a plain-file delegating stub at `<repo>/.claude/skills/<name>/SKILL.md` across all hosts, including standalone `claude-native`. Maintenance and lookup skills deduplicate the stub against its canonical `.agents/skills/` target and locate existing skills across `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/`.
   - `/show-me-your-work`, `pause-safely`, and `autopilot-full` restore upstream `decisions.tsv` and `.audit/` paths at the project root instead of `.pstack-orca/runs/<host>/<release>/`.
-  - `/recall`, `/reflect`, `/automate-me`, and `session-pickup` allow reading verified current-workspace transcripts (`orca orchestration worker-read`, current-worktree `orca worktree ps` / `orca agent read` excluding `grok`/`cursor`, and `~/.claude/projects/<slug>/*.jsonl` in `claude-native`) while keeping cross-project session stores off-limits.
+  - `/recall`, `/reflect`, `/automate-me`, and `session-pickup` allow reading verified current-workspace transcripts (`orca orchestration worker-read`, current-worktree `orca worktree ps` / `orca agent read` excluding `grok`/`cursor`, and `cwd`-verified `~/.claude/projects/<slug>/*.jsonl` in `claude-native`) while keeping cross-project session stores off-limits.
   - `/setup-pstack` checks `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/` once after saving/checking settings and mentions `/create-verification-skill` when absent.
-  - `adapter/isolation.mjs` `outputRestricted` compiler guard now rejects any `.pstack-orca/` output in `tree/`.
+  - `adapter/isolation.mjs` `outputRestricted` and `isWorkspaceAgentPath` compiler guards reject `.pstack-orca/` and non-skill agent paths in `tree/`.
 
 ## [0.5.0] - 2026-12-15
 
