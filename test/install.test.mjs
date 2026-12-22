@@ -1,0 +1,206 @@
+import assert from 'node:assert/strict'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import {
+  autoResyncIfNeeded,
+  cleanupLegacy,
+  findExistingCaseAlias,
+  removeHosts,
+  sameEntry,
+  saveRouting,
+  statusReport,
+  syncHosts,
+} from '../scripts/install.mjs'
+
+function makeTempHome(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'pstack-install-test-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 4 }))
+  return dir
+}
+
+function walkFiles(dir) {
+  if (!existsSync(dir)) return []
+  const out = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...walkFiles(full))
+    else if (entry.isFile()) out.push(full)
+  }
+  return out
+}
+
+test('status is strictly read-only on an empty home', (t) => {
+  const home = makeTempHome(t)
+  const res = statusReport({ home, availableAgents: ['claude', 'codex', 'antigravity'] })
+  assert.equal(res.ok, true)
+  assert.equal(res.legacy.detected, false)
+  assert.deepEqual(res.routing, { worker: 'current', reviewers: [], judge: 'auto' })
+  assert.equal(existsSync(join(home, '.config', 'pstack-orca', 'config.json')), false)
+})
+
+test('clean sync writes 57 openai.yaml files, listed entry frontmatter, poteto-help index, and sanitized roles', (t) => {
+  const home = makeTempHome(t)
+  const res = syncHosts({ home, hosts: ['codex', 'antigravity', 'claude'] })
+  assert.equal(res.ok, true)
+  assert.equal(res.skipped.length, 0)
+
+  const shared = join(home, '.agents', 'skills')
+  const yamls = walkFiles(shared).filter((p) => p.replaceAll('\\', '/').endsWith('/agents/openai.yaml'))
+  assert.equal(yamls.length, 57)
+
+  const helpFm = readFileSync(join(shared, 'poteto-help', 'SKILL.md'), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
+  assert.equal(/^disable-model-invocation:\s*true$/m.test(helpFm), false)
+  assert.match(helpFm, /\/arena\b/)
+  assert.match(helpFm, /\/how\b/)
+  assert.match(helpFm, /\/swarm\b/)
+
+  for (const listed of ['poteto-mode', 'interrogate', 'poteto-help']) {
+    const fm = readFileSync(join(shared, listed, 'SKILL.md'), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
+    assert.equal(/^disable-model-invocation:\s*true$/m.test(fm), false)
+  }
+
+  for (const roleFile of [
+    join(home, '.codex', 'agents', 'poteto-agent.toml'),
+    join(home, '.gemini', 'config', 'agents', 'poteto-agent.md'),
+    join(home, '.claude', 'agents', 'poteto-agent.md'),
+    join(shared, 'poteto-mode', 'poteto-agent.md'),
+    join(home, '.claude', 'skills', 'poteto-mode', 'poteto-agent.md'),
+  ]) {
+    const text = readFileSync(roleFile, 'utf8')
+    assert.equal(/claude-opus-5-5-xhigh-fast/.test(text), false)
+    assert.equal(/~\/\.cursor\/plugins\//.test(text), false)
+    assert.equal(/^model:\s*/m.test(text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''), false)
+    assert.equal(/^is_background:\s*/m.test(text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''), false)
+  }
+})
+
+test('symlink/junction refusal keeps external target untouched and counts 56 remaining openai.yaml files', (t) => {
+  const home = makeTempHome(t)
+  const extDir = join(home, 'external-why')
+  const linkDir = join(home, '.agents', 'skills', 'why')
+  mkdirSync(extDir, { recursive: true })
+  mkdirSync(join(home, '.agents', 'skills'), { recursive: true })
+  writeFileSync(join(extDir, 'SKILL.md'), '# external\n', 'utf8')
+  symlinkSync(extDir, linkDir, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.equal(lstatSync(linkDir).isSymbolicLink(), true)
+
+  const syncRes = syncHosts({ home, hosts: ['codex', 'antigravity'] })
+  assert.equal(syncRes.ok, true)
+  assert.ok(syncRes.skipped.some((s) => s.reason === 'symlink_refused'))
+  assert.equal(readFileSync(join(extDir, 'SKILL.md'), 'utf8'), '# external\n')
+
+  const yamls = walkFiles(join(home, '.agents', 'skills')).filter((p) => p.replaceAll('\\', '/').endsWith('/agents/openai.yaml'))
+  assert.equal(yamls.length, 56)
+
+  const rmRes = removeHosts({ home, hosts: ['codex', 'antigravity'] })
+  assert.equal(rmRes.ok, true)
+  assert.equal(readFileSync(join(extDir, 'SKILL.md'), 'utf8'), '# external\n')
+})
+
+test('sameEntry and case-insensitive alias detection protect differently-cased unmanaged files', (t) => {
+  const home = makeTempHome(t)
+  const skillsDir = join(home, '.agents', 'skills')
+  const upperDir = join(skillsDir, 'Teach')
+  const upperFile = join(upperDir, 'SKILL.md')
+  mkdirSync(upperDir, { recursive: true })
+  writeFileSync(upperFile, '# user Teach\n', 'utf8')
+
+  const lowerFile = join(skillsDir, 'teach', 'SKILL.md')
+  const alias = findExistingCaseAlias(lowerFile, { stopRoot: skillsDir, caseInsensitive: true })
+  assert.ok(alias)
+  assert.equal(sameEntry(upperFile, upperFile, { caseInsensitive: true }), true)
+  assert.equal(sameEntry(upperFile, lowerFile, { caseInsensitive: true }), true)
+
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    const syncRes = syncHosts({ home, hosts: ['codex'] })
+    assert.equal(syncRes.ok, true)
+    assert.ok(syncRes.skipped.some((s) => s.reason === 'existing_unmanaged_file' && /teach\/SKILL\.md$/i.test(s.path)))
+    assert.equal(readFileSync(upperFile, 'utf8'), '# user Teach\n')
+  }
+})
+
+test('symmetric remove preserves shared files, unmanaged files, and user-modified files', (t) => {
+  const home = makeTempHome(t)
+  const unmanaged = join(home, '.agents', 'skills', 'teach', 'SKILL.md')
+  mkdirSync(join(home, '.agents', 'skills', 'teach'), { recursive: true })
+  writeFileSync(unmanaged, '# custom teach\n', 'utf8')
+
+  assert.equal(syncHosts({ home, hosts: ['codex', 'antigravity'] }).ok, true)
+  const edited = join(home, '.agents', 'skills', 'unslop', 'SKILL.md')
+  writeFileSync(edited, '# user edited unslop\n', 'utf8')
+
+  const rmCodex = removeHosts({ home, hosts: ['codex'] })
+  assert.equal(rmCodex.ok, true)
+  assert.equal(existsSync(join(home, '.codex', 'agents', 'poteto-agent.toml')), false)
+  assert.equal(existsSync(join(home, '.agents', 'skills', 'arena', 'agents', 'openai.yaml')), false)
+  assert.equal(existsSync(join(home, '.agents', 'skills', 'poteto-mode', 'SKILL.md')), true)
+  assert.ok(rmCodex.keptSharedFiles >= 170)
+
+  const rmAgy = removeHosts({ home, hosts: ['antigravity'] })
+  assert.equal(rmAgy.ok, true)
+  assert.equal(existsSync(join(home, '.agents', 'skills', 'poteto-mode', 'SKILL.md')), false)
+  assert.equal(readFileSync(unmanaged, 'utf8'), '# custom teach\n')
+  assert.equal(readFileSync(edited, 'utf8'), '# user edited unslop\n')
+  assert.ok(rmAgy.keptModified.length >= 1)
+
+  const rmMissing = removeHosts({ home, hosts: ['claude'] })
+  assert.equal(rmMissing.ok, false)
+  assert.equal(rmMissing.code, 'not_installed')
+})
+
+test('legacy directories and markers block sync until confirmed cleanup', (t) => {
+  const home = makeTempHome(t)
+  const legacy1 = join(home, '.parkth1026-pstack-orca')
+  const legacy2 = join(home, '.pstack-orca')
+  const markerDir = join(home, '.codex', 'skills', 'poteto-mode')
+  mkdirSync(legacy1, { recursive: true })
+  mkdirSync(legacy2, { recursive: true })
+  mkdirSync(markerDir, { recursive: true })
+  writeFileSync(join(legacy1, '.hosts.json'), '{}', 'utf8')
+  writeFileSync(join(legacy2, 'pstack-models.md'), '# old', 'utf8')
+  writeFileSync(join(markerDir, '.parkth1026-pstack-orca.json'), '{}', 'utf8')
+
+  const blocked = syncHosts({ home, hosts: ['codex'] })
+  assert.equal(blocked.ok, false)
+  assert.equal(blocked.code, 'legacy_detected')
+  assert.equal(blocked.paths.length, 3)
+
+  const unconfirmed = cleanupLegacy({ home, confirm: false })
+  assert.equal(unconfirmed.ok, false)
+  assert.equal(unconfirmed.code, 'confirmation_required')
+
+  const cleaned = cleanupLegacy({ home, confirm: true })
+  assert.equal(cleaned.ok, true)
+  assert.equal(existsSync(legacy1), false)
+  assert.equal(existsSync(legacy2), false)
+  assert.equal(existsSync(markerDir), false)
+
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+})
+
+test('saveRouting validates agent IDs and rejects forbidden model fields', (t) => {
+  const home = makeTempHome(t)
+  assert.equal(saveRouting({ home, worker: '../bad', reviewers: [], judge: 'auto' }).code, 'invalid_config')
+  assert.equal(saveRouting({ home, worker: 'current', reviewers: ['Bad_ID'], judge: 'auto' }).code, 'invalid_config')
+  assert.equal(saveRouting({ home, worker: 'current', reviewers: ['claude'], judge: 'auto' }).ok, true)
+  assert.equal(syncHosts({ home, hosts: ['unknown'] }).code, 'invalid_hosts')
+})
+
+test('autoResyncIfNeeded is idempotent and updates drifted unmodified files', (t) => {
+  const home = makeTempHome(t)
+  assert.equal(autoResyncIfNeeded({ home }).synced, false)
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
+  cfg.pluginVersion = '0.9.0'
+  writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
+
+  const resync = autoResyncIfNeeded({ home })
+  assert.equal(resync.ok, true)
+  assert.equal(resync.autoResynced, true)
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).pluginVersion, '1.0.0')
+})

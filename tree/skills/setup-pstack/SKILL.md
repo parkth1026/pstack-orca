@@ -1,54 +1,28 @@
 ---
 name: setup-pstack
-description: Configure which models pstack uses per role and at what reasoning budget. Detects your available models and saves private role settings. Use for /setup-pstack, "configure pstack models", "pstack budget", or changing pstack's model choices.
+description: Configure pstack-orca CLI routing in ~/.config/pstack-orca/config.json. Use for /setup-pstack or changing worker, reviewer, or judge CLIs.
+disable-model-invocation: true
 ---
 
 # Setup pstack
 
-Use only the adapter returned by the entry check. `codex-native` [Codex](../../docs/harness/codex.md), `claude-native` [Claude Code](../../docs/harness/claude.md), `antigravity-native` [Antigravity CLI](../../docs/harness/antigravity.md), or [Orca](../../docs/harness/orca.md) for `orca` and `catalog`. Its host isolation and dispatch rules take precedence.
+In Orca, read [orca.md](../poteto-mode/orca.md) first; its tool, path, and dispatch mappings take precedence.
 
-## Standalone hosts
+pstack-orca delegates model and effort choices to Orca **Settings > Agents**. Configuration lives in `~/.config/pstack-orca/config.json` with three CLI routing fields: `worker`, `reviewers`, and `judge`.
 
-If the entry check returned `codex-native`, `claude-native` or `antigravity-native`, explain that native roles inherit the parent session model and effort. Change these in the host. No setup is required. Give the matching task command with a goal and acceptance check.
+## Steps
 
-- Codex uses `$poteto-mode`.
-- Start `claude` and use `/poteto-mode`.
-- Antigravity CLI uses `/poteto-mode`.
+1. Open **pstack setup** in the Orca sidebar to sync hosts (`codex`, `antigravity`, `claude`) and edit routing, or edit `~/.config/pstack-orca/config.json` directly.
+2. Set `routing.worker` to `"current"` or a specific Orca agent ID.
+3. Set `routing.reviewers` to a list of Orca agent IDs, or `[]` to use the other installed first-class CLIs at runtime.
+4. Set `routing.judge` to `"auto"` (runs the two-step cross-vendor check in `orca.md`) or an explicit Orca agent ID.
+5. From a plugin checkout, you can also run `node scripts/install.mjs save-routing --worker current --reviewers claude,antigravity --judge auto`.
+6. Save the configuration. Do not pass `--model` or `--effort` unless overriding for a single turn.
 
-Stop here in native mode without querying a catalog or reading or writing settings. The remaining instructions apply only to `orca` and `catalog`.
+### 7. Offer a verification skill (optional)
 
-For a portable Orca entry, use the actual agent ID and the checked release paths. Use the host default for agents marked defaults-only by setup. They cannot take pinned models, effort overrides or judge seats. To start a task, invoke the same pstack-orca entry with poteto-mode and a goal.
+Check whether the project has a way to drive the real app for proof (a `verify-*` skill, or an existing harness). If not, offer once: "want a project-local verification skill, so agents can drive the app the way a user does and prove changes work? I can generate one with /create-verification-skill." On yes, invoke `/create-verification-skill` (resolves wherever pstack is installed: workspace, user, or plugin). On no, move on without pushing.
 
-## Check or preview
+### 8. Offer a formal verification skill (optional)
 
-Use the user's language. Run `node "<pstack>/runtime/models.mjs" setup <actual-host>` from the task directory. Append `small`, `medium` or `large` if requested. Existing Orca choices win. On first use the runtime reads compatible fields from official Cursor and Claude rules. It recommends replacements for missing or incompatible fields. Show sources, differences, warnings and the actual routes. The default budget when none exists is medium. The runtime never writes official rules. No model call is needed.
-
-- `choose-source` — Show the conflicting values. Ask once which source takes priority. Rerun setup with `cursor` or `claude` as the mode. Use nonconflicting fields from both.
-- `needs-attention` — Keep the saved table. Group `unavailable` by cause. List each affected role, seat number, saved choice and reason. Distinguish a missing backup judge from a blocked panel. Show which routes still work. Offer to restore the host and retry, keep the settings, or use **Customize** with the verified `alternatives`. Change only the seats the user selects. A replacement judge still needs a different vendor from the parent. Never treat this result as a successful check or a proposal to save.
-- `unchanged` — Say the current budget and how many roles passed. Relay any warnings. Skip confirmation and writing. Offer the next task command. Stop unless the user requested edits.
-- `preview` — Give the budget and a short table in one message. Group identical choices, cover all nine roles, and name the target, model (or `host default` when `model` is null), effort and seat count. Distinguish parallel seats from the ordered judge pool, where only one judge runs. Explain that single-seat roles default to `inherit-parent` (the current host's Orca default), `interrogate reviewers` defaults to `peer-1, peer-2` (the remaining two hosts of `codex`, `claude`, `antigravity` outside the current coding host), and host-default seats automatically follow Orca **Settings > Agents** (or the agent CLI), so everyday model changes should be made in Orca **Settings > Agents** rather than by hand-editing the private settings file; only `arena cross-judge pool` pins explicit models by default to verify cross-vendor judging. Include any warnings. Explain that shared fields follow future official edits. Only Orca differences and references are saved. A disabled judge pool blocks Arena alone. Do not show tokens or the full catalog.
-- Error — Name the failing route or host and a specific recovery step. Keep the file intact. For an unavailable choice, use `node "<pstack>/runtime/models.mjs" read` to keep the other roles and offer a replacement from the live catalog. Never reset a user's table automatically.
-
-If a catalog is unavailable during first setup, name the skipped host and tell the user how to retry. Continue with the remaining verified models. For parallel seats, show each alias's actual host and whether it uses the host default or a pinned model. If seats share a model, state how many and offer **Customize** to select different models or hosts. Keep the requested seat count and order.
-
-## One confirmation
-
-Offer **Use this plan**, **Change budget**, **Customize** and **Cancel**. The default preview is the budget choice. Do not ask about each role. If the user requested a preview only, stop there. A different budget or custom selection needs a fresh preview. Cancel leaves settings untouched.
-
-| Budget | Main tasks and judges | Parallel work and reviewers |
-| --- | --- | --- |
-| small | medium | low |
-| medium (recommended) | high | medium |
-| large | xhigh | high |
-
-These are effort ceilings for `arena cross-judge pool` and any custom seats that pin an explicit effort. The preview shows the actual values. Host-default seats (`<agent>` without a model ID) stay on the defaults configured in Orca **Settings > Agents** (or the agent CLI). Existing choices stay in place. Changing the budget adjusts explicit efforts. Entries without effort keep their host defaults. A judge must pin an explicit model from a different vendor than the actual parent model. If no eligible judge exists, explain the Arena limitation before any fan-out.
-
-For **Customize** only, start from the resolved roles and budget, never from reference markers, and never ask the user to hand-edit the private settings file. Ask only about the requested changes (such as adding or removing panel hosts, or pinning a specific model and effort on a role). Use the adapter's catalog commands for the affected models. Supply the complete UTF-8 table on stdin to `node "<pstack>/runtime/models.mjs" setup <actual-host> custom`. Keep `# defaults: 3`, the matching budget line (for example `# budget: medium (high)`) and all nine labels. Each line has `label: inherit-parent|auto|peer-1|peer-2|agent` (host-default passthrough) or `label: agent model [effort]` (pinned override), with comma-separated entries for panels. Keep at least two Arena runners. Bare hosts and aliases cannot judge in `arena cross-judge pool`. Keep the exact input for confirmation.
-
-## Save and check
-
-After explicit acceptance, run `node "<pstack>/runtime/models.mjs" setup <actual-host> <mode> --confirm <token>`. Use the returned mode and token from the accepted preview. For custom, send the same bytes on stdin. The runtime repeats discovery, checks the proposal against the original revision, writes atomically, then reads back. On conflict preview again and ask only about the changed proposal. Never force a write.
-
-Report success only for `saved` or `unchanged` with matching release, sha256 and roles. Distinguish catalog validation from a live task. Finish with `/poteto-mode <goal and acceptance check>` (`$poteto-mode` in Codex).
-
-Project verification is optional. After `saved` or `unchanged`, check the current project for a `verify-*` skill under `.agents/skills/`, `.claude/skills/` or `.cursor/skills/`. With none, mention `/create-verification-skill` once, and `/create-formal-verification-skill` when relevant. Do not add a setup question.
+Check whether the project already has a formal verification skill (a project skill that runs a model checker, a proof, or another verifier against the code). If not, offer once: "want a formal verification skill, so agents can prove a key property of your code holds in every case in scope, not only the cases tests reach? I can generate one with /create-formal-verification-skill." On yes, invoke `/create-formal-verification-skill` (resolves wherever pstack is installed: workspace, user, or plugin). On no, move on without pushing.

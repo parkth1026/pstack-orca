@@ -1,84 +1,110 @@
-import { randomUUID } from 'node:crypto'
-import { homedir } from 'node:os'
-import { currentClaudeProfile, install, readyHosts, recover, registry, status, summarize, summarizeImpact, uninstall } from './skill-placement.mjs'
-import { detectPortable } from './portable.mjs'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { autoResyncIfNeeded, cleanupLegacy, FIRST_CLASS_HOSTS, removeHosts, saveRouting, statusReport, syncHosts } from './scripts/install.mjs'
 
-const instructions = 'Open pstack setup in the sidebar. Select agents, review the paths and confirm. Opening the panel and checking status make no changes.'
+const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('./orca-plugin.json', import.meta.url), 'utf8')).version
+const STATUS_BAR_ID = 'parkth1026-pstack'
 
-function choices() {
-  const home = homedir()
-  const state = registry(home)
-  const hosts = new Set([...state.hosts, ...readyHosts(home).map(h => h.agent)])
-  let warning = ''
+function detectAvailableAgents(orca) {
+  const cmd = process.env.ORCA_CLI_COMMAND || 'orca'
   try {
-    for (const agent of detectPortable()) hosts.add(agent)
-  } catch {
-    warning = 'Orca could not list portable agents. Refresh to retry. Existing registrations are shown.'
+    const raw = execFileSync(cmd, ['agent', 'installed', '--json'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 5000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const parsed = JSON.parse(raw)
+    const agents = parsed?.result?.agents
+    if (parsed?.ok && Array.isArray(agents)) {
+      const ids = [...new Set(agents.map((a) => a?.id).filter((id) => typeof id === 'string' && id.length > 0))]
+      if (ids.length > 0) return ids
+    }
+  } catch (err) {
+    orca?.log?.(`agent probe failed: ${err?.message || err}`)
   }
-  return {
-    agents: [...hosts], registered: state.hosts, warning,
-    global: state.hosts.includes('claude') && currentClaudeProfile(home, state) === 'global',
+  return [...FIRST_CLASS_HOSTS]
+}
+
+async function updateStatusBar(orca, report) {
+  if (!orca?.host?.has?.('statusBar.update')) return
+  const installed = report?.ok ? report.firstClassHosts.filter((h) => h.installed).map((h) => h.id) : []
+  let text = `pstack (not installed)`
+  let tone = 'neutral'
+  let tooltip = 'pstack: No hosts installed. Open pstack setup to sync.'
+  if (report?.ok && report.legacy?.detected) {
+    text = `pstack (legacy)`
+    tone = 'warning'
+    tooltip = `pstack: Legacy installation detected (${report.legacy.paths.length} paths).`
+  } else if (installed.length > 0) {
+    text = `pstack v${PLUGIN_VERSION}`
+    tone = 'success'
+    tooltip = `pstack v${PLUGIN_VERSION}: ${installed.join(', ')}`
+  }
+  try {
+    await orca.host.call('statusBar.update', { id: STATUS_BAR_ID, text, tone, tooltip })
+  } catch (err) {
+    orca?.log?.(`statusBar.update failed: ${err?.message || err}`)
   }
 }
 
-function describe(result) {
-  const lines = [summarizeImpact(result.impact), 'Private bundle: ' + result.releaseRoot]
-  for (const { agent, dir } of result.roles) lines.push(agent + ' roles: ' + dir)
-  for (const host of result.impact.hosts) {
-    if (!host.affected) lines.push(host.agent + ': ' + host.path)
-    if (host.profile === 'global') lines.push('Warning: Grok can load duplicate Claude skills and roles.')
-    if (host.profile === 'private') lines.push('Claude Code needs a separate CLAUDE_CONFIG_DIR. Default sessions will not see these commands.')
-    if (/[\\/]\.agents[\\/]/.test(host.path)) lines.push('Other agents can discover the shared .agents entry.')
+function wrapIo(fn) {
+  try {
+    return fn()
+  } catch (err) {
+    return { ok: false, code: 'io_error', message: err?.message || String(err) }
   }
-  for (const entry of [...result.agents, ...result.roles]) {
-    if (entry.skipped?.length) lines.push(entry.agent + ' will skip existing files: ' + entry.skipped.join(', '))
-  }
-  return lines.join('\n')
 }
 
-export default function activate(orca) {
-  let pending
-  const command = (name, run) => {
-    orca.commands.register('parkth1026-pstack.' + name, run)
-    orca.panels.handle(name, run)
+export default async function activate(orca) {
+  const resync = wrapIo(() => autoResyncIfNeeded())
+  if (resync?.autoResynced) {
+    orca.log?.(`auto-resync: ${resync.ok ? `synced ${resync.synced.join(', ')}` : resync.message}`)
   }
-  command('install', () => instructions)
-  command('status', () => summarize(status(), { inOrca: true }) + '\n' + instructions)
-  command('uninstall', input => {
-    pending = undefined
-    return summarize(uninstall({ dryRun: input?.dryRun === true }), { inOrca: true })
+
+  const refreshBar = async () => {
+    const report = statusReport({ availableAgents: detectAvailableAgents(orca) })
+    await updateStatusBar(orca, report)
+    return report
+  }
+
+  await refreshBar()
+
+  orca.commands.register('parkth1026-pstack.status', async () => {
+    const report = await refreshBar()
+    if (!report.ok) return `pstack error [${report.code}]: ${report.message}`
+    const installed = report.firstClassHosts.filter((h) => h.installed).map((h) => h.id)
+    const legacyNote = report.legacy.detected ? ` Legacy paths: ${report.legacy.paths.length}.` : ''
+    return `pstack v${PLUGIN_VERSION} | installed: ${installed.join(', ') || 'none'} | worker=${report.routing.worker}, judge=${report.routing.judge}.${legacyNote}`
   })
-  command('recover', () => {
-    pending = undefined
-    recover()
-    return 'Recovery check complete. ' + instructions
+
+  orca.panels.handle('status', async () => {
+    const report = wrapIo(() => statusReport({ availableAgents: detectAvailableAgents(orca) }))
+    await updateStatusBar(orca, report)
+    return report
   })
-  orca.panels.handle('choices', choices)
-  orca.panels.handle('preview', input => {
-    pending = undefined
-    const { agents, registered } = choices()
-    const only = input?.agents
-    if (!Array.isArray(only) || !only.length || new Set(only).size !== only.length ||
-        only.some(id => !agents.includes(id)) || registered.some(id => !only.includes(id)))
-      throw Error('Agent selection changed or is empty. Refresh and select again.')
-    const options = { only: [...only], intent: 'panel' }
-    if (only.includes('claude')) options.claudeProfile = input.global === true ? 'global' : 'private'
-    let plan
-    const result = install({ ...options, dryRun: true, onPlan: key => { plan = key } })
-    pending = { token: randomUUID(), plan, options }
-    return { token: pending.token, text: describe(result) }
+
+  orca.panels.handle('sync', async (input) => {
+    const res = wrapIo(() => syncHosts({ hosts: input?.hosts }))
+    await updateStatusBar(orca, statusReport({ availableAgents: detectAvailableAgents(orca) }))
+    return res
   })
-  orca.panels.handle('cancel', input => {
-    if (input?.token === pending?.token) pending = undefined
-    return true
+
+  orca.panels.handle('remove', async (input) => {
+    const res = wrapIo(() => removeHosts({ hosts: input?.hosts }))
+    await updateStatusBar(orca, statusReport({ availableAgents: detectAvailableAgents(orca) }))
+    return res
   })
-  orca.panels.handle('apply', input => {
-    if (!pending || pending.token !== input?.token) throw Error('Review the installation again.')
-    const { options, plan } = pending
-    pending = undefined
-    const result = install({ ...options, onPlan: key => {
-      if (plan !== key) throw Error('The installation changed. Refresh and review the paths again.')
-    } })
-    return summarize(result, { inOrca: true, includeImpact: false })
+
+  orca.panels.handle('save-routing', async (input) => wrapIo(() => saveRouting({
+    worker: input?.worker,
+    reviewers: input?.reviewers,
+    judge: input?.judge,
+  })))
+
+  orca.panels.handle('cleanup-legacy', async (input) => {
+    const res = wrapIo(() => cleanupLegacy({ confirm: input?.confirm }))
+    await updateStatusBar(orca, statusReport({ availableAgents: detectAvailableAgents(orca) }))
+    return res
   })
 }
