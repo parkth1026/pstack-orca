@@ -1,18 +1,48 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { win32 } from 'node:path'
 import { autoResyncIfNeeded, cleanupLegacy, FIRST_CLASS_HOSTS, removeHosts, saveRouting, statusReport, syncHosts } from './scripts/install.mjs'
 
 const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('./orca-plugin.json', import.meta.url), 'utf8')).version
 const STATUS_BAR_ID = 'parkth1026-pstack'
 
-function detectAvailableAgents(orca) {
-  const cmd = process.env.ORCA_CLI_COMMAND || 'orca'
+function resolveOrcaCommand(env = process.env, execPath = process.execPath, { platform = process.platform, pathExists = existsSync } = {}) {
+  if (env.ORCA_CLI_COMMAND) return env.ORCA_CLI_COMMAND
+  if (env.ORCA_DEV_REPO_ROOT) return 'orca-dev'
+  if (platform === 'linux' && !env.ORCA_TERMINAL_HANDLE) return 'orca-ide'
+  if (platform === 'win32' && /[\\/]orca\.exe$/i.test(execPath)) {
+    const cli = win32.join(win32.dirname(execPath), 'resources', 'bin', 'orca.exe')
+    if (pathExists(cli)) return cli
+  }
+  return 'orca'
+}
+
+export function orcaLaunch(env = process.env, execPath = process.execPath, options = {}) {
+  const command = resolveOrcaCommand(env, execPath, options)
+  const hasRunAsNode = Object.keys(env).some((k) => k.toLowerCase() === 'electron_run_as_node')
+  if (!hasRunAsNode) return { command, env }
+  const childEnv = {}
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() !== 'electron_run_as_node') childEnv[k] = v
+  }
+  return { command, env: childEnv }
+}
+
+export function detectAvailableAgents(orca, {
+  execFile = execFileSync,
+  env = process.env,
+  execPath = process.execPath,
+  platform = process.platform,
+  pathExists = existsSync,
+} = {}) {
+  const launch = orcaLaunch(env, execPath, { platform, pathExists })
   try {
-    const raw = execFileSync(cmd, ['agent', 'installed', '--json'], {
+    const raw = execFile(launch.command, ['agent', 'installed', '--json'], {
       encoding: 'utf8',
       windowsHide: true,
       timeout: 5000,
       stdio: ['ignore', 'pipe', 'pipe'],
+      env: launch.env,
     })
     const parsed = JSON.parse(raw)
     const agents = parsed?.result?.agents
