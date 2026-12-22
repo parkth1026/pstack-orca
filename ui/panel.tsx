@@ -1,251 +1,322 @@
-import { atom, Button, Checkbox, Heading, Input, plugin, read, Row, Select, Separator, set, Stack, Text } from 'orca'
+import {
+  atom,
+  Badge,
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  Collapsible,
+  Heading,
+  plugin,
+  read,
+  Row,
+  Select,
+  Separator,
+  set,
+  Stack,
+  Text,
+} from 'orca'
 
-type Choices = { agents: string[], registered: string[], global: boolean, warning: string }
-type Review = { token: string, text: string }
-type Option = { value: string, label: string }
-type Draft = { name: string, order: string[], reasons: Record<string, string> }
-type Board = {
-  lists: { name: string, order: string[], rows: { choice: string, reason: string }[] }[]
-  options: Option[]
+type HostId = 'claude' | 'codex' | 'antigravity'
+type Routing = { worker: string, reviewers: string[], judge: string }
+type HostInfo = {
+  id: HostId
+  installed: boolean
+  skillsDir: string
+  agentsDir: string
+  fileCount: number
+  grokNotice?: boolean
 }
+type LegacyInfo = { detected: boolean, paths: string[] }
+type SkipItem = { path: string, reason: string }
+type ErrorResult = { ok: false, code: string, message: string, paths?: string[] }
+
+type StatusResponse = {
+  ok: true
+  availableAgents: string[]
+  firstClassHosts: HostInfo[]
+  routing: Routing
+  legacy: LegacyInfo
+} | ErrorResult
+
+type SyncResponse = {
+  ok: true
+  synced: string[]
+  writtenFiles: number
+  skipped: SkipItem[]
+} | ErrorResult
+
+type RemoveResponse = {
+  ok: true
+  removed: string[]
+  deletedFiles: number
+  keptSharedFiles: number
+  keptModified: string[]
+} | ErrorResult
+
+type SaveRoutingResponse = { ok: true, routing: Routing } | ErrorResult
+type CleanupLegacyResponse = { ok: true, removedPaths: string[], skipped: SkipItem[] } | ErrorResult
 
 declare module 'orca' {
   interface PluginRequests {
-    choices: { output: Choices }
-    preview: { input: { agents: string[], global: boolean }, output: Review }
-    cancel: { input: { token: string }, output: boolean }
-    apply: { input: { token: string }, output: string }
-    recover: { output: string }
-    'fallback-board': { output: Board }
-    'fallback-preview': { input: { lists: { name: string, order: string[] }[] }, output: Review }
-    'fallback-cancel': { input: { token: string }, output: boolean }
-    'fallback-apply': { input: { token: string }, output: string }
+    status: { output: StatusResponse }
+    sync: { input: { hosts: HostId[] }, output: SyncResponse }
+    remove: { input: { hosts: HostId[] }, output: RemoveResponse }
+    'save-routing': { input: Routing, output: SaveRoutingResponse }
+    'cleanup-legacy': { input: { confirm: boolean }, output: CleanupLegacyResponse }
   }
 }
 
-const choices = atom<Choices | null>(null)
-const selected = atom<string[]>([])
-const globalClaude = atom(false)
-const review = atom<Review | null>(null)
-const drafts = atom<Draft[] | null>(null)
-const modelOptions = atom<Option[]>([])
-const activeList = atom(0)
-const picked = atom('')
-const listName = atom('')
-const fallbackReview = atom<Review | null>(null)
+const statusState = atom<StatusResponse | null>(null)
+const draftRouting = atom<Routing>({ worker: 'current', reviewers: [], judge: 'auto' })
+const lastSkipped = atom<SkipItem[]>([])
+const lastNote = atom('')
+const lastError = atom('')
 const busy = atom(false)
-const message = atom('')
-const listNamePattern = /^[a-z0-9][a-z0-9.-]*$/
-
-function replaceList(index: number, order: string[]) {
-  const lists = read(drafts) ?? []
-  const next = lists.slice()
-  next[index] = { ...lists[index], order }
-  set(drafts, next)
-}
-
-function canPreview(lists: Draft[]) {
-  return lists.every(list => list.order.length >= 2 && new Set(list.order).size === list.order.length)
-}
 
 async function run(action: () => Promise<void>) {
   if (read(busy)) return
   set(busy, true)
-  set(message, '')
+  set(lastError, '')
   try {
     await action()
-  } catch (error) {
-    set(review, null)
-    set(fallbackReview, null)
-    set(message, String(error))
+  } catch (err) {
+    set(lastError, err instanceof Error ? err.message : String(err))
   } finally {
     set(busy, false)
   }
 }
 
-async function refresh() {
-  set(review, null)
-  set(fallbackReview, null)
-  set(drafts, null)
-  set(choices, null)
-  const data = await plugin.request('choices')
-  set(choices, data)
-  set(selected, data.registered)
-  set(globalClaude, data.global)
+async function loadStatus() {
+  const res = await plugin.request('status')
+  set(statusState, res)
+  if (res.ok) {
+    set(draftRouting, {
+      worker: res.routing.worker,
+      reviewers: [...res.routing.reviewers],
+      judge: res.routing.judge,
+    })
+  } else {
+    set(lastError, `[${res.code}] ${res.message}`)
+  }
 }
 
-async function loadBoard() {
-  const board = await plugin.request('fallback-board')
-  set(modelOptions, board.options)
-  set(picked, board.options[0]?.value ?? '')
-  set(drafts, board.lists.map(list => ({
-    name: list.name,
-    order: list.order,
-    reasons: Object.fromEntries(list.rows.filter(row => row.reason).map(row => [row.choice, row.reason])),
-  })))
-  set(activeList, 0)
-  set(fallbackReview, null)
+function hostById(data: Exclude<StatusResponse, ErrorResult>, id: HostId): HostInfo | undefined {
+  return data.firstClassHosts.find((h) => h.id === id)
+}
+
+function hostLabel(id: HostId) {
+  if (id === 'codex') return 'Codex'
+  if (id === 'antigravity') return 'Antigravity CLI'
+  return 'Claude Code'
 }
 
 export function setup() {
-  void run(refresh)
+  void run(loadStatus)
 }
 
 export default function Panel() {
-  const data = read(choices)
-  const agents = read(selected)
-  const global = read(globalClaude)
-  const plan = read(review)
+  const data = read(statusState)
+  const routing = read(draftRouting)
+  const skipped = read(lastSkipped)
+  const note = read(lastNote)
+  const error = read(lastError)
   const waiting = read(busy)
-  const lists = read(drafts)
-  const orderReview = read(fallbackReview)
-  const models = read(modelOptions)
-  const listIndex = lists?.length ? Math.min(read(activeList), lists.length - 1) : 0
-  const current = lists?.[listIndex]
+
+  const okData = data && data.ok ? data : null
+  const isLegacy = Boolean(okData?.legacy.detected)
+  const codex = okData ? hostById(okData, 'codex') : undefined
+  const agy = okData ? hostById(okData, 'antigravity') : undefined
+  const claude = okData ? hostById(okData, 'claude') : undefined
+  const agents = okData?.availableAgents ?? ['claude', 'codex', 'antigravity']
+  const workerOptions = [{ value: 'current', label: 'current (follow active CLI)' }, ...agents.map((id) => ({ value: id, label: id }))]
+  const judgeOptions = [{ value: 'auto', label: 'auto (cross-vendor check)' }, ...agents.map((id) => ({ value: id, label: id }))]
+
+  const handleSync = (hosts: HostId[]) => run(async () => {
+    set(lastNote, '')
+    const res = await plugin.request('sync', { hosts })
+    if (!res.ok) {
+      set(lastError, `[${res.code}] ${res.message}`)
+      await loadStatus()
+      return
+    }
+    set(lastSkipped, res.skipped)
+    set(lastNote, `Synced ${res.synced.join(', ')}: ${res.writtenFiles} written, ${res.skipped.length} skipped.`)
+    await loadStatus()
+  })
+
+  const handleRemove = (hosts: HostId[]) => run(async () => {
+    set(lastNote, '')
+    const res = await plugin.request('remove', { hosts })
+    if (!res.ok) {
+      set(lastError, `[${res.code}] ${res.message}`)
+      return
+    }
+    set(lastNote, `Removed ${res.removed.join(', ')}: ${res.deletedFiles} deleted, ${res.keptSharedFiles} shared kept, ${res.keptModified.length} modified kept.`)
+    await loadStatus()
+  })
+
+  const handleCleanup = () => run(async () => {
+    set(lastNote, '')
+    const res = await plugin.request('cleanup-legacy', { confirm: true })
+    if (!res.ok) {
+      set(lastError, `[${res.code}] ${res.message}`)
+      return
+    }
+    set(lastSkipped, res.skipped)
+    set(lastNote, `Cleaned ${res.removedPaths.length} legacy path(s).`)
+    await loadStatus()
+  })
+
+  const handleSaveRouting = () => run(async () => {
+    set(lastNote, '')
+    const res = await plugin.request('save-routing', routing)
+    if (!res.ok) {
+      set(lastError, `[${res.code}] ${res.message}`)
+      return
+    }
+    set(draftRouting, { ...res.routing, reviewers: [...res.routing.reviewers] })
+    set(lastNote, 'Saved CLI routing to ~/.config/pstack-orca/config.json.')
+    await loadStatus()
+  })
+
+  const handleResetRouting = () => {
+    set(draftRouting, { worker: 'current', reviewers: [], judge: 'auto' })
+  }
+
+  const renderHostRow = (info: HostInfo) => (
+    <Row key={info.id} justify="between" align="center" wrap>
+      <Stack gap="xs">
+        <Text weight="medium">{hostLabel(info.id)}</Text>
+        <Text muted size="sm">{info.agentsDir}</Text>
+      </Stack>
+      <Row gap="xs">
+        {info.installed ? (
+          <>
+            <Button size="sm" disabled={waiting || isLegacy} onPress={() => handleSync([info.id])}>
+              {`Update ${info.id}`}
+            </Button>
+            <Button size="sm" variant="ghost" tone="danger" disabled={waiting || isLegacy} onPress={() => handleRemove([info.id])}>
+              {`Remove ${info.id}`}
+            </Button>
+          </>
+        ) : (
+          <Button size="sm" disabled={waiting || isLegacy} onPress={() => handleSync([info.id])}>
+            {`Install ${info.id}`}
+          </Button>
+        )}
+      </Row>
+    </Row>
+  )
+
   return (
     <Stack gap="md">
-      <Heading>pstack setup</Heading>
-      {read(message) && <Text>{read(message)}</Text>}
-      {waiting && <Text muted>Working…</Text>}
-      {plan ? (
-        <Stack gap="sm">
-          <Heading>Review changes</Heading>
-          <Text>{plan.text}</Text>
-          <Row>
-            <Button disabled={waiting} onPress={() => run(async () => {
-              const result = await plugin.request('apply', { token: plan.token })
-              set(message, result)
-              await refresh()
-            })}>Confirm install</Button>
-            <Button disabled={waiting} variant="ghost" onPress={() => run(async () => {
-              await plugin.request('cancel', { token: plan.token })
-              set(review, null)
-            })}>Cancel</Button>
-          </Row>
-        </Stack>
-      ) : data ? (
-        <Stack gap="sm">
-          <Text>Install entries only where you start pstack. Workers need no entry. Existing entries stay selected.</Text>
-          <Text muted>Chat setup can still edit roles. Model order below uses the same preview and confirm.</Text>
-          {data.warning && <Text>{data.warning}</Text>}
-          {!data.agents.length && <Text>Start a supported agent once, then refresh.</Text>}
-          {data.agents.map(id => (
-            <Checkbox key={id} label={id} checked={agents.includes(id)}
-              disabled={waiting || data.registered.includes(id)}
-              onChange={checked => set(selected, checked ? [...agents, id] : agents.filter(a => a !== id))} />
-          ))}
-          {agents.includes('claude') && (
-            <Checkbox label="Use global Claude Code profile" checked={global} disabled={waiting}
-              description={global ? 'Grok may load duplicate skills and roles. Clear to move managed entries to a private profile.'
-                : 'Start Claude Code with a separate CLAUDE_CONFIG_DIR. Sign-in and settings are separate.'}
-              onChange={value => set(globalClaude, value)} />
-          )}
-          <Row>
-            <Button disabled={waiting || !agents.length} onPress={() => run(async () => {
-              set(review, await plugin.request('preview', { agents, global }))
-            })}>Preview changes</Button>
-            <Button variant="ghost" disabled={waiting} onPress={() => run(refresh)}>Refresh</Button>
-          </Row>
-          <Separator />
-          <Heading level={2}>Model fallback</Heading>
-          <Text muted>Put the first agent at the top. A quota or rate-limit error skips that row until cooldown ends. The default wait is 60 seconds when the error has no reset time.</Text>
-          {orderReview ? (
+      <Row justify="between" align="center">
+        <Heading>pstack setup</Heading>
+        <Badge tone={isLegacy ? 'warning' : 'success'}>
+          {isLegacy ? 'legacy detected' : 'v1 · pure markdown'}
+        </Badge>
+      </Row>
+
+      {error && <Callout tone="danger" title="Action failed">{error}</Callout>}
+      {note && <Callout tone="success">{note}</Callout>}
+      {waiting && <Text muted size="sm">Working...</Text>}
+
+      {okData && isLegacy && (
+        <Callout tone="warning" title="Legacy pstack-orca installation detected">
+          <Stack gap="xs">
+            <Text size="sm">Sync is paused until legacy directories and markers are cleaned up.</Text>
+            {okData.legacy.paths.map((p) => (
+              <Text key={p} size="sm" muted>{`• ${p}`}</Text>
+            ))}
+            <Row gap="xs">
+              <Button tone="danger" disabled={waiting} onPress={handleCleanup}>Clean up legacy files</Button>
+              <Button variant="ghost" disabled={waiting} onPress={() => run(loadStatus)}>Refresh</Button>
+            </Row>
+          </Stack>
+        </Callout>
+      )}
+
+      {skipped.length > 0 && (
+        <Callout tone="warning" title={`${skipped.length} unmanaged or modified file(s) skipped`}>
+          <Stack gap="xs">
+            {skipped.map((item) => (
+              <Text key={`${item.path}-${item.reason}`} size="sm">{`${item.path} (${item.reason})`}</Text>
+            ))}
+          </Stack>
+        </Callout>
+      )}
+
+      {okData ? (
+        <Stack gap="md">
+          <Card title="1. Skills and native roles" description="Pure Markdown skill tree with per-file SHA-256 protection.">
             <Stack gap="sm">
-              <Heading level={3}>Review fallback order</Heading>
-              <Text>{orderReview.text}</Text>
-              <Row>
-                {orderReview.token && (
-                  <Button disabled={waiting} onPress={() => run(async () => {
-                    const result = await plugin.request('fallback-apply', { token: orderReview.token })
-                    set(message, result)
-                    await loadBoard()
-                  })}>Confirm order</Button>
-                )}
-                <Button variant="ghost" disabled={waiting} onPress={() => run(async () => {
-                  if (orderReview.token) await plugin.request('fallback-cancel', { token: orderReview.token })
-                  set(fallbackReview, null)
-                })}>Back</Button>
-              </Row>
-            </Stack>
-          ) : lists ? (
-            <Stack gap="sm">
-              {lists.length > 1 && (
-                <Select label="Fallback list" value={current?.name} options={lists.map(list => ({ value: list.name, label: list.name }))}
-                  disabled={waiting} onChange={name => set(activeList, lists.findIndex(list => list.name === name))} />
-              )}
-              {!lists.length && <Text>No fallback list yet. Add a name, then two models.</Text>}
-              {current && (
+              <Card title="~/.agents/skills/" description="Shared by Codex and Antigravity CLI (Codex adds 57 openai.yaml files).">
                 <Stack gap="sm">
-                  <Text weight="medium">{current.name}</Text>
-                  {!current.order.length && <Text muted>Add two models.</Text>}
-                  {current.order.map((choice, index) => (
-                    <Stack key={choice} gap="xs">
-                      <Text>{(index + 1) + '. ' + choice}</Text>
-                      {current.reasons[choice] && <Text muted size="sm">{current.reasons[choice]}</Text>}
-                      <Row>
-                        <Button size="sm" variant="ghost" disabled={waiting || index === 0}
-                          onPress={() => {
-                            const order = current.order.slice()
-                            const [item] = order.splice(index, 1)
-                            order.splice(index - 1, 0, item)
-                            replaceList(listIndex, order)
-                          }}>Up</Button>
-                        <Button size="sm" variant="ghost" disabled={waiting || index === current.order.length - 1}
-                          onPress={() => {
-                            const order = current.order.slice()
-                            const [item] = order.splice(index, 1)
-                            order.splice(index + 1, 0, item)
-                            replaceList(listIndex, order)
-                          }}>Down</Button>
-                        <Button size="sm" variant="ghost" disabled={waiting}
-                          onPress={() => replaceList(listIndex, current.order.filter(item => item !== choice))}>Remove</Button>
-                      </Row>
-                    </Stack>
-                  ))}
-                  {models.length > 0 && (
-                    <Row>
-                      <Select label="Add model" value={read(picked)} options={models} disabled={waiting}
-                        onChange={value => set(picked, value)} />
-                      <Button disabled={waiting || !read(picked) || current.order.includes(read(picked))}
-                        onPress={() => replaceList(listIndex, [...current.order, read(picked)])}>Add</Button>
-                    </Row>
-                  )}
-                  <Button variant="ghost" disabled={waiting} onPress={() => {
-                    const next = lists.filter(list => list.name !== current.name)
-                    set(drafts, next)
-                    set(activeList, 0)
-                  }}>Remove list</Button>
+                  {codex && renderHostRow(codex)}
+                  <Separator />
+                  {agy && renderHostRow(agy)}
+                  <Collapsible title="Shared directory details">
+                    <Text size="sm" muted>
+                      Removing Codex deletes only ~/.codex/agents/ and openai.yaml files; shared skill files stay for Antigravity CLI.
+                    </Text>
+                  </Collapsible>
                 </Stack>
-              )}
-              <Row>
-                <Input label="New list name" value={read(listName)} disabled={waiting}
-                  onChange={value => set(listName, value)} />
-                <Button disabled={waiting || !listNamePattern.test(read(listName)) || lists.some(list => list.name === read(listName))}
-                  onPress={() => {
-                    set(drafts, [...lists, { name: read(listName), order: [], reasons: {} }])
-                    set(activeList, lists.length)
-                    set(listName, '')
-                  }}>Add list</Button>
-              </Row>
-              {!canPreview(lists) && <Text>Each list needs two different models.</Text>}
-              <Button disabled={waiting || !canPreview(lists)} onPress={() => run(async () => {
-                set(fallbackReview, await plugin.request('fallback-preview', {
-                  lists: lists.map(list => ({ name: list.name, order: list.order })),
-                }))
-              })}>Preview order</Button>
+              </Card>
+
+              <Card title="~/.claude/{skills,agents}/" description="Note: Grok can also see skills installed in ~/.claude/skills/.">
+                <Stack gap="sm">
+                  {claude && renderHostRow(claude)}
+                </Stack>
+              </Card>
             </Stack>
-          ) : (
-            <Button disabled={waiting} onPress={() => run(loadBoard)}>Order model fallback</Button>
-          )}
+          </Card>
+
+          <Card title="2. CLI routing" description="Saved to ~/.config/pstack-orca/config.json. Model and effort stay in Orca Settings > Agents.">
+            <Stack gap="sm">
+              <Select
+                label="worker"
+                value={routing.worker}
+                options={workerOptions}
+                disabled={waiting}
+                onChange={(value) => set(draftRouting, { ...routing, worker: value })}
+              />
+              <Stack gap="xs">
+                <Text size="sm" weight="medium">reviewers</Text>
+                <Row gap="sm" wrap>
+                  {agents.map((id) => (
+                    <Checkbox
+                      key={id}
+                      label={id}
+                      checked={routing.reviewers.includes(id)}
+                      disabled={waiting}
+                      onChange={(checked) => {
+                        const next = checked
+                          ? [...new Set([...routing.reviewers, id])]
+                          : routing.reviewers.filter((item) => item !== id)
+                        set(draftRouting, { ...routing, reviewers: next })
+                      }}
+                    />
+                  ))}
+                </Row>
+              </Stack>
+              <Select
+                label="judge"
+                value={routing.judge}
+                options={judgeOptions}
+                disabled={waiting}
+                onChange={(value) => set(draftRouting, { ...routing, judge: value })}
+              />
+              <Row gap="xs">
+                <Button disabled={waiting} onPress={handleSaveRouting}>Save routing</Button>
+                <Button variant="ghost" disabled={waiting} onPress={handleResetRouting}>Reset defaults</Button>
+                <Button variant="ghost" disabled={waiting} onPress={() => run(loadStatus)}>Refresh</Button>
+              </Row>
+            </Stack>
+          </Card>
         </Stack>
       ) : !waiting && (
-        <Stack>
-          <Button onPress={() => run(refresh)}>Refresh</Button>
-          <Button variant="ghost" onPress={() => run(async () => {
-            set(message, await plugin.request('recover'))
-            await refresh()
-          })}>Recover interrupted install</Button>
-        </Stack>
+        <Button onPress={() => run(loadStatus)}>Refresh</Button>
       )}
     </Stack>
   )

@@ -6,8 +6,6 @@ disable-model-invocation: true
 
 # Technical writing
 
-Use only the adapter returned by the entry check. `codex-native` [Codex](../../docs/harness/codex.md), `claude-native` [Claude Code](../../docs/harness/claude.md), `antigravity-native` [Antigravity CLI](../../docs/harness/antigravity.md), or [Orca](../../docs/harness/orca.md) for `orca` and `catalog`. Its host isolation and dispatch rules take precedence.
-
 Write so a tired engineer understands on the first read.
 
 - Cut every word that does no work.

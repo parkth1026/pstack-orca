@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Swarm
 
-Use only the adapter returned by the entry check. `codex-native` [Codex](../../docs/harness/codex.md), `claude-native` [Claude Code](../../docs/harness/claude.md), `antigravity-native` [Antigravity CLI](../../docs/harness/antigravity.md), or [Orca](../../docs/harness/orca.md) for `orca` and `catalog`. Its host isolation and dispatch rules take precedence.
+In Orca, read [orca.md](../poteto-mode/orca.md) first; its tool, path, and dispatch mappings take precedence.
 
 ## Start
 
@@ -21,12 +21,12 @@ Open a todolist with one entry per phase before launching anything.
 
 1. State the done predicate and the artifact or report the swarm must return.
 2. Choose the shape. Partition into slices, race N workers on identical briefs, or mix both. For a race or mixed shape, declare `first pass`, `rank all`, or `best-of` before spawning.
-3. In `codex-native` / `claude-native` / `antigravity-native` mode follow the verified adapter, check the native role and inherit the parent model and effort. Skip all catalog instructions. In `orca` or `catalog` mode run `node "<pstack>/runtime/models.mjs" read` for this role. Before each catalog dispatch run `node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|current-cli|auto|inherit-parent|peer-1|peer-2> [model [effort]]` with its exact configured entry. Use this route for preview. In Orca use `plan-worker` then `start-worker` in the verified adapter. Only the coordinator dispatches. Stop on failure or mismatch. For catalog sessions use `swarm workers`. For a model race, name each arm's model up front.
+3. Pick the worker model from the `swarm workers` line in `~/.cursor/rules/pstack-models.mdc`. If the rule or that line is missing, use `claude-opus-5-5-high-fast`. For `auto` or `inherit-parent`, omit `model` so the workers run on the parent model. If the Task tool rejects a slug, use the default and say so. If it rejects the default, use the closest valid slug of the same family from its error message. For a model race, name each arm's model up front. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.
 4. Give each worker its own writable output when it writes. When workers verify or measure commits, each brief names the exact SHAs. A measurement brief also names the method (sample count, what one sample is, order). The worker records both in its result.
 
 ## Phase B: Fan out
 
-In `codex-native` / `claude-native` / `antigravity-native` mode use only the verified local role in the adapter. Stop if a required model race or cloud environment is unavailable. In catalog sessions use the following instructions. Spawn all N workers in one message with `subagent_type: generalPurpose`, `environment: "cloud"`, `run_in_background: true`, and the step 3 model returned by the runtime. Use `environment: "local"` only when the worker needs access to something on the user's computer.
+Spawn all N workers in one message with `subagent_type: generalPurpose`, `environment: "cloud"`, `run_in_background: true`, and the step 3 model, left unset for `auto` or `inherit-parent`. Use `environment: "local"` only when the worker needs access to something on the user's computer.
 
 When a worker must start from a non-default pushed branch, pass `cloud_base_branch`.
 

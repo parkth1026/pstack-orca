@@ -3,8 +3,8 @@
   "execution": "trusted-worker",
   "id": "parkth1026-pstack-orca",
   "name": "pstack for Orca",
-  "version": "0.7.0",
-  "description": "Run pstack workflows in Orca. Coordinate coding, testing and cross-agent review with native skills or a portable pstack-orca entry.",
+  "version": "1.0.0",
+  "description": "Minimal Orca-native multi-CLI orchestration and pure Markdown skill sync for pstack.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",
   "license": "MIT",
@@ -13,16 +13,13 @@
   "main": "main.mjs",
   "contributes": {
     "commands": [
-      { "id": "parkth1026-pstack.install", "title": "pstack: Show setup instructions" },
-      { "id": "parkth1026-pstack.recover", "title": "pstack: Recover an interrupted installation" },
-      { "id": "parkth1026-pstack.status", "title": "pstack: Show installed skills and native roles" },
-      { "id": "parkth1026-pstack.uninstall", "title": "pstack: Remove skills from my agents" }
+      { "id": "parkth1026-pstack.status", "title": "pstack: Show installed status" }
     ],
     "panels": [
       { "id": "pstack-setup", "title": "pstack setup", "icon": "blocks", "entry": "ui/panel.tsx", "ui": "components" }
     ],
     "statusBarItems": [
-      { "id": "parkth1026-pstack", "text": "pstack", "tooltip": "pstack: Show installed skills and native roles", "command": "parkth1026-pstack.status" }
+      { "id": "parkth1026-pstack", "text": "pstack", "tooltip": "pstack: Show installed status", "command": "parkth1026-pstack.status" }
     ]
   }
 }
