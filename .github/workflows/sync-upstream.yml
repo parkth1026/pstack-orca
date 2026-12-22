@@ -60,5 +60,17 @@ jobs:
           git add tree/
           git commit -m "chore(tree): sync upstream pstack"
           git push --force-with-lease origin "$BRANCH"
-          gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q . || \
-            gh pr create --title "chore(tree): sync upstream pstack" --body "Automated upstream sync built and verified with scripts/build-tree.mjs --check and unit tests." --base main --head "$BRANCH"
+          if ! gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
+            PR_BODY="$(cat <<'EOF'
+          Automated upstream sync built and verified with `scripts/build-tree.mjs --check`, unit tests, and an isolated install smoke test.
+
+          ## Human semantic review checklist
+
+          - [ ] Check for new Cursor-specific tools or paths not covered by `CURSOR_TERMS` in `scripts/build-tree.mjs`.
+          - [ ] Check whether upstream changed `setup-pstack` or `poteto-help` structure or relative links.
+          - [ ] Check whether upstream added new role fields or role files under `agents/`.
+          - [ ] Confirm `adapter/orca.md` stays `<= 120` lines and matches any workflow changes.
+          EOF
+          )"
+            gh pr create --title "chore(tree): sync upstream pstack" --body "$PR_BODY" --base main --head "$BRANCH"
+          fi
