@@ -33,12 +33,14 @@ Orca 通过任务书交付角色指令。仅凭启动成功、模型名称或工
 
 ## 实现状态
 
-[配置与路由](../../runtime/models.mjs) 在 Orca 首次配置时为六项日常分工推荐 `current-cli`。它跟随当前 CLI，无需父模型编号。当前 CLI 不可用时停止派工。只有明确选择官方来源时才导入该来源的日常分工。[任务书生成器](../../runtime/worker.mjs) 按工作流选择角色。
+`v1.0.0` 移除旧版独立控制面脚本与本地模型表，改为由纯 Markdown 适配与三字段 CLI 路由配置落实本决策：
 
-已保存的 `inherit-parent` 和 `auto` 仍要求准确的父模型编号。缺少编号时，`plan-worker` 停止。用户可按[配置参考](../reference.zh-CN.md#orca-如何选择代理)选择 **Customize**，预览并确认切换。复查不会自动迁移配置。
+- [安装与配置同步](../../scripts/install.mjs) 将纯 Markdown 技能树与原生角色直接写入已选一等宿主（`claude`、`codex`、`antigravity`），并将配置保存在 `~/.config/pstack-orca/config.json`（格式见[参考手册](../reference.zh-CN.md#配置文件)）。
+- [路由校验与跨厂商裁判解析](../../scripts/routing.mjs) 校验 `worker`（默认 `"current"`）、`reviewers`（默认 `[]`）和 `judge`（默认 `"auto"`），并对 Arena 的 `judge: "auto"` 执行两步跨厂商模型目录校验。
+- [Orca 适配说明](../../adapter/orca.md) 定义统一的任务书模板、角色指令注入方式及日常派工省略 `--model` 和 `--effort` 的约定，使各 CLI 沿用 Orca **Settings > Agents** 默认值。
 
 ## 同步上游时如何验收
 
 1. 对照固定版本的工作流、角色正文和原则。保留触发条件、步骤、权限边界与验收标准。新增行为差异须记录原因和验证方法。平台缺少能力时明确说明限制，见 [Orca 适配说明](../../adapter/orca.md)。
 2. 检查日常派工的实际启动参数。父模型编号未知时也能选定 CLI。确认没有传入 `--model` 和 `--effort`，且 Orca 的设置保持不变。另测用户明确指定的覆盖项。
-3. 固定工作流并更换 CLI，核对角色职责不变。固定 CLI 并更换工作流，核对角色指令和产物随任务变化。核验 [Orca 派工记录](../reference.zh-CN.md#工作代理角色和模型继承)，区分默认配置、实际模型和角色执行证据。
+3. 固定工作流并更换 CLI，核对角色职责不变。固定 CLI 并更换工作流，核对角色指令和产物随任务变化。对照 [Orca 适配说明](../../adapter/orca.md) 与[参考手册](../reference.zh-CN.md#配置文件)核验派工记录，区分默认配置、实际模型和角色执行证据。

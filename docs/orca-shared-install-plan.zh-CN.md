@@ -1,5 +1,8 @@
 # 在 Orca 安装一次 pstack-orca，切换 Agent 直接使用
 
+> [!NOTE]
+> 本文为 `v1.0.0` 之前的历史执行方案，已被 `v1.0.0` 极简 Orca 原生重构取代（commit `88d4d5c`）。现行架构与配置以 [CHANGELOG.md](../CHANGELOG.md) 和[参考手册](./reference.zh-CN.md)为准。
+
 > 2026-12-19 更新。本文保留为历史方案。请按[独立运行执行方案](./standalone-execution-plan.zh-CN.md)实施。核心运行不依赖 Orca，原 O1、O2 不再是核心交付的前置条件。
 
 2026-12-18。执行方案。适用 [#13 第三版](https://github.com/parkth1026/pstack-orca/issues/13) 和 [#19 第二版](https://github.com/parkth1026/pstack-orca/issues/19)。

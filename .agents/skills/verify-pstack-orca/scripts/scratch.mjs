@@ -15,13 +15,11 @@ import { basename, dirname, join, resolve } from 'node:path'
 const AGENT_PATHS = {
   claude: ['.claude'],
   codex: ['.codex'],
-  antigravity: ['.gemini/antigravity-cli', '.gemini/config/.migrated'],
-  omp: ['.omp/agent'],
-  zcode: ['.zcode'],
+  antigravity: ['.gemini/config'],
 }
 const ALL_AGENTS = Object.keys(AGENT_PATHS)
 const USAGE = `Usage:
-  node .agents/skills/verify-pstack-orca/scripts/scratch.mjs create [--agents claude,codex,antigravity,omp,zcode] [--empty] [--prefix pstack-verify-]
+  node .agents/skills/verify-pstack-orca/scripts/scratch.mjs create [--agents claude,codex,antigravity] [--empty] [--prefix pstack-verify-]
   node .agents/skills/verify-pstack-orca/scripts/scratch.mjs snapshot --home <dir> [--out <file>]
   node .agents/skills/verify-pstack-orca/scripts/scratch.mjs cleanup --home <dir>`
 
@@ -47,7 +45,7 @@ for (let index = 0; index < rest.length; index += 1) {
 function scratchDir(home) {
   const base = resolve(tmpdir())
   const target = resolve(home)
-  if (dirname(target) !== base || !/^pstack-(?:verify|cutover)-[A-Za-z0-9._-]+$/.test(basename(target)))
+  if (dirname(target) !== base || !/^pstack-(?:verify|legacy)-[A-Za-z0-9._-]+$/.test(basename(target)))
     fail(`Refusing to touch a path that is not a scratch home under ${base}: ${target}`)
   return target
 }
@@ -92,11 +90,7 @@ try {
     if (!options.empty) {
       for (const agent of new Set(agents)) {
         for (const rel of AGENT_PATHS[agent]) {
-          const path = join(home, rel)
-          if (rel.endsWith('.migrated')) {
-            mkdirSync(dirname(path), { recursive: true })
-            writeFileSync(path, '')
-          } else mkdirSync(path, { recursive: true })
+          mkdirSync(join(home, rel), { recursive: true })
         }
       }
     }

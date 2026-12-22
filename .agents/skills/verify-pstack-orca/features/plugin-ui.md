@@ -1,0 +1,38 @@
+# Validate Orca plugin manifest, worker, and UI panel
+
+The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 5 panel handlers (`status`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), one command (`parkth1026-pstack.status`), and one status bar item (`parkth1026-pstack`). Orca CLI validates the manifest, static checks, UI component tests, and release entry.
+
+## Sub-features
+
+- `plugin-validate` checks `orca-plugin.json` schema, manifest version, command IDs, panel entry, and status bar item declaration.
+- `plugin-check` runs static plugin compatibility and API checks on the repository.
+- `plugin-ui-test` executes the Orca UI component test harness against `./ui` (`ui/panel.tsx`).
+- `plugin-release-entry` verifies the release package entry metadata for distribution.
+- `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, `detectAvailableAgents`, and the 5 panel handlers via Node tests.
+
+## How to get to it (user POV)
+
+- Run `orca plugin validate . --json`, `orca plugin check . --json`, `orca plugin test ./ui --json`, and `orca plugin release-entry . --json` from the repository root.
+- Run `node --test test/plugin-worker.test.mjs` for isolated worker unit tests.
+- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`), click the `pstack` status bar item, or run `pstack: Show installed status`.
+
+## Driving it with CLI
+
+Preconditions:
+
+- Run from the repository root with Node.js >= 22.
+- A working `orca` CLI on `PATH` (or `$ORCA_CLI_COMMAND`) for `orca plugin ...` checks.
+- An evidence folder under `.audit/verify-pstack-orca/<run-id>/`.
+
+- **Validate plugin manifest.** Run `orca plugin validate . --json > "$EVIDENCE/plugin-validate.json" 2> "$EVIDENCE/plugin-validate.err"; echo "exit=$?" > "$EVIDENCE/plugin-validate.exit"`. Exit code is `0` and JSON reports a valid manifest (`id: "parkth1026-pstack-orca"`, `version: "1.0.0"`).
+- **Run plugin static checks.** Run `orca plugin check . --json > "$EVIDENCE/plugin-check.json" 2> "$EVIDENCE/plugin-check.err"; echo "exit=$?" > "$EVIDENCE/plugin-check.exit"`. Exit code is `0` with no errors.
+- **Run UI panel tests.** Run `orca plugin test ./ui --json > "$EVIDENCE/plugin-ui-test.json" 2> "$EVIDENCE/plugin-ui-test.err"; echo "exit=$?" > "$EVIDENCE/plugin-ui-test.exit"`. Exit code is `0`; `ui/panel.tsx` compiles and passes Orca's UI check.
+- **Verify release entry.** Run `orca plugin release-entry . --json > "$EVIDENCE/plugin-release-entry.json" 2> "$EVIDENCE/plugin-release-entry.err"; echo "exit=$?" > "$EVIDENCE/plugin-release-entry.exit"`. Exit code is `0` with valid release metadata.
+- **Run plugin worker unit tests.** Run `node --test test/plugin-worker.test.mjs > "$EVIDENCE/plugin-worker.txt" 2>&1; echo "exit=$?" > "$EVIDENCE/plugin-worker.exit"`. Exit code is `0`; all worker activation, `orcaLaunch`, status bar, and handler tests pass.
+- **Proof.** Keep all five output files and exit files under `$EVIDENCE`. If `orca` is unavailable in the environment, record the `orca plugin ...` checks as unverified with the command failure output and do not claim UI or manifest validation passed.
+
+## Gotchas
+
+- `orca plugin ...` commands verify manifest, bundle, and UI component tests, not live sidebar rendering or mouse clicks inside a running Orca desktop window. Never mark live Orca UI interaction verified through CLI output alone.
+- `main.mjs` calls `detectAvailableAgents` using `orca agent installed --json` (stripping `ELECTRON_RUN_AS_NODE` on launch) and falls back to `['claude', 'codex', 'antigravity']` if the probe fails.
+- Do not point `main.mjs` handlers directly at the real user profile during manual verification; rely on `test/plugin-worker.test.mjs` or pass `--home "$HOME_DIR"` via `scripts/install.mjs`.

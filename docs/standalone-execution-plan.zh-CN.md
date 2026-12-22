@@ -1,5 +1,8 @@
 # pstack-orca 独立运行执行方案
 
+> [!NOTE]
+> 本文为 `v1.0.0` 之前的历史执行方案，已被 `v1.0.0` 极简 Orca 原生重构取代（commit `88d4d5c`）。现行架构与配置以 [CHANGELOG.md](../CHANGELOG.md) 和[参考手册](./reference.zh-CN.md)为准。
+
 2026-12-19 · 供实施审阅。依据 [Wayfinder Map · pstack-orca 一次配置、多端使用、独立运行](https://github.com/parkth1026/pstack-orca/issues/3)、[一次配置后各宿主独立运行，共用同一套 pstack-orca 技能和角色](https://github.com/parkth1026/pstack-orca/issues/13)第四版和[Wave 1 发布验收表 · 独立运行、Orca 集成与真实任务](https://github.com/parkth1026/pstack-orca/issues/19)第三版。替代旧方案的交付顺序。下列编号只在本计划中使用，尚未创建 Pull request (合并请求)。
 
 **一次配置，多端使用，独立运行。** 在一台执行机器上，用本地命令或 Orca 配置一次。关闭 Orca，打开普通终端，直接启动任一已支持且已启用的 Agent (智能体)。切换宿主后继续使用同一版本的技能、角色、工作流和模型策略。用户无需选择技能目录、输入宿主标识或重装。宿主自己的账号、模型和权限仍须有效。
