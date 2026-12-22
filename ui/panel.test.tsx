@@ -26,3 +26,45 @@ test('confirm is separate from preview, and Claude starts private', async () => 
   assert.deepEqual(view.refusals, [])
   await view.unmount()
 })
+
+test('fallback order moves before preview, and confirm is separate from cancel', async () => {
+  const calls: string[] = []
+  const host = mockHost({ requests: {
+    choices: () => ({ agents: ['codex'], registered: ['codex'], global: false, warning: '' }),
+    'fallback-board': () => ({
+      lists: [{
+        name: 'opus-5.5',
+        order: ['copilot claude-opus-5.5', 'antigravity claude-opus-5-5'],
+        rows: [
+          { choice: 'copilot claude-opus-5.5', reason: '' },
+          { choice: 'antigravity claude-opus-5-5', reason: 'Cooling down until 2026-12-18T00:00:00.000Z (quota)' },
+        ],
+      }],
+      options: [{ value: 'copilot claude-opus-5.5', label: 'copilot claude-opus-5.5' }],
+    }),
+    'fallback-preview': ({ lists }) => {
+      calls.push(lists[0].order.join(' | '))
+      return { token: 'order', text: 'opus-5.5 -> antigravity claude-opus-5-5' }
+    },
+    'fallback-cancel': ({ token }) => { calls.push('cancel ' + token); return true },
+    'fallback-apply': ({ token }) => { calls.push('apply ' + token); return 'Saved model fallback order.' },
+  } })
+  const view = await mount(panel, { host })
+  await view.press({ text: 'Order model fallback' })
+  assert.ok(view.find({ text: /Cooling down until/ }))
+  await view.press({ text: 'Preview order' })
+  await view.press({ text: 'Back' })
+  await view.press(view.findAll({ text: 'Down' })[0])
+  await view.press({ text: 'Preview order' })
+  await view.press({ text: 'Confirm order' })
+  assert.deepEqual(calls, [
+    'copilot claude-opus-5.5 | antigravity claude-opus-5-5',
+    'cancel order',
+    'antigravity claude-opus-5-5 | copilot claude-opus-5.5',
+    'apply order',
+  ])
+  assert.ok(view.find({ text: 'Saved model fallback order.' }))
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})

@@ -12,6 +12,8 @@ Use [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612
 
 [Try without Orca](#try-it) · [Install](#install) · [47 agent IDs](./docs/orca-agents.md) · [Workflows](#workflows) · [Get help](#help-and-maintenance)
 
+Official pstack selects models in Cursor. In Orca, the [workflow selects the role](./docs/adr/0001-orca-agent-cli.md). Fresh setups use `current-cli` for routine work. Orca applies the active CLI’s default model and effort. [Saved choices and how to switch](./docs/reference.md#how-orca-chooses-agents).
+
 ![pstack for Orca. Write code, review changes and run tests.](./docs/assets/pstack-for-orca.png)
 
 [Lauren Tan (@poteto)](https://github.com/poteto) created pstack. [@parkth1026](https://github.com/parkth1026) maintains this community port for Orca. [Credits and adaptations](./NOTICE.md)
@@ -25,7 +27,7 @@ orca plugin install parkth1026/pstack-orca
 ```
 
 1. Review access for the local Node.js worker. If Orca returns `approval_required` (exit 3), run the approval command it prints only if you accept. For an existing install, update in **Settings → Plugins**.
-2. Open **pstack setup** in the sidebar. Select the agents you use and click **Preview changes**. Existing registrations share updates. New agents stay unselected.
+2. Open **pstack setup** in the sidebar. Select the agents where you start pstack and click **Preview changes**. Existing entries share updates. Agents that only receive tasks need no local pstack entry.
 3. Check the paths, then click **Confirm install**. **Cancel** leaves your files untouched.
 
 **Using Grok and Claude Code together?** Leave **Use global Claude Code profile** off. If it was already on, clear it before previewing. [Start Claude with the private profile](./docs/reference.md#claude-code-and-grok) to use its commands. Ordinary Claude sessions use separate settings.

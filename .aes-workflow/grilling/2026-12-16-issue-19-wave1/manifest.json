@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "slug": "2026-12-16-issue-19-wave1",
+  "created_at": "2026-12-16T15:59:21Z",
+  "updated_at": "2026-12-18T12:33:06Z",
+  "original_request": "$poteto-mode 那就继续推进 #19 吧",
+  "goal_oneline": "用一张验收表分别判定候选版本能否发布、可声明哪些宿主能力、第一期是否完成。按 #13 第三版更新验收，保留原分期、授权和发布判据。",
+  "target": null,
+  "stage": "3-contract",
+  "next_action": "按 #6、#7 正式结论复核。#15、#16、#20 单独取证，尚未验收产品。",
+  "stage_gates": {
+    "1-interview": {
+      "status": "done",
+      "self_assessment": {
+        "意图": "已定",
+        "结果": "已定",
+        "边界": "已定",
+        "约束": "已定",
+        "现状": "已定"
+      },
+      "closed_at": "2026-12-18T12:32:58Z"
+    },
+    "2-prototype": {
+      "status": "done",
+      "artifacts_confirmed": [
+        "behavior-v2"
+      ],
+      "reverted_at": "2026-12-18T12:27:40Z",
+      "closed_at": "2026-12-18T12:32:58Z"
+    },
+    "3-contract": {
+      "status": "done",
+      "closed_at": "2026-12-18T12:33:06Z"
+    }
+  },
+  "validation": {
+    "status": "valid",
+    "ac_count": 3,
+    "warnings": [],
+    "ran_at": "2026-12-18T12:33:06Z",
+    "verify_tiers": {
+      "A": 1,
+      "B": 0,
+      "C": 0,
+      "D": 3
+    }
+  },
+  "blocked": [],
+  "residual_risk": null,
+  "status": "ready",
+  "delivery": {
+    "schema_version": 1,
+    "files": [
+      {
+        "path": "1-interview/context.md",
+        "role": "requirement",
+        "sha256": "b6f44f59c246cd54958ac13450b50640b59f55afe5512b57063b078e599804db"
+      },
+      {
+        "path": "1-interview/facts/hosts.md",
+        "role": "verification",
+        "sha256": "2c1863cd5d680f82f4dde0a01c12435699b634737d87a5231b1c3b75f6cb0126"
+      },
+      {
+        "path": "1-interview/facts/upgrade.md",
+        "role": "verification",
+        "sha256": "5c090e86708ee4b9b2d46fb2f40edf5c6c100d16bbe68020d792f3fe3b4f4d25"
+      },
+      {
+        "path": "1-interview/rounds.jsonl",
+        "role": "decision",
+        "sha256": "9de84117533f8119741d251ce0c3f9f9a0b2a0394c7d8ccaec3c1af3201b8f59"
+      },
+      {
+        "path": "2-prototype/behavior-v2.md",
+        "role": "prototype",
+        "sha256": "f4c5470c2067abda91f916b019657d22d0787584f40ce0adceb48c5ba16d8f68"
+      },
+      {
+        "path": "2-prototype/behavior.md",
+        "role": "prototype",
+        "sha256": "615c9a9f30c66f89b5d765a5b1ab0a31119cd732351e4ab313b96f59b90bdc44"
+      },
+      {
+        "path": "2-prototype/impact-surface.md",
+        "role": "requirement",
+        "sha256": "ab942eb9601bdf037782f8723e3ffc62251bec3fc102917d53b47bedd3457cf1"
+      },
+      {
+        "path": "3-contract/contract.md",
+        "role": "contract",
+        "sha256": "3ef4f60ffd67332df02026f26f11f41963f1124e0dd31b77bc7eeb5aec5226f8"
+      },
+      {
+        "path": "3-contract/verification/check-matrix.mjs",
+        "role": "verification",
+        "sha256": "9611f89c2610dea0d85ce682bd929dc334950174fc23f6ff82605ac608a4b845"
+      },
+      {
+        "path": "3-contract/verification/check-unified.mjs",
+        "role": "verification",
+        "sha256": "3022890948eeb9c3e22182b83f8f939768fcca4045d7e690a011ff6b122803f5"
+      },
+      {
+        "path": "dossier.html",
+        "role": "derived"
+      },
+      {
+        "path": "manifest.json",
+        "role": "state"
+      }
+    ],
+    "excluded": [
+      {
+        "path": "2-prototype/drafts/v1-behavior.md",
+        "reason": "已由确认版替代，原件仅留作访谈历史。"
+      }
+    ]
+  }
+}

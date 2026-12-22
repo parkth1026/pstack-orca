@@ -1,0 +1,228 @@
+<!-- confirmed v1 | locked 2026-12-22T20:24:00+08:00
+     用户意见：经 Codex 联合审阅后采纳全部 5 项修补，Antigravity 保留原生 agents/*.md
+     状态：confirmed -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pstack setup — Orca 侧栏面板确认版 Mock</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #5a657a;
+    --border: #dce1ea;
+    --accent: #bf4520;
+    --accent-bg: #fdf1ec;
+    --ok: #1e7e4c;
+    --ok-bg: #edf8f2;
+    --warn: #9a5b00;
+    --warn-bg: #fff6e5;
+    --danger: #b42318;
+    --danger-bg: #fef3f2;
+    --font-ui: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 13px; line-height: 1.5; }
+  .toolbar { max-width: 1120px; margin: 0 auto 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+  .toolbar strong { margin-right: 8px; }
+  .btn { border: 1px solid var(--border); background: #fff; color: var(--ink); padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .btn.active { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.danger { color: var(--danger); border-color: #f3c4c0; background: var(--danger-bg); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .stage { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .stage.sidebar-mode { max-width: 390px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .panel-header h1 { margin: 0; font-size: 16px; }
+  .badge { font-family: var(--font-mono); font-size: 11px; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+  .badge.ok { color: var(--ok); background: var(--ok-bg); border-color: #b7e4cb; }
+  .badge.warn { color: var(--warn); background: var(--warn-bg); border-color: #f4d299; }
+  .changed { border: 1.5px solid var(--accent); background: var(--accent-bg); border-radius: 8px; padding: 12px; }
+  .changed-tag { display: inline-block; font-family: var(--font-mono); font-size: 10px; color: var(--accent); background: #fff; border: 1px solid #f4c2ab; padding: 1px 6px; border-radius: 4px; margin-bottom: 6px; }
+  .banner { border-radius: 8px; padding: 10px 12px; border: 1px solid #f4d299; background: var(--warn-bg); color: var(--warn); display: flex; flex-direction: column; gap: 8px; }
+  .section-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .mono { font-family: var(--font-mono); font-size: 11px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .target-group { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .host-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--border); }
+  .host-row:first-of-type { border-top: none; padding-top: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; font-weight: 600; }
+  select { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-family: var(--font-mono); font-size: 12px; }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-family: var(--font-mono); font-size: 11px; cursor: pointer; }
+  details summary { cursor: pointer; font-size: 11px; color: var(--muted); }
+  .toast { padding: 8px 10px; border-radius: 6px; background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e4cb; font-size: 12px; }
+  .removed-note { background: #fff; border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <strong>确认版 Mock 状态切换</strong>
+  <button class="btn active" id="st-normal">正常已装态</button>
+  <button class="btn" id="st-legacy">旧版残留阻断态</button>
+  <button class="btn" id="st-conflict">非受管文件跳过态</button>
+  <span style="margin-left:auto" class="muted">视口：</span>
+  <button class="btn active" id="vp-sidebar">Orca 窄侧栏 (390px)</button>
+  <button class="btn" id="vp-wide">宽屏展开 (1120px)</button>
+</div>
+<div class="stage sidebar-mode" id="stage">
+  <div class="panel" id="panel"></div>
+  <div class="removed-note">
+    <strong>对照现状 · 本次移除的旧 UI 区块</strong>：1) 私有 <code>CLAUDE_CONFIG_DIR</code> 隔离开关；2) 整块 <code>Model fallback</code> 排序冷却编辑区；3) <code>Recover interrupted install</code> 事务恢复按钮；4) 47 端长列表与不可取消勾选的 <code>disabled</code> 锁定行为。
+  </div>
+</div>
+<script>
+const state = {
+  mode: 'normal',
+  hosts: { codex: true, antigravity: true, claude: false },
+  routing: { worker: 'current', reviewers: ['claude', 'antigravity'], judge: 'auto' },
+  toast: ''
+};
+const allClis = ['claude', 'codex', 'antigravity', 'omp', 'zcode', 'opencode', 'copilot', 'dsh'];
+function render() {
+  const panel = document.getElementById('panel');
+  const isLegacy = state.mode === 'legacy';
+  const isConflict = state.mode === 'conflict';
+  let html = `
+    <div class="panel-header">
+      <h1>pstack setup</h1>
+      <span class="badge ${isLegacy ? 'warn' : 'ok'}">${isLegacy ? 'legacy detected' : 'v1 · pure markdown'}</span>
+    </div>
+  `;
+  if (state.toast) html += `<div class="toast">${state.toast}</div>`;
+  if (isLegacy) {
+    html += `
+      <div class="banner">
+        <strong>检测到旧版 pstack-orca 残留（已暂停同步）</strong>
+        <div class="mono">• ~/.parkth1026-pstack-orca<br>• ~/.pstack-orca<br>• ~/.codex/skills/poteto-mode/.parkth1026-pstack-orca.json</div>
+        <div class="muted">新版直放纯 Markdown 完整技能树并写 ~/.config/pstack-orca/config.json，不迁移旧模型表。</div>
+        <div class="row">
+          <button class="btn danger" onclick="cleanLegacy()">清理旧版受管文件</button>
+          <button class="btn" onclick="setMode('normal')">取消</button>
+        </div>
+      </div>
+    `;
+  }
+  html += `<div class="grid-2">`;
+  html += `
+    <div class="changed">
+      <span class="changed-tag">CHANGED · 物理目录归组 + 单宿主对称安装/移除</span>
+      <h2 class="section-title">1. 技能子树与原生角色（三端一等支持）</h2>
+      <div class="muted" style="margin-bottom:8px">61 技能 / 163 文件完整子树（零 check.mjs）+ 2 原生角色。按逐文件清单保护非受管与已改文件。</div>
+      <div class="target-group" style="margin-bottom:8px">
+        <div class="row" style="justify-content:space-between">
+          <strong class="mono">~/.agents/skills/</strong>
+          <span class="badge">${(state.hosts.codex || state.hosts.antigravity) ? '163 files 已同步' : '未安装'}</span>
+        </div>
+        <div class="muted">Codex 与 Antigravity CLI 共用同一份纯 Markdown 技能树（Codex 另写 57 个 openai.yaml）</div>
+        <div class="host-row">
+          <div><strong>Codex</strong><div class="mono muted">~/.codex/agents/ (2 .toml)</div></div>
+          <div class="row">
+            ${state.hosts.codex
+              ? `<button class="btn" ${isLegacy ? 'disabled' : ''} onclick="syncHost('codex')">更新</button>
+                 <button class="btn danger" ${isLegacy ? 'disabled' : ''} onclick="removeHost('codex')">移除</button>`
+              : `<button class="btn primary" ${isLegacy ? 'disabled' : ''} onclick="syncHost('codex')">安装</button>`}
+          </div>
+        </div>
+        <div class="host-row">
+          <div><strong>Antigravity CLI</strong><div class="mono muted">~/.gemini/config/agents/ (2 .md)</div></div>
+          <div class="row">
+            ${state.hosts.antigravity
+              ? `<button class="btn" ${isLegacy ? 'disabled' : ''} onclick="syncHost('antigravity')">更新</button>
+                 <button class="btn danger" ${isLegacy ? 'disabled' : ''} onclick="removeHost('antigravity')">移除</button>`
+              : `<button class="btn primary" ${isLegacy ? 'disabled' : ''} onclick="syncHost('antigravity')">安装</button>`}
+          </div>
+        </div>
+        <details>
+          <summary>展开共享引用计数与跳过明细</summary>
+          <div class="mono muted" style="margin-top:6px">
+            移除 Codex 仅删 ~/.codex/agents/ 与 openai.yaml，保留共享 163 文件供 Antigravity 使用。<br>
+            ${isConflict ? '跳过非受管文件：~/.agents/skills/teach/SKILL.md (existing_unmanaged_file)' : '跳过冲突：0'}
+          </div>
+        </details>
+      </div>
+      <div class="target-group">
+        <div class="row" style="justify-content:space-between">
+          <strong class="mono">~/.claude/{skills,agents}/</strong>
+          <span class="badge">${state.hosts.claude ? '163 + 2 已同步' : '未安装'}</span>
+        </div>
+        <div class="host-row">
+          <div><strong>Claude Code</strong><div class="muted">提示：同机使用 Grok 时，Grok 也会看到此目录技能</div></div>
+          <div class="row">
+            ${state.hosts.claude
+              ? `<button class="btn" ${isLegacy ? 'disabled' : ''} onclick="syncHost('claude')">更新</button>
+                 <button class="btn danger" ${isLegacy ? 'disabled' : ''} onclick="removeHost('claude')">移除</button>`
+              : `<button class="btn primary" ${isLegacy ? 'disabled' : ''} onclick="syncHost('claude')">安装</button>`}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  html += `
+    <div class="changed">
+      <span class="changed-tag">CHANGED · 3 字段纯 CLI 分工</span>
+      <h2 class="section-title">2. Orca 多 CLI 分工（~/.config/pstack-orca/config.json）</h2>
+      <div class="muted" style="margin-bottom:8px">默认沿用 Orca Settings &gt; Agents 的模型与推理强度，不传 --model / --effort。</div>
+      <div class="field" style="margin-bottom:8px">
+        <label>worker（默认开发与 comment-sicko 执行 CLI）</label>
+        <select onchange="state.routing.worker=this.value">
+          <option value="current" ${state.routing.worker==='current'?'selected':''}>current（跟随当前会话 CLI）</option>
+          ${allClis.map(id => `<option value="${id}" ${state.routing.worker===id?'selected':''}>${id}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:8px">
+        <label>reviewers（Interrogate / Arena 审查 CLI，可多选，支持任意已安装 Orca CLI 透传）</label>
+        <div class="chip-group">
+          ${allClis.map(id => `<label class="chip"><input type="checkbox" ${state.routing.reviewers.includes(id)?'checked':''} onchange="toggleReviewer('${id}', this.checked)">${id}</label>`).join('')}
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <label>judge（Arena Phase C 跨厂商裁判 CLI）</label>
+        <select onchange="state.routing.judge=this.value">
+          <option value="auto" ${state.routing.judge==='auto'?'selected':''}>auto（运行时自动选不同厂商已安装 CLI）</option>
+          ${allClis.map(id => `<option value="${id}" ${state.routing.judge===id?'selected':''}>${id}</option>`).join('')}
+        </select>
+      </div>
+      <div class="row">
+        <button class="btn primary" onclick="saveRouting()">保存 CLI 分工</button>
+        <button class="btn" onclick="resetRouting()">恢复默认</button>
+      </div>
+    </div>
+  `;
+  html += `</div>`;
+  panel.innerHTML = html;
+}
+function setMode(m) {
+  state.mode = m;
+  state.toast = m === 'conflict' ? '同步完成：跳过 1 个非受管文件（~/.agents/skills/teach/SKILL.md）' : '';
+  document.querySelectorAll('.toolbar .btn[id^="st-"]').forEach(b => b.classList.remove('active'));
+  document.getElementById('st-' + m).classList.add('active');
+  render();
+}
+function syncHost(h) { state.hosts[h] = true; state.toast = '已同步 ' + h + '（纯 Markdown 完整技能树 + 原生角色）'; render(); }
+function removeHost(h) { state.hosts[h] = false; state.toast = '已移除 ' + h + '（共享/非受管/已改文件已保护）'; render(); }
+function cleanLegacy() { state.mode = 'normal'; state.toast = '已清理旧版 .parkth1026-pstack-orca 与 .pstack-orca 受管文件'; setMode('normal'); }
+function toggleReviewer(id, checked) { state.routing.reviewers = checked ? [...new Set([...state.routing.reviewers, id])] : state.routing.reviewers.filter(x => x !== id); }
+function saveRouting() { state.toast = '已保存到 ~/.config/pstack-orca/config.json'; render(); }
+function resetRouting() { state.routing = { worker: 'current', reviewers: ['claude', 'antigravity'], judge: 'auto' }; state.toast = '已恢复默认分工'; render(); }
+document.getElementById('st-normal').onclick = () => setMode('normal');
+document.getElementById('st-legacy').onclick = () => setMode('legacy');
+document.getElementById('st-conflict').onclick = () => setMode('conflict');
+document.getElementById('vp-sidebar').onclick = () => { document.getElementById('stage').classList.add('sidebar-mode'); document.getElementById('vp-sidebar').classList.add('active'); document.getElementById('vp-wide').classList.remove('active'); };
+document.getElementById('vp-wide').onclick = () => { document.getElementById('stage').classList.remove('sidebar-mode'); document.getElementById('vp-wide').classList.add('active'); document.getElementById('vp-sidebar').classList.remove('active'); };
+render();
+</script>
+<!--
+新增什么：物理目录归组卡片、单宿主对称安装/移除、3字段纯CLI分工（judge默认auto）、双旧目录(.parkth1026-pstack-orca与.pstack-orca)残留阻断清理横幅。
+不变什么：插件 id 保持 parkth1026-pstack-orca，宽屏与窄侧栏无退化。
+-->
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!-- 第二版已确认，规格锁定。确认记录 2026-12-16T15:52:17Z。 -->
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Claude Code · Orca 安装预览</title>
+<style>
+*{box-sizing:border-box}body{background:#eef2f5;color:#192635;font:15px/1.6 system-ui,"Microsoft YaHei";margin:0;padding:5vh 12px}main{max-width:650px;margin:auto;border:1px solid #ced8e2;background:white;border-radius:14px;padding:clamp(14px,4vw,32px)}h1{font-size:25px;margin:12px 0}h2{font-size:16px;margin:0}small,footer{color:#56677a}button,select{font:inherit;border:1px solid #c5d3dc;color:inherit;background:white;border-radius:7px;padding:7px 12px;cursor:pointer}select{max-width:100%}.changed{border-left:3px solid #007c70;background:#effaf7;padding:15px;margin:18px 0}button.primary{background:#00695f;color:white;border-color:#00695f}button:disabled{opacity:.48;cursor:default}section{margin:18px 0}aside{background:#fff5de;color:#764600;padding:14px;border-radius:8px}code{overflow-wrap:anywhere}nav,header,article{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}article{padding:10px 0;border-bottom:1px solid #e1e6ed}footer{margin-top:22px;font-size:13px}p{margin:6px 0}strong{color:#00695f}</style>
+<main><header><small>PSTACK　/　#13　第二版 · 交互对照</small><select aria-label="演示场景" id="case"><option value="new">新安装</option><option value="old">旧全局安装</option><option value="ready">已加载示例</option><option value="blocked">用户已禁用</option></select></header>
+<h1>Claude Code</h1><section class="changed"><h2>仅在 Orca 内加载</h2><p>保留现有登录、模型选择和其他插件。不会修改 Claude 设置。</p><small>独立启动 Claude 不会新增命令。Grok 继续使用官方版本。</small></section>
+<div id="status" role="status"></div><section id="actions"></section><footer>仅演示 Claude 区域。界面结果均为模拟数据，不访问个人配置。<br>其他宿主沿用现有流程。跨宿主升级先列出全部影响，再一次确认。</footer></main>
+<script>
+const el=id=>document.getElementById(id), pick=el('case')
+let state,version,prior,notice
+function reset(){state=pick.value;version='B';prior='A';notice='';draw()}
+function button(label,fn,primary=false){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(primary)b.className='primary';el('actions').querySelector('nav').append(b)}
+function draw(){
+ const ready=state==='ready',old=state==='old',blocked=state==='blocked'
+ el('status').innerHTML=(notice?'<p><strong>'+notice+'</strong></p>':'')+(blocked?'<aside>已尊重用户的禁用选择。不会通过启动参数重新启用。</aside>':old?'<aside>仍有旧全局入口。Grok 可能发现重名技能。迁移前保留原状。</aside>':ready?'<b>已准备 · 版本 '+version+'</b><article>新建终端 <strong>已加载（示例）</strong></article><article>聊天与工作代理 <span>尚未验证</span></article><article>恢复或续接 <span>启动钩子不覆盖</span></article><p><code>/pstack-orca:poteto-mode</code></p>':'尚未启用 · 需要批准启动钩子')
+ el('actions').innerHTML='<nav></nav>'
+ if(ready){button('回滚到 '+prior,()=>preview('回滚'));button('移除 Claude 集成',()=>preview('移除'));button('预览升级',()=>preview('升级'),true)}
+ else if(!blocked)button(old?'预览迁移':'预览启用',()=>preview(old?'迁移':'启用'),true)
+}
+function preview(op){
+ const removing=op==='移除',target=op==='回滚'?prior:op==='升级'?String.fromCharCode(version.charCodeAt(0)+1):version
+ el('actions').innerHTML='<section class="changed"><h2>'+op+' · Claude Code</h2><p>'+(removing?'移除本宿主管理的入口，后续启动停止传参。保留共享版本及其他宿主。':'目标版本 '+target+' · 仅在受支持的新会话传入<br><code>--plugin-dir &quot;…/releases/'+target+'/claude-plugin&quot;</code>')+'</p>'+(op==='迁移'?'<p>移除 ~/.claude/skills 与 agents 中归属明确且未修改的旧入口。保留用户修改和第三方文件。</p>':'')+'<p>其他宿主无变化。启用需要 Orca 启动钩子权限。已打开的会话不变。</p></section><nav></nav>'
+ button('取消',draw);button('确认'+op,()=>{if(['升级','回滚'].includes(op)){prior=version;version=target}state=removing?'new':'ready';notice=removing?'已移除，请重开会话。':'模拟操作完成。实际加载以会话回读为准。';draw()},true)
+}
+pick.onchange=reset;reset()
+</script><!-- 新增仅 Orca 范围、分入口状态和定向回滚移除，取消全局开关。预览与明确确认保持不变。 --></html>

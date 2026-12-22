@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import { nativeHosts } from '../runtime/execution.mjs';
 
 const read = '`node "<pstack>/runtime/models.mjs" read`';
-const route = '`node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|auto|inherit-parent|peer-1|peer-2> [model [effort]]`';
+const route = '`node "<pstack>/runtime/models.mjs" route <actual-host> --role "<role label>" <target|current-cli|auto|inherit-parent|peer-1|peer-2> [model [effort]]`';
 const native = 'In ' + Object.keys(nativeHosts).map(host => '`' + host + '-native`').join(' / ') + ' mode';
-const catalog = 'In `orca` or `catalog` mode run ' + read + ' for this role. Before each catalog dispatch run ' + route + ' with its exact configured entry. Use only the returned agent, model and effort. Stop on failure or mismatch.';
+const catalog = 'In `orca` or `catalog` mode run ' + read + ' for this role. Before each catalog dispatch run ' + route + ' with its exact configured entry. Use this route for preview. In Orca use `plan-worker` then `start-worker` in the verified adapter. Only the coordinator dispatches. Stop on failure or mismatch.';
 const dispatch = native + ' follow the verified adapter, check the native role and inherit the parent model and effort. Skip all catalog instructions. ' + catalog;
 const review = 'For a plain review, stay read-only and local. Skip no-comments and all editing steps. Respect the requested scope. Report findings with file, line, evidence and impact, or say no verified findings. Do not start Arena, require another vendor or simulate reviewers.';
 const history = "Use only this workspace's transcripts: those the user supplied, the current session, or the sources the adapter names for the verified mode. Never read another project's transcripts or search across projects.";
@@ -17,7 +17,11 @@ const setup = readFileSync(new URL('./setup-pstack.md', import.meta.url), 'utf8'
 
 const rules = {
   'skills/poteto-mode/worker.md': [
-    [/^You are working/, 'Read the rest of the brief for your actual host and exact entry check before taking action. Only the agent name can be the host. Orca is the mode. Run that check and read the returned adapter from the verified absolute release supplied with the brief. Stop if the source or actual host is unknown. No kickoff may override isolation. ' + native + ' verify the role and parent entry before reading task files. Inherit the parent model and effort. Skip setup and catalog instructions. Never delegate or run the parent playbook. ' + catalog + '\n\nYou are working'],
+    [/^You are working/, 'Run the exact entry check in your brief before opening task files. Stop on an unknown host, source or release mismatch. No kickoff may override isolation. In Orca use only the verified release and the instructions assigned to your role. Leave model selection, setup, dispatch and the playbook to the coordinator. ' + native + ' verify the role, adapter and parent entry and inherit the parent model and effort.\n\nYou are working'],
+    [/^- If you start an agent, .*$/m, '- Never delegate, start another worker or run the parent playbook.'],
+  ],
+  'skills/no-comments/SKILL.md': [
+    ['1. Spawn `Task`', '1. In Orca use the verified adapter for `plan-worker` and `start-worker` with workflow `no-comments` and an explicit file or diff scope. Skip this step on a read-only review. The generated brief contains the role body. Outside Orca spawn `Task`'],
   ],
   'skills/make-bot-ui/SKILL.md': [
     ['Use when building', 'Upstream reference only. Describes building'],
@@ -33,13 +37,14 @@ const rules = {
   ],
   'skills/poteto-mode/SKILL.md': [
     ['Before review → **no-comments**.', 'Before review → **no-comments** except for a read-only review.'],
+    [/^- Starting any agent, .*$/m, '- In Orca submit the task only. The managed `start-worker` command supplies the entire kickoff. Outside Orca start every delegate brief with the absolute path in `Read <path>/worker.md before anything else.` and follow the verified host adapter.'],
     ['and an explicit model per role, Project workers included.', 'and a verified route per role, Project workers included.'],
     [/^\*\*Use `subagent_type:.*?^(\*\*Defaults for every .*?Project workers included\.).*?(Each code playbook .*?`swarm workers`\.).*?^You own every subagent/ms,
       'The parent owns the playbook and every dispatch. ' + native + ' verify the role before dispatch and follow only the selected adapter. Inherit model and effort. Skip all catalog defaults. A delegate never starts another agent.\n\n' +
       '- Standalone Codex uses `spawn_agent` with `agent_type="poteto-agent"` and `fork_turns="none"`.\n' +
       '- Standalone Claude Code uses `Agent` with `subagent_type: "poteto-agent"`.\n' +
       '- Standalone Antigravity CLI uses `invoke_subagent` with the registered `poteto-agent`.\n\n' +
-      '**Catalog-based sessions only.** Use poteto-agent for playbook delegates. Routed skills set their own role. $1 $2 ' + catalog + ' Panel seats keep their configured level. Verification uses `swarm workers`. User-named review hosts use `node "<pstack>/runtime/models.mjs" route <actual-host> --named <agent>` (host-default passthrough), un-named multi-host plan or code reviews use `interrogate reviewers`, and `arena cross-judge pool` is reserved exclusively for Arena Phase C. To change the catalog configuration, run `/setup-pstack` and confirm the new table first.\n\nYou own every subagent'],
+      '**Catalog-based sessions only.** In Orca use `plan-worker` in the verified adapter. For `current-cli`, use the active CLI defaults without a parent model. Direct playbook delegates use poteto-agent even with `inherit-parent` or `auto`. These choices inherit the exact parent model without changing the role. Routed skills set their own role. In other catalog sessions use poteto-agent for direct delegates. $1 $2 ' + catalog + ' Panel seats keep their configured level. Verification uses `swarm workers`. User-named review hosts use `node "<pstack>/runtime/models.mjs" route <actual-host> --named <agent>` (host-default passthrough), un-named multi-host plan or code reviews use `interrogate reviewers`, and `arena cross-judge pool` is reserved exclusively for Arena Phase C. To change the catalog configuration, run `/setup-pstack` and confirm the new table first.\n\nYou own every subagent'],
     [/^## Non-negotiables/m, native + ' apply the following rules before all triggers below. ' + review + ' For bug fixes and features follow the original playbook with the verified host adapter determining tool, model and delegation rules.\n\n$&'],
   ],
   'skills/swarm/SKILL.md': [
@@ -50,7 +55,7 @@ const rules = {
   'skills/arena/SKILL.md': [
     [/^Open a todolist/m, native + ' stop here before any fan-out. A cross-vendor judge is unavailable. Never simulate a second vendor.\n\n$&'],
     [/^3\. Pick the runners .*$/m, '3. For Arena only (skip this judge check in Interrogate), before fan-out, verify through `arena cross-judge pool` routes that the configured pool has at least one `judge.kind: "static"` seat from a known `judge.vendor` different from the actual parent. If none qualifies or the parent vendor is unknown, stop Arena before spending on candidates. Use `arena runners`. Keep at least two runners. ' + catalog + ' Assign more seats for multiple design directions if configured.'],
-    [/^After all Phase B candidates complete, .*?(While you read in Phase D, .*)$/m, 'After all Phase B candidates complete, choose one readonly judge from `arena cross-judge pool` in order, preferring an eligible seat whose host or model was not a Phase B runner when another eligible seat exists. Require a known vendor different from the parent. Fable counts as Claude. Exclude `auto`, `inherit-parent`, and defaults-only hosts. ' + catalog + ' For a `dynamic` seat (`judge.kind: "dynamic"`), verify from the `worker-start --json` receipt (`launch.effective.model`) that the effective model is allowed and from a known vendor different from the parent; otherwise stop that worker and fall back to the next eligible seat. $1'],
+    [/^After all Phase B candidates complete, .*?(While you read in Phase D, .*)$/m, 'After all Phase B candidates complete, choose one readonly judge from `arena cross-judge pool` in order, preferring an eligible seat whose host or model was not a Phase B runner when another eligible seat exists. Require a known vendor different from the parent. Fable counts as Claude. Exclude `current-cli`, `auto`, `inherit-parent`, and defaults-only hosts. ' + catalog + ' For a `dynamic` seat (`judge.kind: "dynamic"`), verify from the `start-worker` result (`receipt.model`) that the effective model is allowed and from a known vendor different from the parent; otherwise stop that worker and fall back to the next eligible seat. $1'],
   ],
   'skills/interrogate/SKILL.md': [
     [/^Adversaries try/m, native + ' skip the panel instructions below. ' + review + ' If a multi-vendor review is explicitly required, report it unavailable and stop.\n\n$&'],

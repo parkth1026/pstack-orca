@@ -1,7 +1,7 @@
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertIdle } from './lock.mjs'
-import { executionMode, isPortable, portableKey, supportedHosts, validPortableEntry } from './execution.mjs'
+import { executionMode, installedAgents, isAgentId, isPortable, portableKey, supportedHosts, validPortableEntry } from './execution.mjs'
 import { checkDir, managedPath, hasNestedAgent, digest, isDigest, kind, readOptional, sameEntry, verifyRelease } from './integrity.mjs'
 
 const source = fileURLToPath(import.meta.url)
@@ -11,10 +11,13 @@ const base = dirname(dirname(root))
 const home = dirname(base)
 
 function verify(host, entry, ...extra) {
+  const worker = extra.length === 2 && extra[0] === '--worker'
+  const initiator = worker ? extra[1] : host
   if (
-    !supportedHosts.includes(host) ||
+    !supportedHosts.includes(initiator) ||
+    (worker && (!isAgentId(host) || executionMode(host) !== 'orca')) ||
     !entry ||
-    extra.length ||
+    (extra.length && !worker) ||
     !/^(?:role:(?:poteto-agent|comment-sicko)|[a-z0-9][a-z0-9-]*)$/.test(entry)
   )
     throw Error('Invalid host or entry')
@@ -35,32 +38,41 @@ function verify(host, entry, ...extra) {
   assertIdle(base)
   const inventory = join(base, '.hosts.json')
   const before = readOptional(inventory)
+  function finish(info) {
+    assertIdle(base)
+    if (!readOptional(inventory)?.equals(before)) throw Error('Installation changed')
+    return info
+  }
   const state = JSON.parse(before)
-  const active = state?.entries?.[host]
+  const active = state?.entries?.[initiator]
   if (
     state?.owner !== 'parkth1026/pstack-orca' ||
     state.schema !== 2 ||
     state.release !== release ||
-    !state.hosts.includes(host) ||
-    !active
+    !Array.isArray(state.hosts)
   )
     throw Error('Inactive host, release or installation in progress')
+  if (!state.hosts.includes(initiator) || !active)
+    throw Error('Inactive host or unregistered source: ' + initiator)
+  if (isPortable(initiator) && !validPortableEntry(initiator, active, base, entryBase))
+    throw Error('Invalid portable registration')
+  if (worker && !installedAgents().includes(host)) throw Error('Host unavailable in Orca: ' + host)
   verifyRelease(root, release)
   const role = entry.startsWith('role:')
   const name = role ? entry.slice(5) : entry
-  if (isPortable(host)) {
+  if (worker || isPortable(host)) {
+    const path = worker && entry === 'worker' ? join(entryRoot, 'skills/poteto-mode/worker.md')
+      : role ? join(entryRoot, 'agents', name + '.md') : join(entryRoot, 'skills', name, 'SKILL.md')
+    if (kind(path) !== 'file') throw Error('Unknown bundled entry: ' + entry)
+    const info = { host, entry, release, path, mode: 'orca', adapter: join(entryRoot, 'docs/harness/orca.md') }
+    if (worker) return finish({ ...info, worker: true })
     if (executionMode(host) !== 'orca') throw Error('Portable entries require an Orca session')
-    if (!validPortableEntry(host, active, base, entryBase)) throw Error('Invalid portable registration')
     const gateway = join(active.root, portableKey)
     checkDir(dirname(gateway))
     const bytes = readOptional(gateway)
     if (!bytes || active.files[portableKey] !== digest(bytes))
       throw Error('Unregistered or modified portable entry')
-    const path = role ? join(entryRoot, 'agents', name + '.md') : join(entryRoot, 'skills', name, 'SKILL.md')
-    if (kind(path) !== 'file') throw Error('Unknown bundled entry: ' + entry)
-    assertIdle(base)
-    if (!readOptional(inventory)?.equals(before)) throw Error('Installation changed')
-    return { host, entry, release, path, gateway, mode: 'orca', adapter: join(entryRoot, 'docs/harness/orca.md') }
+    return finish({ ...info, gateway })
   }
   const suffix = role ? 'agents/' + name + (host === 'codex' ? '.toml' : '.md') : 'skills/' + name + '/SKILL.md'
   const keys = role ? [suffix] : [suffix, 'skills/' + name + '/.parkth1026-pstack-orca.json']
@@ -105,11 +117,9 @@ function verify(host, entry, ...extra) {
     for (const prefix of roots) checkCandidate(join(dir, prefix))
     if (kind(join(dir, '.git')) !== 'none') break
   }
-  assertIdle(base)
-  if (!readOptional(inventory)?.equals(before)) throw Error('Installation changed')
   const mode = executionMode(host)
   const adapter = mode.endsWith('-native') ? host + '.md' : 'orca.md'
-  return { host, entry, release, path: selected, mode, adapter: join(entryRoot, 'docs/harness', adapter) }
+  return finish({ host, entry, release, path: selected, mode, adapter: join(entryRoot, 'docs/harness', adapter) })
 }
 try {
   console.log(JSON.stringify(verify(...process.argv.slice(2))))

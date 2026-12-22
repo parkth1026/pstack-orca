@@ -16,20 +16,60 @@
 
 三种 `*-native` 模式沿用当前会话的模型和推理档位，无需运行 Orca 配置。审查只在本地进行，无法启动 Arena。在 Orca 内，5 个原生入口允许自动发现 `poteto-mode`、`interrogate` 和 `poteto-help`。其余技能需按名称调用。
 
-从 v0.6.0 起，另外 [42 个 Orca 代理 ID](./orca-agents.md) 可通过指定文件路径调用技能。ZCode 可以用默认模型执行任务。Codex、Claude Code、Antigravity CLI、OMP、Copilot、Muse 和 Pi 可以指定通过模型目录校验的模型。其余 40 个代理只用默认模型，不能担任 Arena 裁判。
+从 v0.6.0 起，另外 [42 个 Orca 代理 ID](./orca-agents.md) 可通过指定文件路径调用技能。ZCode 可以用默认模型执行任务。Codex、Claude Code、Antigravity CLI、OMP、Copilot、Muse 和 Pi 可以指定通过模型目录校验的模型。其余 40 个代理在普通路由中使用默认模型，不能担任 Arena 裁判。Grok 和 Cursor 还可以通过[模型回退列表](#代理优先级与模型回退)指定第三方模型。
 
 ## Orca 如何选择代理
 
-在 Codex 中运行 `$setup-pstack`。其他原生入口使用 `/setup-pstack`。确认前先查看配置预览。再次运行可以检查已保存的分工。如果某个角色不可用，可以恢复该代理，或在 **Customize** 中替换它。其他可用角色仍可继续工作。
+根据 [ADR-0001](./adr/0001-orca-agent-cli.md)，首次配置 Orca 时，六项日常分工使用 `current-cli`。同一份配置在 Codex 会话中传入 `--agent codex`，在 Claude Code 会话中传入 `--agent claude`。两者都无需父模型编号。Orca 沿用当前 Agent CLI（代理命令行工具）的默认值，省略 `--model` 和 `--effort`。当前 CLI 或必需的模型目录不可用时，派工停止。此别名不能附加模型或推理强度，也不能用于裁判。
 
-| 角色 | 推荐配置 |
+在 Codex 中运行 `$setup-pstack`。其他原生入口使用 `/setup-pstack`。如需切换已有分工，选择 **Customize**，把指定行改为 `current-cli`，例如 `bug-fix: current-cli`。核对预览后确认。单独复查会保留已有选择。首次配置可从官方规则读取预算和评审、竞赛席位。若要导入日常分工，须在确认前明确选择 `cursor` 或 `claude`，只从所选来源读取这些分工。
+
+| 角色 | 当前配置向导的建议与限制 |
 | --- | --- |
-| 功能开发、重构、缺陷修复、性能优化、迭代优化、文案和并行任务 | `inherit-parent` 优先使用当前符合条件的代理。 |
+| 功能开发与重构、缺陷修复、性能优化、迭代优化、判断与文案、Swarm 工作代理 | `current-cli` 跟随当前 CLI。只填 CLI 名称时，各会话都使用指定 CLI 的默认值。用 `agent model [effort]` 可指定模型和可选的推理强度。 |
 | `interrogate reviewers` | 有多个代理时，`peer-1` 和 `peer-2` 优先从 Codex、Claude Code、Antigravity CLI 中选择当前代理以外的代理。其次使用其他符合条件的代理，最后可回退到当前代理。只有一个可用代理时，默认只安排一个审查者。 |
 | `arena runners` | 在两个独立的 Git worktree (工作树) 中生成候选实现。一个代理也能执行两份任务。 |
 | `arena cross-judge pool` | 按顺序选一名裁判，默认 `peer-1, peer-2`（禁止回退到主会话自身）。支持带模型目录的宿主默认透传（单一厂商目录作为 `static` 席位、多厂商目录作为 `dynamic` 席位并在启动回执校验）以及显式指定已知厂商模型。Arena Phase A 要求至少存在一个与主会话异厂商的 `static` 保底席位，否则在生成候选方案前停止。 |
 
 不同代理可能使用同一家厂商的模型。[Interrogate](../tree/skills/interrogate/SKILL.md) 会复跑命令，验证审查发现。[Arena](../tree/skills/arena/SKILL.md) 按同一组标准比较候选方案，整合后再测试。
+
+## 工作代理角色和模型继承
+
+按已安装的 [Orca 派工规则](../tree/docs/harness/orca.md#plan-every-orca-worker)操作。主会话提供任务和工作流。运行时仅根据工作流返回 `role` 和 `roleReason`。每个工作代理校验受管版本并读取 `worker.md`。工作代理不再选择模型或继续派工。
+
+| 角色 | 追加的执行要求 |
+| --- | --- |
+| `generalPurpose` | 校验 `worker` 入口并执行任务。无需加载完整技能或角色文件 |
+| `poteto-agent` | 校验并读取角色、适配器和完整的 `poteto-mode`，含原则索引。按需读取具体原则 |
+| `comment-sicko` | 校验角色。任务书直接包含一份角色正文。只允许修改指定范围内的注释 |
+
+1. `models.mjs route` 只预览模型。`plan-worker` 生成任务书及摘要，不启动工作代理。普通辅助任务用 `helper`。点名只读评审用 `review` 和 `named`。
+2. `start-worker` 接收原请求、计划编号、席位编号和工作树选项。它重新计算计划，用标准输入把任务书交给本机 Orca。同一主会话、项目目录和席位编号只允许启动一次。`.audit/pstack-dispatch/` 保存占位记录和回执，不保存任务正文。启动结果不明时查 Orca 记录，禁止换编号盲重试。
+3. 完成或恢复前，用相同输入执行 `inspect-worker`。它比对实际派发、任务书和可用的入口校验记录。检查 `poteto-agent` 时，在外层加入 `principles` 数组。按读取顺序列出工作代理报告的 `principle-*` 名称。未知时省略。`readEvidence` 要求按任务书顺序逐个用 `Get-Content -Raw` 或 `cat` 读文件，并比对完整输出。记录截断、声明缺失或命令无法识别时保留未验证状态。派工结束后，若 Orca 的投影缺少宿主，启动记录和执行记录必须同时确认宿主。`verify-worker` 仅比对调用者提供的数据。角色实际读取、原生身份和任务结果需分别取证。
+
+功能开发、问题调查、修复、文案和普通辅助任务使用 `poteto-agent`。评审、验证、Swarm、Interrogate 和 Arena 席位使用 `generalPurpose`。只读审查跳过注释清理。只有 `no-comments` 使用注释清理角色。已保存的 `auto` 和 `inherit-parent` 保持同样的角色分工。两者即使在路由预览中没有显示模型，`plan-worker` 也要求提供父会话的实际宿主和准确模型编号。编号未知或无法指定时，规划停止。
+
+## 代理优先级与模型回退
+
+Orca 临时关闭某个代理后，默认的 `arena runners` 会在派发前跳过它。此规则适用于本地配置中只写了两个代理名的组合。系统保留可用席位，从健康的代理中选择未占用的代理补位。没有可用替补时停止派发。重新启用代理后，下一次按原顺序选择。点名代理、指定模型和裁判资格仍按原规则检查。
+
+在 Codex 中输入以下请求。其他代理使用 `/setup-pstack`。
+
+> $setup-pstack 给 Opus 5.5 设置代理优先级。首选 Copilot，其次 Antigravity，最后 OMP。先预览，保留现有角色设置。
+
+在 **Customize → Model fallback** 中核对每个代理的模型 ID、推理档位、首个可用选项与跳过原因。确认后，设置和角色表一起保存在私有的 `pstack-models.md` 中。下面是一条示例配置。
+
+```text
+fallback/opus-5.5: copilot claude-opus-5.5, antigravity claude-opus-5-5, omp github-copilot/claude-opus-5.5
+```
+
+可以直接指定 `opus-5.5`，或把某个角色设为 `bug-fix: fallback/opus-5.5`。在 Orca 中运行 `node "<pstack>/runtime/models.mjs" route codex --fallback opus-5.5` 可查看选择结果。名称是用户设置的标签。系统只按顺序检查列出的精确 ID，不猜测模型是否等价。只有清单中明确写出的第三方模型可以通过 Grok 或 Cursor 指定。裁判不使用此列表。改变预算会保留列表内的推理档位。
+
+系统按列表检查下一项。跳过条件有四个。代理已关闭。模型目录读不到。模型或推理档位不可用。该选项正在冷却。全部不可用时停止。模型目录不能读取剩余额度。
+
+任务启动之后，只有额度耗尽或速率限制会切换到下一项。父会话调用 `failover`。输入是启动结果里的 `fallback.choice`，以及 worker 的错误文本。运行时写入一条冷却记录。运行时返回下一条路由。其他错误停止。到达 `until` 后，该选项恢复。错误文本没有重置时间时，等待 60 秒。错误文本给出重置时间时，使用该时间。最长 14 天。裁判不使用这次切换。点名代理不使用这次切换。
+
+打开 **pstack setup**。选择 **Order model fallback**。可以调整已保存列表的顺序。可以从模型目录添加模型。确认后保存。面板使用与 setup 相同的预览令牌。对话配置仍然可用。
 
 ## 模型和成本
 
@@ -88,6 +128,8 @@ node scripts/doctor.mjs --home "$HOME"
 | `Installation locked` 或 `Interrupted installation` | 等写入进程退出后，运行 **pstack: Recover an interrupted installation**，再预览并确认。也可重试原安装或卸载命令。状态查询、诊断和预览只读。 |
 | `Recovery conflict` 或 `Unmanaged bundle` | 备份提示中的文件、登记表和恢复日志。对照可信备份，确认后再移走个人文件。旧版中断后若缺少归属记录，需要手动核对。不要删锁、恢复日志或整个配置目录来强行重试。 |
 | `Missing or changed host root: codex` | 核对 `.hosts.json` 登记的目录。只为本次命令指定原安装的 `CODEX_HOME`。不同账号的终端可能指向不同目录。 |
+| `Source host unavailable (not registered)` | 在 **pstack setup** 中为发起任务的代理安装入口，确认后新开会话。 |
+| `Host unavailable in Orca` | 在执行任务的工作树运行 `orca agent installed --worktree current --json`。核对代理 ID。若列表里已有该代理，检查发起者的技能入口是否仍指向旧版发布包。 |
 | 审查代理没有启动 | 重新运行配置，检查可用代理、所选模型和执行回执。状态栏只检查安装文件。 |
 | Arena 没有合格的裁判 | 给裁判指定厂商已知且与主会话厂商不同的模型。普通任务和审查仍可使用。 |
 | 发现多个安装实例 | 运行 `orca plugin list --json`，按安装来源核对 `pluginKey`。本地目录安装与 Git 安装可能使用不同的键。 |

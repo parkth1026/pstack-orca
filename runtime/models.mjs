@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import {
   lstatSync,
@@ -11,16 +10,19 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { executionMode, isPortable, nativeHosts, orcaCommand, supportedHosts as hosts, validPortableEntry } from './execution.mjs'
+import { executionMode, isPortable, nativeHosts, installedAgents, isAgentId, queryOrca, selfAliases, peerAliases, supportedHosts as hosts, validPortableEntry } from './execution.mjs'
 import { officialRules, mapModel } from './shared.mjs'
+import { workerPlan, verifyWorker } from './worker.mjs'
+import { dispatchWorker } from './dispatch.mjs'
 import { acquireLock, assertIdle, journalName } from './lock.mjs'
 
-const selfAliases = ['auto', 'inherit-parent']
-const peerAliases = ['peer-1', 'peer-2']
-const aliases = [...selfAliases, ...peerAliases]
+const activeAliases = [...selfAliases, 'current-cli']
+const aliases = [...activeAliases, ...peerAliases]
 const reviewTriad = ['codex', 'claude', 'antigravity']
 // Pin only where worker-start supports the same model argument in a new child and the current workspace.
 const pinnable = new Set([...reviewTriad, 'omp', 'copilot', 'muse', 'pi'])
+const fallbackHosts = new Set([...pinnable, 'grok', 'cursor'])
+const fallbackKey = /^fallback\/([a-z0-9][a-z0-9.-]*)$/
 const panels = ['arena runners', 'arena cross-judge pool', 'interrogate reviewers']
 const parallelPanels = panels.filter(label => label !== 'arena cross-judge pool')
 const labels = [
@@ -101,18 +103,99 @@ function allowedModel(id) {
 }
 
 function entry(value) {
+  if (fallbackKey.test(value)) return value
   const parts = value.split(/\s+/)
   const [target, model, effort] = parts
   check(
     aliases.includes(target)
       ? parts.length === 1
-      : hosts.includes(target) &&
+      : (executionMode() === 'orca' ? isAgentId(target) : hosts.includes(target)) &&
           parts.length <= 3 &&
           (!model || allowedModel(model)) &&
           (!effort || efforts.includes(effort)),
     'Invalid role value',
   )
   return parts.join(' ')
+}
+
+function fallbackList(raw) {
+  const choices = raw.split(',').map(value => entry(value.trim()))
+  check(choices.length >= 2 && new Set(choices).size === choices.length, 'Expected distinct fallback choices')
+  for (const choice of choices) {
+    const [agent, model] = choice.split(' ')
+    check(fallbackHosts.has(agent) && model && !['default', 'auto'].includes(model),
+      'Fallback requires an explicit agent and model: ' + choice)
+  }
+  return choices
+}
+
+const cooldownDefaultMs = 60_000
+const cooldownMaxMs = 14 * 24 * 60 * 60 * 1000
+const cooldownFile = join(directory, 'fallback-cooldown.json')
+const quotaPatterns = [
+  /quota/i,
+  /usage limit/i,
+  /insufficient[_\s-]?quota/i,
+  /out of (?:extra )?credits/i,
+  /credit balance/i,
+  /hit your limit/i,
+  /exceeded your (?:current )?(?:quota|limit)/i,
+]
+const ratePatterns = [
+  /rate[-_\s]?limit/i,
+  /too many requests/i,
+  /(?:^|[\s(])429(?:[\s).]|$)/,
+]
+
+function resetUntil(text, now) {
+  const seconds = /retry[- ]after[:\s]+(\d+)/i.exec(text)
+  const span = /resets? (?:in|after) (\d+)\s*(second|minute|hour|day)s?/i.exec(text)
+  const iso = /until (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)/.exec(text)
+  const unit = { second: 1000, minute: 60_000, hour: 3_600_000, day: 86_400_000 }
+  let until = now + cooldownDefaultMs
+  if (seconds) until = now + Number(seconds[1]) * 1000
+  else if (span) until = now + Number(span[1]) * unit[span[2].toLowerCase()]
+  else if (iso) until = Date.parse(iso[1])
+  if (!Number.isFinite(until) || until <= now) until = now + cooldownDefaultMs
+  return Math.min(until, now + cooldownMaxMs)
+}
+
+function classifyFailover(text, now) {
+  const body = String(text ?? '')
+  const quota = quotaPatterns.some(pattern => pattern.test(body))
+  const rate = ratePatterns.some(pattern => pattern.test(body))
+  if (!quota && !rate) return null
+  return { kind: quota ? 'quota' : 'rate_limit', until: resetUntil(body, now) }
+}
+
+function loadCooldowns(now) {
+  if (!present(cooldownFile)) return []
+  let data
+  try {
+    data = JSON.parse(readFileSync(cooldownFile, 'utf8'))
+  } catch {
+    throw Error('Invalid cooldown record')
+  }
+  check(data?.version === 1 && Array.isArray(data.entries), 'Invalid cooldown record')
+  const active = []
+  for (const entry of data.entries) {
+    check(typeof entry?.choice === 'string' && entry.choice && Number.isInteger(entry.until) &&
+      (entry.kind === 'quota' || entry.kind === 'rate_limit'), 'Invalid cooldown record')
+    if (entry.until > now) active.push({ choice: entry.choice, until: entry.until, kind: entry.kind })
+  }
+  return active
+}
+
+function saveCooldowns(entries) {
+  if (!present(directory, 'dir')) mkdirSync(directory, { mode: 0o700 })
+  const temp = join(directory, randomUUID() + '.tmp')
+  writeFileSync(temp, JSON.stringify({ version: 1, entries }), { flag: 'wx', mode: 0o600 })
+  try {
+    renameSync(temp, cooldownFile)
+  } catch (error) {
+    unlinkSync(temp)
+    throw error
+  }
 }
 
 const judgePool = 'arena cross-judge pool'
@@ -124,7 +207,7 @@ function role(label, values, strict = true) {
   check(panels.includes(label) || choices.length === 1, 'Invalid role list')
   if (label === 'arena runners') check(choices.length >= 2, 'Invalid runner count')
   if (label === judgePool) {
-    check(!choices.some(v => selfAliases.includes(v)), 'Invalid judge')
+    check(!choices.some(v => activeAliases.includes(v)), 'Invalid judge')
     if (strict) check(choices.every(v => peerAliases.includes(v) || pinnable.has(v.split(' ')[0])), 'Invalid judge')
   }
   return choices
@@ -142,6 +225,7 @@ function fromRule(rules, catalog, label, source) {
 function parse(data, shared, strict = true) {
   const markdown = new TextDecoder('utf-8', { fatal: true }).decode(data)
   const roles = {}
+  const fallbacks = Object.create(null)
   const sources = {}
   const broken = {}
   const warnings = []
@@ -180,19 +264,33 @@ function parse(data, shared, strict = true) {
     }
     const split = line.indexOf(':')
     const label = line.slice(0, split)
-    check(split > 0 && labels.includes(label) && !roles[label], 'Invalid or duplicate role')
     const raw = line.slice(split + 1).trim()
+    const name = fallbackKey.exec(label)?.[1]
+    if (name && split > 0) {
+      check(!fallbacks[name], 'Duplicate fallback: ' + name)
+      fallbacks[name] = fallbackList(raw)
+      continue
+    }
+    check(split > 0 && labels.includes(label) && !roles[label], 'Invalid or duplicate role')
     roles[label] = raw.startsWith('@')
       ? linked(label, raw.slice(1))
       : role(label, raw.split(',').map(value => value.trim()), strict)
   }
   check(defaults && budget && labels.every((label) => roles[label]), 'Invalid or incomplete settings')
+  for (const [label, choices] of Object.entries(roles)) {
+    for (const choice of choices) {
+      const name = fallbackKey.exec(choice)?.[1]
+      if (name) check(label !== judgePool && fallbacks[name], 'Invalid or unknown fallback: ' + choice)
+    }
+  }
   const hash = createHash('sha256').update(data)
+  const settings = { markdown, budget, roles }
+  if (Object.keys(fallbacks).length) settings.fallbacks = fallbacks
   if (Object.keys(sources).length) {
     hash.update(JSON.stringify([budget, roles]))
-    return { sha256: hash.digest('hex'), markdown, budget, roles, sources, broken, warnings }
+    Object.assign(settings, { sources, broken, warnings })
   }
-  return { sha256: hash.digest('hex'), markdown, budget, roles }
+  return { sha256: hash.digest('hex'), ...settings }
 }
 
 function read() {
@@ -225,47 +323,18 @@ function write(expected, data, registered, shared) {
   }
 }
 
-function query(...args) {
-  const cli = orcaCommand()
-  let output
-  let failed = false
-  try {
-    output = execFileSync(cli, ['agent', ...args, '--worktree', 'current', '--json'], {
-      encoding: 'utf8',
-      timeout: 30000,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-  } catch (error) {
-    failed = true
-    output = error.stdout
-    check(output, error.code ? 'Orca unavailable: ' + error.code : 'Orca unavailable')
-  }
-  let result
-  try {
-    result = JSON.parse(output)
-  } catch {
-    throw new Error('Invalid Orca response')
-  }
-  const code = result?.error?.code
-  check(!failed && result?.ok === true, typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : 'Orca unavailable')
-  return result.result
-}
-
 function discovery(registered, actual) {
-  if (actual !== undefined) check(registered.includes(actual), 'Host unavailable')
-  const { agents } = query('installed')
-  check(Array.isArray(agents) && agents.every(a => typeof a?.id === 'string'), 'Invalid Orca agent list')
-  const targets = hosts.filter(id => registered.includes(id) && agents.some(a => a.id === id))
+  const installed = installedAgents()
+  const targets = executionMode(actual) === 'orca' ? installed : hosts.filter(id => registered.includes(id) && installed.includes(id))
   if (isPortable(actual)) check(executionMode(actual) === 'orca' && targets.includes(actual), 'Host unavailable in Orca: ' + actual)
   const cache = new Map()
   const failures = new Map()
-  function candidates(agent) {
+  function candidates(agent, explicitFallback = false) {
     check(targets.includes(agent), 'Host unavailable in Orca: ' + agent)
-    if (!pinnable.has(agent)) return []
+    if (!pinnable.has(agent) && !explicitFallback) return []
     if (!cache.has(agent)) {
       try {
-        const catalog = query('models', '--agent', agent)
+        const catalog = queryOrca('models', '--agent', agent)
         check(catalog?.agent === agent && Array.isArray(catalog.models) &&
           catalog.models.every(m => typeof m?.id === 'string' &&
             (m.efforts == null || Array.isArray(m.efforts) && m.efforts.every(e => typeof e?.value === 'string'))),
@@ -279,8 +348,8 @@ function discovery(registered, actual) {
     }
     return cache.get(agent)
   }
-  function models(agent) {
-    const result = candidates(agent)
+  function models(agent, explicitFallback = false) {
+    const result = candidates(agent, explicitFallback)
     check(!failures.has(agent), failures.get(agent))
     return result
   }
@@ -317,6 +386,7 @@ function discovery(registered, actual) {
     return ordered[index] ?? ordered[0]
   }
   function resolveAgent(target, forJudge = false) {
+    if (target === 'current-cli') return actual
     if (peerAliases.includes(target)) return resolvePeer(target, forJudge)
     if (selfAliases.includes(target)) {
       if (targets.includes(actual)) return actual
@@ -324,18 +394,18 @@ function discovery(registered, actual) {
     }
     return target
   }
-  function resolveChoice(choice, label = null) {
+  function resolveChoice(choice, label = null, explicitFallback = false) {
     const [target, model = null, effort = null] = choice.split(' ')
     const isJudge = label === judgePool
-    if (isJudge) check(!selfAliases.includes(target), choice + ': Invalid judge')
+    if (isJudge) check(!activeAliases.includes(target), choice + ': Invalid judge')
     const agent = resolveAgent(target, isJudge)
-    if (!pinnable.has(agent)) {
+    if (!pinnable.has(agent) && !explicitFallback) {
       check(!isJudge, choice + ': Only catalog-backed hosts can judge')
       check(targets.includes(agent), 'Host unavailable in Orca: ' + agent)
       check(!model, agent + ': Only the host default is supported')
       return { agent, model: null, effort: null }
     }
-    const list = models(agent)
+    const list = models(agent, explicitFallback)
     if (!model) {
       check(
         list.some(m => allowedModel(m.id)) && list.every(m => !m.isDefault || allowedModel(m.id)),
@@ -353,32 +423,73 @@ function discovery(registered, actual) {
       ? { agent, model: matches[0].id, effort, judge }
       : { agent, model: matches[0].id, effort }
   }
-  return { targets, models, candidates, healthyAgents, resolveChoice, failures }
+  function resolveFallback(name, settings) {
+    check(executionMode(actual) === 'orca', 'Fallback requires Orca')
+    const list = settings.fallbacks?.[name]
+    check(Array.isArray(list), 'Unknown fallback: ' + name)
+    const skipped = []
+    const cooled = new Map(loadCooldowns(Date.now()).map(item => [item.choice, item]))
+    for (const choice of list) {
+      const cool = cooled.get(choice)
+      if (cool) {
+        skipped.push({
+          choice,
+          reason: 'Cooling down until ' + new Date(cool.until).toISOString() + ' (' + cool.kind + ')',
+        })
+        continue
+      }
+      try {
+        const selected = resolveChoice(choice, null, true)
+        return { ...selected, fallback: { name, skipped, choice } }
+      } catch (error) {
+        skipped.push({ choice, reason: error.message })
+      }
+    }
+    throw Error('No available route for ' + name + ': ' + skipped.map(s => s.choice + ' (' + s.reason + ')').join(', '))
+  }
+  return { targets, models, candidates, healthyAgents, resolveChoice, resolveFallback, failures }
 }
 
-function route(registered, actual, label, settings, target, model = null, effort = null) {
+function runnerReplacements(catalog, settings, actual) {
+  const runners = settings.roles['arena runners']
+  if (executionMode(actual) !== 'orca' || settings.sources?.['arena runners'] ||
+      runners.length !== 2 || !runners.every(isAgentId)) return {}
+  const missing = [...new Set(runners.filter(id => !catalog.targets.includes(id)))]
+  if (!missing.length) return {}
+  const spare = catalog.healthyAgents().filter(id => !runners.includes(id))
+  return Object.fromEntries(missing.slice(0, spare.length).map((id, i) => [id, spare[i]]))
+}
+
+function route(registered, actual, label, settings, target, model = null, effort = null, parent = null) {
   const choice = [target, model, effort].filter(v => v !== null).join(' ')
-  const choices = settings.roles[label]
-  check(choices?.includes(choice), 'Route not configured for ' + label)
-  if (label === judgePool) check(!selfAliases.includes(target), 'Invalid judge')
-  const result = discovery(registered, actual).resolveChoice(choice, label)
+  if (label === '--fallback') {
+    check(fallbackKey.test(choice), 'Invalid fallback name')
+  } else if (label) {
+    check(settings.roles[label]?.includes(choice), 'Route not configured for ' + label)
+  } else {
+    check(isAgentId(target), 'Invalid named host: ' + target)
+    if (executionMode(actual) !== 'orca') {
+      check(hosts.includes(target), 'Invalid named host: ' + target)
+      check(!['grok', 'cursor'].includes(target) || actual === target, 'Disallowed target host: ' + target)
+    }
+  }
+  const catalog = discovery(registered, actual)
+  const name = fallbackKey.exec(choice)?.[1]
+  const replacements = label === 'arena runners' ? runnerReplacements(catalog, settings, actual) : {}
+  const replace = Object.hasOwn(replacements, choice)
+  let result
+  if (parent) {
+    check(selfAliases.includes(choice) && parent.agent === actual && pinnable.has(actual) &&
+      allowedModel(parent.model), 'Expected a supported parent host and exact model')
+    result = catalog.resolveChoice(actual + ' ' + parent.model, label)
+  } else {
+    result = name ? catalog.resolveFallback(name, settings)
+      : catalog.resolveChoice(replace ? replacements[choice] : choice, label)
+  }
+  if (replace) result.skipped = choice
   const current = registration()
-  check(
-    [actual, result.agent].every(id => current.includes(id)) && read().sha256 === settings.sha256,
-    'Configuration changed',
-  )
-  return { ...result, release, sha256: settings.sha256 }
-}
-
-function namedRoute(registered, actual, target, settings) {
-  check(hosts.includes(target) && !aliases.includes(target), 'Invalid named host: ' + target)
-  check(!['grok', 'cursor'].includes(target) || actual === target, 'Disallowed target host: ' + target)
-  const result = discovery(registered, actual).resolveChoice(target, null)
-  const current = registration()
-  check(
-    [actual, result.agent].every(id => current.includes(id)) && read().sha256 === settings.sha256,
-    'Configuration changed',
-  )
+  check(current.includes(actual) && (executionMode(actual) === 'orca' || current.includes(result.agent)) &&
+    read().sha256 === settings.sha256, 'Configuration changed')
   return { ...result, release, sha256: settings.sha256 }
 }
 
@@ -459,20 +570,21 @@ function recommend(catalog) {
     ['No supported model or host available. Check installation or choose custom.',
       ...catalog.failures.values()].join(' '),
   )
+  const ordinary = executionMode() === 'orca' ? 'current-cli' : 'inherit-parent'
   const primary = agents[0]
   const runners = agents.length >= 2 ? agents.slice(0, 2) : [primary, primary]
   const reviewers = agents.length >= 2 ? ['peer-1', 'peer-2'] : [primary]
   const judgeHosts = agents.filter(id => pinnable.has(id))
   const judges = judgeHosts.length >= 2 ? ['peer-1', 'peer-2'] : judgeHosts
   return {
-    'feature, refactoring': ['inherit-parent'],
-    'bug-fix': ['inherit-parent'],
-    'perf-issue': ['inherit-parent'],
-    hillclimb: ['inherit-parent'],
-    'judgment and prose': ['inherit-parent'],
+    'feature, refactoring': [ordinary],
+    'bug-fix': [ordinary],
+    'perf-issue': [ordinary],
+    hillclimb: [ordinary],
+    'judgment and prose': [ordinary],
     'arena runners': runners,
     'arena cross-judge pool': judges,
-    'swarm workers': ['inherit-parent'],
+    'swarm workers': [ordinary],
     'interrogate reviewers': reviewers,
   }
 }
@@ -488,9 +600,9 @@ function scaleChoice(catalog, label, choice, core, parallel) {
   return agent + ' ' + id + ' ' + next
 }
 
-function proposal(catalog, current, mode) {
+function proposal(catalog, current, mode, customText) {
   if (mode === 'custom') {
-    const parsed = parse(readFileSync(0), undefined, true)
+    const parsed = parse(customText == null ? readFileSync(0) : Buffer.from(customText), undefined, true)
     for (const choice of parsed.roles[judgePool]) catalog.resolveChoice(choice, judgePool)
     return parsed
   }
@@ -508,13 +620,14 @@ function proposal(catalog, current, mode) {
     if (line.trim().startsWith('# budget:')) return '# budget: ' + budget + ' (' + core + ')'
     if (!line.trim() || line.trim().startsWith('#')) return line
     const label = line.slice(0, line.indexOf(':')).trim()
+    if (fallbackKey.test(label)) return line
     const values = current.roles[label].map(choice => scaleChoice(catalog, label, choice, core, parallel))
     return label + ': ' + (values.join(', ') || 'disabled')
   })
   return parse(Buffer.from(text), undefined, false)
 }
 
-function plan(shared, current, mode) {
+function plan(shared, current, mode, customText) {
   const { rules, catalog } = shared
   const warnings = [...rules.warnings]
   const differences = []
@@ -533,6 +646,11 @@ function plan(shared, current, mode) {
       sources[label] = 'orca'
       if (Object.values(values).some(raw => raw !== (label === 'budget' ? existing : existing.join(', '))))
         differences.push(label)
+      continue
+    }
+    if (!current.roles && executionMode() === 'orca' && label !== 'budget' && !panels.includes(label) &&
+        !values[preferredSource]) {
+      if (Object.keys(values).length) differences.push(label)
       continue
     }
     if (!linked && !preferredSource && !custom && new Set(Object.values(values)).size > 1) {
@@ -556,7 +674,7 @@ function plan(shared, current, mode) {
   if (conflicts.length) return { state: 'choose-source', conflicts, choices: Object.fromEntries(
     conflicts.map(label => [label, rules.fields[label]])), warnings }
   const selected = budget ?? refs.budget?.value ?? (current.budget === 'unavailable' ? 'medium' : current.budget)
-  const base = custom ? proposal(catalog, current, 'custom')
+  const base = custom ? proposal(catalog, current, 'custom', customText)
     : proposal(catalog, repair ? {} : current, selected)
   const info = { sources, differences, warnings }
   if (base === current && !repair) return { ...info, next: current }
@@ -585,6 +703,8 @@ function plan(shared, current, mode) {
         : label + ': ' + (value.join(', ') || 'disabled'))
     }
   }
+  for (const [name, list] of Object.entries((repair && !custom ? current : base).fallbacks ?? {}))
+    lines.push('fallback/' + name + ': ' + list.join(', '))
   const next = !Object.keys(refs).length && !repair ? base : parse(Buffer.from(lines.join('\n') + '\n'), shared, !current.roles || custom)
   return { ...info, next }
 }
@@ -600,7 +720,8 @@ function inspectSeats(catalog, next, recheck, actual) {
     for (const [index, choice] of choices.entries()) {
       if (store.has(choice)) continue
       try {
-        const route = catalog.resolveChoice(choice, label)
+        const name = fallbackKey.exec(choice)?.[1]
+        const route = name ? catalog.resolveFallback(name, next) : catalog.resolveChoice(choice, label)
         store.set(choice, route)
       } catch (error) {
         if (!recheck) throw error
@@ -640,20 +761,40 @@ function isLegacyPinnedJudgePool(choices) {
   })
 }
 
-function setup(registered, actual, mode, flag, confirm) {
+function setup(registered, actual, mode, flag, confirm, customText) {
   check(flag === undefined || (flag === '--confirm' && digest.test(confirm)), 'Invalid confirmation')
   const current = read()
   const catalog = discovery(registered, actual)
   const shared = { catalog, rules: official() }
-  const proposed = plan(shared, current, mode)
+  const proposed = plan(shared, current, mode, customText)
   if (proposed.conflicts) {
     check(!confirm, 'Proposal changed. Preview again.')
     return proposed
   }
   const { next, sources, differences, warnings } = proposed
   check(!next.warnings?.length, 'Shared roles changed. Preview again.')
-  const choices = Object.values(next.roles).flat()
-  const { resolved, judgeResolved, unavailable } = inspectSeats(catalog, next, mode !== 'custom' && next === current && !confirm, actual)
+  const replacements = runnerReplacements(catalog, next, actual)
+  const roles = { ...next.roles }
+  roles['arena runners'] = roles['arena runners'].map(id => Object.hasOwn(replacements, id) ? replacements[id] : id)
+  for (const [id, other] of Object.entries(replacements))
+    warnings.push(`Arena skipped ${id} absent from Orca and selected ${other} for this run. Saved preferences remain unchanged.`)
+  const choices = Object.values(roles).flat()
+  const recheck = mode !== 'custom' && next === current && !confirm
+  const { resolved, judgeResolved, unavailable } = inspectSeats(catalog, { ...next, roles }, recheck, actual)
+  const fallbackRoutes = Object.create(null)
+  for (const name of Object.keys(next.fallbacks ?? {})) {
+    const key = 'fallback/' + name
+    if (unavailable.some(u => u.choice === key)) continue
+    try {
+      const route = resolved.get(key) ?? catalog.resolveFallback(name, next)
+      fallbackRoutes[name] = route
+      for (const { choice, reason } of route.fallback.skipped)
+        warnings.push(`${key} skipped ${choice} (${reason}). Selected ${route.agent} ${route.model}.`)
+    } catch (error) {
+      if (!recheck) throw error
+      warnings.push(error.message)
+    }
+  }
   for (const failure of catalog.failures.values())
     warnings.push(failure + '. Check the provider connection and retry setup.')
   const routes = collectRoutes(resolved, judgeResolved)
@@ -669,11 +810,18 @@ function setup(registered, actual, mode, flag, confirm) {
   const arenaReady = actualStaticVendor
     ? [...staticVendors].some(v => v !== actualStaticVendor)
     : staticVendors.size >= 2
-  if (choices.some(v => selfAliases.includes(v)) && actual && !catalog.targets.includes(actual)) {
+  const strictInheritance = executionMode(actual) === 'orca' && choices.some(v => selfAliases.includes(v))
+  if (strictInheritance) {
+    const reason = !catalog.targets.includes(actual) ? 'is not installed' :
+      !pinnable.has(actual) ? 'cannot pin a model' : null
+    warnings.push(reason
+      ? `${actual} ${reason}. Inherited worker plans stop. Select a bare host explicitly to use its default.`
+      : 'Orca worker plans require the exact parent model for auto and inherit-parent. Route previews do not pin it.')
+  } else if (choices.some(v => selfAliases.includes(v)) && actual && !catalog.targets.includes(actual)) {
     const fallback = passthroughFor(catalog)[0]
     if (fallback) warnings.push(`${actual} is not installed on the execution host; auto and inherit-parent fall back to ${fallback}.`)
   }
-  const defaultsOnly = catalog.targets.filter(agent => !pinnable.has(agent))
+  const defaultsOnly = catalog.targets.filter(agent => !fallbackHosts.has(agent))
   if (defaultsOnly.length) warnings.push('Agent defaults only (no model pins or judging): ' + defaultsOnly.join(', '))
   if (!arenaReady)
     warnings.push('Check Arena before fan-out. A judge must have a known vendor different from the parent.')
@@ -681,13 +829,14 @@ function setup(registered, actual, mode, flag, confirm) {
   if (legacyPinned.length)
     warnings.push(`arena cross-judge pool pins legacy recommended models (${next.roles[judgePool].join(', ')}) that override Orca Settings > Agents. Choose Customize to switch to peer-1, peer-2 host defaults.`)
   if (routes.some(r => !r.model || !r.effort))
-    warnings.push('Entries without an explicit model or effort use the host defaults configured in Orca Settings > Agents (or the agent CLI).')
+    warnings.push('current-cli, bare hosts and peer aliases use the host defaults configured in Orca Settings > Agents (or the agent CLI).')
   for (const label of parallelPanels) {
     const grouped = new Map()
-    for (const choice of next.roles[label]) {
+    for (const choice of roles[label]) {
       const route = resolved.get(choice)
       if (!route) continue
-      const key = route.model ? route.agent + ' ' + route.model : route.agent + ' (host default)'
+      const key = strictInheritance && selfAliases.includes(choice) ? actual + ' (parent model)' :
+        route.model ? route.agent + ' ' + route.model : route.agent + ' (host default)'
       grouped.set(key, (grouped.get(key) ?? 0) + 1)
     }
     for (const [model, count] of grouped) if (count > 1)
@@ -699,9 +848,11 @@ function setup(registered, actual, mode, flag, confirm) {
   const summary = {
     release, actual, targets: catalog.targets, expected, sha256: next.sha256, budget: next.budget, budgetAffects,
     roles: next.roles, seats: choices.length, routes, sources, differences, legacyPinned, warnings, mode: mode ?? next.budget,
+    ...(Object.keys(replacements).length && { runnerReplacements: replacements }),
+    ...(next.fallbacks && { fallbacks: next.fallbacks, fallbackRoutes }),
   }
   if (unavailable.length) return { ...summary, state: 'needs-attention', unavailable }
-  const token = createHash('sha256').update(JSON.stringify([release, actual, registered, expected, next.sha256, routes, shared.rules.revision])).digest('hex')
+  const token = createHash('sha256').update(JSON.stringify([release, actual, registered, expected, next.sha256, routes, replacements, fallbackRoutes, shared.rules.revision])).digest('hex')
   if (confirm) check(confirm === token, 'Proposal changed. Preview again.')
   if (expected === next.sha256) return { ...summary, state: 'unchanged' }
   if (!confirm) return { ...summary, state: 'preview', confirm: token }
@@ -711,14 +862,164 @@ function setup(registered, actual, mode, flag, confirm) {
   return { ...summary, state: 'saved' }
 }
 
-const usage = 'Usage: read | setup <actual> [small|medium|large|cursor|claude|custom] [--confirm <token>] | write --expected <sha256|missing> | route <actual> (--role <label> <target> [model [effort]] | --named <agent>)'
+function fallbackLine(line) {
+  const label = line.trim().slice(0, line.indexOf(':')).trim()
+  return fallbackKey.test(label)
+}
+
+function withFallbacks(markdown, lists) {
+  check(Array.isArray(lists), 'Invalid fallback lists')
+  const names = new Set()
+  const next = []
+  for (const list of lists) {
+    check(list && typeof list.name === 'string' && fallbackKey.test('fallback/' + list.name), 'Invalid fallback name')
+    check(!names.has(list.name), 'Duplicate fallback: ' + list.name)
+    names.add(list.name)
+    check(Array.isArray(list.order) && list.order.length >= 2 &&
+      list.order.every(choice => typeof choice === 'string' && choice && !choice.includes(',')),
+      'Expected distinct fallback choices')
+    next.push('fallback/' + list.name + ': ' + list.order.join(', '))
+  }
+  const rawLines = markdown.split(/\r?\n/)
+  const existing = rawLines.map(line => line.trim()).filter(fallbackLine)
+  if (existing.length === next.length && existing.every((line, index) => line === next[index])) return markdown
+  const kept = rawLines.filter(line => !fallbackLine(line))
+  while (kept.length && kept.at(-1) === '') kept.pop()
+  return [...kept, ...next, ''].join('\n')
+}
+
+function fallbackSummary(preview) {
+  const lines = []
+  for (const [name, route] of Object.entries(preview.fallbackRoutes ?? {})) {
+    lines.push(name + ' -> ' + [route.agent, route.model, route.effort].filter(Boolean).join(' '))
+    for (const skip of route.fallback?.skipped ?? []) lines.push('skip ' + skip.choice + ': ' + skip.reason)
+  }
+  if (!lines.length) lines.push('No fallback list remains.')
+  return lines.join('\n')
+}
+
+function fallbackBoard(registered, actual) {
+  const settings = read()
+  check(settings.markdown, 'Run setup-pstack before editing fallback lists')
+  const catalog = discovery(registered, actual)
+  const lists = []
+  for (const [name, order] of Object.entries(settings.fallbacks ?? {})) {
+    let selected = null
+    let skipped = []
+    let error = ''
+    try {
+      const route = catalog.resolveFallback(name, settings)
+      selected = route.fallback.choice
+      skipped = route.fallback.skipped
+    } catch (failure) {
+      error = failure.message
+    }
+    const reasons = new Map(skipped.map(item => [item.choice, item.reason]))
+    lists.push({
+      name, order, selected, error,
+      rows: order.map(choice => ({
+        choice,
+        state: choice === selected ? 'selected' : reasons.has(choice) ? 'skipped' : 'waiting',
+        reason: reasons.get(choice) ?? '',
+      })),
+    })
+  }
+  const seen = new Set()
+  const options = []
+  for (const agent of [...fallbackHosts].filter(id => catalog.targets.includes(id))) {
+    let catalogModels
+    try {
+      catalogModels = catalog.models(agent, true)
+    } catch {
+      continue
+    }
+    for (const model of catalogModels) {
+      if (!allowedModel(model.id)) continue
+      const levels = (model.efforts ?? []).map(item => item.value).filter(value => efforts.includes(value))
+      for (const effort of levels.length ? [null, ...levels] : [null]) {
+        const choice = [agent, model.id, effort].filter(Boolean).join(' ')
+        if (seen.has(choice)) continue
+        seen.add(choice)
+        options.push({ value: choice, label: choice })
+      }
+    }
+  }
+  return { lists, options }
+}
+
+function previewFallbacks(registered, actual, lists) {
+  const current = read()
+  check(current.markdown, 'Run setup-pstack before editing fallback lists')
+  const markdown = withFallbacks(current.markdown, lists)
+  const preview = setup(registered, actual, 'custom', undefined, undefined, markdown)
+  return { ...preview, markdown, summary: fallbackSummary(preview) }
+}
+
+function readReport(message) {
+  try {
+    return JSON.parse(readFileSync(0, 'utf8'))
+  } catch {
+    throw Error(message)
+  }
+}
+
+function failover(registered, actual, name, payload) {
+  check(executionMode(actual) === 'orca', 'Fallback requires Orca')
+  let body
+  try {
+    body = JSON.parse(payload)
+  } catch {
+    throw Error('Invalid failover report')
+  }
+  check(typeof body?.choice === 'string' && body.choice && typeof body?.error === 'string', 'Invalid failover report')
+  const settings = read()
+  check(settings.roles, 'Run setup-pstack before dispatch')
+  const list = settings.fallbacks?.[name]
+  check(Array.isArray(list), 'Unknown fallback: ' + name)
+  check(list.includes(body.choice), 'Choice is not in fallback ' + name)
+  const now = Date.now()
+  const classified = classifyFailover(body.error, now)
+  check(classified, 'Not a quota failure')
+  const entries = loadCooldowns(now).filter(item => item.choice !== body.choice)
+  entries.push({ choice: body.choice, until: classified.until, kind: classified.kind })
+  saveCooldowns(entries)
+  const selected = route(registered, actual, '--fallback', settings, 'fallback/' + name)
+  selected.fallback.cooled = {
+    choice: body.choice,
+    until: new Date(classified.until).toISOString(),
+    kind: classified.kind,
+  }
+  return selected
+}
+
+const usage = 'Usage: read | plan-worker <actual> | start-worker <actual> | inspect-worker <actual> | verify-worker <actual> (worker JSON on stdin) | setup <actual> [small|medium|large|cursor|claude|custom] [--confirm <token>] | write --expected <sha256|missing> | route <actual> (--role <label> <target> [model [effort]] | --named <agent> | --fallback <name>) | failover <actual> --fallback <name> | fallback-board <actual> | fallback-preview <actual>'
 
 function main(command, ...args) {
   const registered = registration()
   const [agent] = args
   const mode = executionMode(agent)
+  if (['plan-worker', 'verify-worker', 'start-worker', 'inspect-worker'].includes(command)) {
+    check(args.length === 1 && mode === 'orca' && registered.includes(agent), 'Expected registered Orca coordinator')
+    const input = readReport('Expected worker JSON on stdin')
+    const settings = read()
+    check(settings.roles, 'Run setup-pstack before dispatch')
+    const request = command === 'plan-worker' ? input : input?.request
+    const plan = workerPlan(request, {
+      agent, version, release, settings,
+      resolve: (label, choice, parent) => {
+        const [target, model, effort] = choice.split(' ')
+        return route(registered, agent, label, settings, target, model, effort, parent)
+      },
+    })
+    if (command === 'plan-worker') return plan
+    if (command === 'verify-worker') return verifyWorker(plan, input)
+    registration()
+    check(read().sha256 === settings.sha256, 'Worker configuration changed')
+    return dispatchWorker(command, plan, input)
+  }
+  if (['setup', 'route', 'failover', 'fallback-board', 'fallback-preview'].includes(command))
+    check(registered.includes(agent), 'Source host unavailable (not registered): ' + agent)
   if (['setup', 'route'].includes(command) && mode.endsWith('-native')) {
-    check(registered.includes(agent), 'Host unavailable: ' + agent)
     const native = { mode, agent, model: null, effort: null, policy: 'inherit-parent', release }
     if (command === 'setup' && args.length === 1) return { ...native, state: 'native' }
     if (command === 'route' && args.length === 2 && args[1] === native.policy) return native
@@ -733,12 +1034,20 @@ function main(command, ...args) {
   )
     return write(args[1], readFileSync(0))
   if (command === 'setup' && [1, 2, 4].includes(args.length)) return setup(registered, ...args)
+  if (command === 'fallback-board' && args.length === 1) return fallbackBoard(registered, agent)
+  if (command === 'fallback-preview' && args.length === 1) {
+    const report = readReport('Invalid fallback lists')
+    return previewFallbacks(registered, agent, report?.lists)
+  }
+  if (command === 'failover' && args.length === 3 && args[1] === '--fallback' && args[2] && !/\s/.test(args[2]))
+    return failover(registered, agent, args[2], readFileSync(0, 'utf8'))
   if (command === 'route' && args.length >= 2 && agent && !/\s/.test(agent)) {
-    check(registered.includes(agent), 'Host unavailable: ' + agent)
     const settings = read()
     check(settings.roles, 'Run setup-pstack before dispatch')
+    if (args[1] === '--fallback' && args.length === 3)
+      return route(registered, agent, '--fallback', settings, 'fallback/' + args[2])
     if (args[1] === '--named' && args.length === 3 && args[2] && !/\s/.test(args[2]))
-      return namedRoute(registered, agent, args[2], settings)
+      return route(registered, agent, null, settings, args[2])
     if (args[1] === '--role') {
       const label = args[2]
       check(labels.includes(label), 'Invalid role')

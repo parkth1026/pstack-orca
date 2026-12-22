@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orca 如何加载共享技能 · #13 第三版</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f8fa;color:#19334c;font:16px/1.68 "Microsoft Yahei",sans-serif;margin:0}main{max-width:960px;margin:4vh auto;padding:0 4%}h1{font-size:clamp(24px,4vw,34px);margin:0 0 20px}small{color:#426474;letter-spacing:.06em}h2{font-size:18px;margin:0 0 4px}section{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}article{padding:16px 18px;background:white;border:1px solid #c9d7e1;border-radius:8px}p{margin:2px 0}code{font-size:14px;overflow-wrap:anywhere}aside{text-align:center;color:#316a77;padding:6px}.resolve{background:#123950;color:#fff;border:0}.ok{border-left:5px solid #118270}.stop{border-left:5px solid #be6b25}footer{margin:20px 0;font-size:14px}a{color:#11625a}
+</style>
+<main><small>pstack-orca　/　#13　/　第三版　·　2026-12-18</small>
+<h1>一个共享版本，各宿主按能力加载</h1>
+<section><article><h2>全局技能</h2><code>~/.agents/skills/</code><p>执行机器的用户目录</p></article>
+<article><h2>当前工作树</h2><code>.agents/skills/</code> 和 <code>AGENTS.md</code><p>仅限已信任的项目</p></article>
+<article><h2>受管发布包</h2>61 个技能 · 2 个角色<p>校验版本、来源和摘要</p></article></section>
+<aside>↓　提取当前会话有权使用的内容</aside>
+<article class="resolve"><h2>Orca 解析会话</h2>核对实际宿主、执行机器、工作树和授权。普通同名技能项目优先。受管命名空间拒绝静默替换。<p>按路径去重，保留用户参数和禁用状态。发现菜单和执行使用同一份清单。</p></article>
+<aside>↓　适配器根据实测能力选择加载方式</aside>
+<section><article class="ok"><h2>原生支持</h2>复用已验证的发现结果。</article><article class="ok"><h2>需要启动参数</h2>只补充缺失项，回读生效来源。</article><article class="stop"><h2>受限或来源不明</h2>说明原因，停止依赖任务。保留普通会话。</article></section>
+<aside>↓　按宿主分别保留实机回执</aside>
+<section><article>新终端</article><article>聊天与命令菜单</article><article>工作代理</article><article>恢复与续接</article></section>
+<footer>此图描述目标行为。<a href="behavior-v3.md">查看第三版规则</a>　·　<a href="../3-contract/contract.md">查看验收契约</a></footer></main></html>

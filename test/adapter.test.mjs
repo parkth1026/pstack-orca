@@ -45,9 +45,26 @@ test('adapter/orca.md uses native orca agent models discovery and Antigravity --
   assert.doesNotMatch(adapter, /models_cache\.json/)
 })
 
+test('Orca workers use the installed planner rather than the route preview alone', () => {
+  const policy = adapter('orca')
+  assert.match(policy, /plan-worker <actual-host>/)
+  assert.match(policy, /verify-worker <actual-host>/)
+  assert.match(policy, /start-worker <actual-host>/)
+  assert.match(policy, /inspect-worker <actual-host>/)
+  assert.doesNotMatch(policy, /worker-start --environment|Write the brief to a file/)
+  assert.match(tree('skills/no-comments/SKILL.md'), /start-worker.*no-comments/)
+  assert.match(policy, /specSha256/)
+  assert.match(policy, /A brief cannot enforce/)
+  for (const skill of ['poteto-mode', 'interrogate', 'swarm', 'arena'])
+    assert.match(tree('skills/' + skill + '/SKILL.md'), /plan-worker/)
+  assert.match(tree('skills/poteto-mode/SKILL.md'), /poteto-agent even with `inherit-parent` or `auto`/)
+  assert.match(tree('skills/setup-pstack/SKILL.md'), /parent model required/)
+  for (const host of HOSTS.slice(1)) assert.doesNotMatch(adapter(host), /plan-worker|verify-worker/)
+})
+
 test('dispatch is bound to the release and validated for all hosts', () => {
   const adapter = tree('docs/harness/orca.md')
-  for (const required of ['runtime/models.mjs" route', '`poteto-agent`', '`comment-sicko`', 'OMP', 'ZCode', 'inherit-parent', 'sha256']) {
+  for (const required of ['runtime/models.mjs" route', '`poteto-agent`', '`comment-sicko`', 'OMP', 'ZCode', 'current-cli', 'inherit-parent', 'sha256']) {
     assert.ok(adapter.includes(required), required)
   }
   assert.doesNotMatch(adapter, /pstack-orca:/)
@@ -78,6 +95,7 @@ test('setup writes only private configuration and ends with a one-time verificat
   assert.match(setup, /--confirm <token>/)
   assert.match(setup, /unchanged/)
   assert.match(setup, /needs-attention.*alternatives/)
+  assert.match(setup, /default to `current-cli`.*no parent ID/)
   assert.match(setup, /budgetAffects/)
   assert.match(setup, /legacyPinned/)
   assert.match(setup, /seats share a model.*Customize/)
@@ -220,7 +238,9 @@ test('compiler refuses host-global and private project paths and keeps workspace
 })
 
 test('nested workers and audit logs keep the same isolation boundary', () => {
-  assert.match(tree('skills/poteto-mode/worker.md'), /runtime\/models.mjs" route/)
+  const leaf = tree('skills/poteto-mode/worker.md')
+  assert.match(leaf, /Never delegate/)
+  assert.doesNotMatch(leaf, /models\.mjs|plan-worker|start-worker|If you start an agent/)
   const orca = adapter('orca')
   assert.match(orca, /eval.*session-pickup.*current workspace's transcripts named below/)
   assert.match(orca, /worktree-cleanup.*Never scan chat stores, force removal/)

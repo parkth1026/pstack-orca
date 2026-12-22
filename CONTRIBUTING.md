@@ -31,6 +31,8 @@ The last command checks an existing installation. A missing or partial install c
 
 ## Rebuild the upstream tree
 
+Compare upstream changes with [ADR-0001](./docs/adr/0001-orca-agent-cli.md) first. Keep the upstream workflow and role instructions. Check any Cursor model settings against Orca's per-CLI defaults. Document any new behavior difference and how to verify it.
+
 Edit [the adapters](./adapter/) or [the generator](./scripts/build-tree.mjs). The generated `tree/` comes from the revision in [tree/VERSION](./tree/VERSION). Keep the upstream checkout outside this repository to stay below Orca's inspection limit. Use a fresh sibling directory for these commands.
 
 ```sh
@@ -42,6 +44,8 @@ node scripts/build-tree.mjs ../cursor-plugins --check
 After editing adapters, omit `--check` to regenerate `tree/`, review the diff and run the check again. Include your verification commands and results with your change.
 
 ## 开发与贡献
+
+同步上游前先核对 [ADR-0001](./docs/adr/0001-orca-agent-cli.md)。保留官方工作流和角色指令。遇到 Cursor 选模规则，先检查是否会覆盖 Orca 中各 CLI 的默认设置。新增行为差异须说明原因和验证方法。
 
 [搜索已有问题](https://github.com/parkth1026/pstack-orca/issues) · [反馈缺陷](https://github.com/parkth1026/pstack-orca/issues/new?template=bug.yml) · [提出需求](https://github.com/parkth1026/pstack-orca/issues/new?template=feature.yml)
 

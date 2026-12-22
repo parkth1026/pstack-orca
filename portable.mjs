@@ -2,11 +2,13 @@ import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { checkDir, digest, kind, planChange, readOptional } from './deployment.mjs'
-import { isPortable, orcaCommand, portableKey, portableRoots } from './runtime/execution.mjs'
+import { isPortable, orcaLaunch, portableKey, portableRoots } from './runtime/execution.mjs'
 
 export function detectPortable() {
-  const response = JSON.parse(execFileSync(orcaCommand(), ['agent', 'installed', '--json'], {
+  const launch = orcaLaunch()
+  const response = JSON.parse(execFileSync(launch.command, ['agent', 'installed', '--json'], {
     encoding: 'utf8', windowsHide: true, timeout: 10000, stdio: ['ignore', 'pipe', 'pipe'],
+    env: launch.env,
   }))
   const agents = response.result?.agents
   if (!response.ok || !Array.isArray(agents) || !agents.every(a => typeof a?.id === 'string'))

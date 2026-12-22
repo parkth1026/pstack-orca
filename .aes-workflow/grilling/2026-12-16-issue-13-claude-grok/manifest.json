@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "slug": "2026-12-16-issue-13-claude-grok",
+  "created_at": "2026-12-16T02:11:24Z",
+  "updated_at": "2026-12-18T12:33:15Z",
+  "original_request": "那就先推进 #13，用 workflow-interview 跟我确认一下。",
+  "goal_oneline": "在同一执行环境安装一次 pstack-orca，由 Orca 为所有已启用宿主加载同一受管版本，按实际能力选择适配方式。取消 Claude 专属安装和 Grok 默认走官方插件的分支。",
+  "target": null,
+  "stage": "3-contract",
+  "next_action": "按第三版实现共享安装与启动适配。#19 已同步，产品证据另取。",
+  "stage_gates": {
+    "1-interview": {
+      "status": "done",
+      "self_assessment": {
+        "意图": "已定",
+        "结果": "已定",
+        "边界": "已定",
+        "约束": "已定",
+        "现状": "已定"
+      },
+      "closed_at": "2026-12-18T12:32:57Z"
+    },
+    "2-prototype": {
+      "status": "done",
+      "artifacts_confirmed": [
+        "behavior-v3",
+        "diagram-v3",
+        "diagram"
+      ],
+      "reverted_at": "2026-12-18T12:27:40Z",
+      "closed_at": "2026-12-18T12:32:58Z"
+    },
+    "3-contract": {
+      "status": "done",
+      "reverted_at": "2026-12-16T12:21:09Z",
+      "closed_at": "2026-12-18T12:33:15Z"
+    }
+  },
+  "validation": {
+    "status": "valid",
+    "ac_count": 3,
+    "warnings": [],
+    "ran_at": "2026-12-18T12:33:15Z",
+    "verify_tiers": {
+      "A": 1,
+      "B": 0,
+      "C": 0,
+      "D": 3
+    }
+  },
+  "blocked": [],
+  "residual_risk": null,
+  "status": "ready",
+  "delivery": {
+    "schema_version": 1,
+    "files": [
+      {
+        "path": "1-interview/context.md",
+        "role": "requirement",
+        "sha256": "4d2845405e81ded42a916f84eb7be734b0b89693e921f587b998d829578b7520"
+      },
+      {
+        "path": "1-interview/facts/discovery.md",
+        "role": "verification",
+        "sha256": "e21f4646618293c9ae51de9f1039ab9244dac21177ed227fe19c201344ae5be1"
+      },
+      {
+        "path": "1-interview/facts/orca-launch.md",
+        "role": "verification",
+        "sha256": "c18d64a7905fda14ccdb8b1b8a3f32b5c999c2c9438bd819495dfe562a24dd0f"
+      },
+      {
+        "path": "1-interview/facts/orca-upstream.md",
+        "role": "requirement",
+        "sha256": "1a18fb3aaa98d68bc46cd629da47e511d13c158b803abffa1b962f0fb4262eea"
+      },
+      {
+        "path": "1-interview/facts/reference-check.md",
+        "role": "verification",
+        "sha256": "a126609d30e92faf17e38972b019bb41a5ee1b56ba0f47d1712ab1d92190b870"
+      },
+      {
+        "path": "1-interview/facts/shared-discovery.md",
+        "role": "verification",
+        "sha256": "b001ffdba5b82436eb4b5b9cfee21c551ba93e5bdc421042ec52f9e687d42c13"
+      },
+      {
+        "path": "1-interview/rounds.jsonl",
+        "role": "decision",
+        "sha256": "a2f1279ff2c0d12b970323f83e4191447f743da70ac783cacb27d011d8ebab64"
+      },
+      {
+        "path": "2-prototype/api-mock.md",
+        "role": "prototype",
+        "sha256": "777a85cfbd7621e85f9b83645ac30bf172f9707ea4e0ebb9605760ce45b80b8e"
+      },
+      {
+        "path": "2-prototype/behavior-v3.md",
+        "role": "prototype",
+        "sha256": "de4e73c05a9a0c3ee341075a998d92c933989500e22061f167d6330fabc37e86"
+      },
+      {
+        "path": "2-prototype/behavior.md",
+        "role": "prototype",
+        "sha256": "b6b1688adb28b5d0c262aff71251c7f740a594e6e541b81e91a0688100fa445e"
+      },
+      {
+        "path": "2-prototype/diagram-v3.html",
+        "role": "prototype",
+        "sha256": "2ef185957fde58d11732f399040deefadc870646831e6f5878954aa0ec59e024"
+      },
+      {
+        "path": "2-prototype/diagram.html",
+        "role": "prototype",
+        "sha256": "147b9d5bd48de31b8830ed01f4e6330934af2f0409a748603a938750852bd02a"
+      },
+      {
+        "path": "2-prototype/example-run.md",
+        "role": "prototype",
+        "sha256": "8b5ba7395d2d555307a4e8b32eb853036eea476f57d9f7cdbdf4788340e2e278"
+      },
+      {
+        "path": "2-prototype/impact-surface.md",
+        "role": "requirement",
+        "sha256": "e4365f9ee198083735a4c736d7cc57fb02b21ff7e2940bc46fb0369fcc155838"
+      },
+      {
+        "path": "2-prototype/mock.html",
+        "role": "prototype",
+        "sha256": "575477f501c7bfff8d6a5770a61b0f40a490366f068930f4b0cc38529940b3dc"
+      },
+      {
+        "path": "3-contract/contract.md",
+        "role": "contract",
+        "sha256": "752bfa972dd7892e98606ea21cf0dd36269e675bb75641a78a07556e7ac5df1d"
+      },
+      {
+        "path": "3-contract/verification/check-discovery.mjs",
+        "role": "verification",
+        "sha256": "686963908c192c93c11b8499ed452513a47b673c5cfff57ba91df8219e36dff0"
+      },
+      {
+        "path": "3-contract/verification/check-unified.mjs",
+        "role": "verification",
+        "sha256": "e814a52807e32f101f8567d48b7ded81a1d13d18e3aafd88893b4af7b1eaf82b"
+      },
+      {
+        "path": "dossier.html",
+        "role": "derived"
+      },
+      {
+        "path": "manifest.json",
+        "role": "state"
+      }
+    ],
+    "excluded": [
+      {
+        "path": "2-prototype/drafts/v1-api-mock.md",
+        "reason": "已由确认版替代，原件仅留作访谈历史。"
+      },
+      {
+        "path": "2-prototype/drafts/v1-behavior.md",
+        "reason": "已由确认版替代，原件仅留作访谈历史。"
+      },
+      {
+        "path": "2-prototype/drafts/v1-example-run.md",
+        "reason": "已由确认版替代，原件仅留作访谈历史。"
+      },
+      {
+        "path": "2-prototype/drafts/v2-api-mock.md",
+        "reason": "第二版已确认。保留草稿供追溯，交付同名确认版。"
+      },
+      {
+        "path": "2-prototype/drafts/v2-behavior.md",
+        "reason": "第二版已确认。保留草稿供追溯，交付同名确认版。"
+      },
+      {
+        "path": "2-prototype/drafts/v2-diagram.html",
+        "reason": "第二版已确认。保留草稿供追溯，交付同名确认版。"
+      },
+      {
+        "path": "2-prototype/drafts/v2-example-run.md",
+        "reason": "第二版已确认。保留草稿供追溯，交付同名确认版。"
+      },
+      {
+        "path": "2-prototype/drafts/v2-impact-surface.md",
+        "reason": "第二版已确认。保留草稿供追溯，交付同名确认版。"
+      },
+      {
+        "path": "2-prototype/drafts/v2-mock.html",
+        "reason": "第二版已确认。保留草稿供追溯，交付同名确认版。"
+      }
+    ]
+  }
+}

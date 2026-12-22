@@ -233,6 +233,9 @@ function stub(skill, frontmatter, target, { isListed, catalogNames = [], agent }
   if (isListed && skill === CATALOG_SKILL) frontmatter = appendCatalogToDescription(frontmatter, catalogNames)
   const root = forward(target)
   const standalone = executionMode(agent, {})
+  const delegation = skill === 'poteto-mode' ? `
+
+Orca coordinators only (mode=orca, not a worker). For a feature, refactor or bug fix, even in one file, delegate implementation before editing. Follow the verified adapter's plan-worker, start-worker and inspect-worker steps. Never implement the delegated change yourself. For current-cli use the active CLI defaults without a parent model ID. If auto or inherit-parent needs the exact parent model ID and it is unavailable, stop before editing and ask for that ID. Never guess from host defaults. Report the dispatch ID, brief role, observed model and remaining evidence gaps.` : ''
   const review = ['poteto-mode', CATALOG_SKILL, 'no-comments'].includes(skill)
     ? `
 
@@ -254,7 +257,7 @@ In Orca only, give each worker the full absolute path for each input. Keep role 
 
 Expected host: ${agent}. Stop if your actual host differs or is unknown. From the task directory run \`node "${root}/runtime/check.mjs" ${agent} ${skill}\`. Stop on failure. Use this release only.\nThis is a stub. pstack is installed at \`${root}\`.
 
-${body}${review}${agent === 'claude' ? claudeInstructions(skill, root) : ''}
+${body}${delegation}${review}${agent === 'claude' ? claudeInstructions(skill, root) : ''}
 `
 }
 

@@ -59,12 +59,19 @@ orca agent installed --worktree current
 
 ## 子任务和裁判限制
 
-- 执行机器必须已安装目标代理。插件中也要有该代理的注册记录。服务端还需接受[子任务启动参数](https://github.com/stablyai/orca/blob/v1.4.310/src/cli/specs/orchestration-worker-specs.ts#L47-L49)。
+下列清单说明各 CLI 的能力。支持指定模型的 CLI 也可以使用 Orca 默认设置。[ADR-0001](./adr/0001-orca-agent-cli.md) 说明工作流如何独立决定角色指令。
+
+- 给发起任务的代理安装入口。Orca 通过 `orca agent installed --worktree current --json` 列出执行机器上的候选代理。接收任务的代理按绝对路径读取经过校验的发布包，无需在自己的技能目录安装入口。服务端还需接受[子任务启动参数](https://github.com/stablyai/orca/blob/v1.4.310/src/cli/specs/orchestration-worker-specs.ts#L47-L49)。
+- 可以点名 Grok、Cursor，也可以在执行角色中指定它们。其他宿主自动选择协作代理时会跳过它们。官方插件、技能和设置保持独立。
 - `codex`、`claude`、`antigravity`、`omp`、`copilot`、`muse` 和 `pi` 可以显式指定模型，前提是 Orca 的实时目录认可该选择。Arena 裁判的模型厂商必须已知，且与主会话不同。
-- 对其余 40 个 ID，移植版只传入 `--agent`，使用各代理的默认模型。这些代理不能担任 Arena 裁判。Orca 限制了 OpenCode 和 DeepSeek Harness 可选模型的场景。移植版对它们统一使用默认模型，也不显式指定 Grok 或 Cursor 模型。
+- 对其余 40 个 ID，普通路由只传入 `--agent`，使用各代理的默认模型。这些代理不能担任 Arena 裁判。Orca 限制了 OpenCode 和 DeepSeek Harness 可选模型的场景。移植版对它们统一使用默认模型。可以通过[模型回退列表](./reference.zh-CN.md#代理优先级与模型回退)在 Grok 和 Cursor 上指定第三方模型。
 - 自动测试用模拟数据覆盖 47 个 ID 的注册与路由。实际执行还取决于代理能否运行命令和使用所需工具。核对执行回执和结果后再判断任务是否完成。
 
 ## 本地开发
+
+在 Orca 会话中运行 `node scripts/verify-orca-workers.mjs`。脚本在临时目录中只给 Codex 安装入口，查询当前工作树的代理列表，验证 Copilot、DSH 和 Grok 的点名路由、技能及角色路径。可在命令后追加空格分隔的代理 ID 来替换默认目标。
+
+脚本会清理临时目录。退出码 0 表示全部通过，1 表示目标缺失或检查失败，2 表示代理 ID 无效。`dispatched: false` 表示脚本没有启动子任务。
 
 在仓库根目录预览检测结果、单独预览 Copilot，或查询它的入口状态。以下命令不会安装技能。
 

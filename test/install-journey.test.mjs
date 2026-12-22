@@ -305,6 +305,12 @@ test('Orca entry points distinguish host roles from the nine model labels', t =>
       assert.ok(text.includes('route ' + agent + ' --role "judgment and prose"'))
       assert.match(text, /absolute path for each input/)
       assert.doesNotMatch(text, /--role (?:role:)?comment-sicko/)
+      if (name === 'poteto-mode') {
+        assert.match(text, /Orca coordinators only[\s\S]*plan-worker.*start-worker.*inspect-worker/)
+        assert.match(text, /current-cli.*without a parent model ID/)
+        assert.match(text, /exact parent model ID.*stop.*ask/i)
+        assert.match(text, /Never implement the delegated change yourself/)
+      } else assert.doesNotMatch(text, /Orca coordinators only/)
     }
   }
 })

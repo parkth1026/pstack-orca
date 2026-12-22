@@ -3,3 +3,4 @@
 .audit/
 decisions.tsv
 .pstack-orca/runs/
+/artifacts/workflow-interview/

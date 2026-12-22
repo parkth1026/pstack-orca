@@ -59,12 +59,19 @@ Several agents may share one file. It loads the 61 skills and both role definiti
 
 ## Worker and judge limits
 
-- The execution host must report the selected agent as installed. The plugin must also have a registration for that ID. The server must accept the [worker launch options](https://github.com/stablyai/orca/blob/v1.4.310/src/cli/specs/orchestration-worker-specs.ts#L47-L49).
+Agents that support explicit models can also use their Orca defaults. [ADR-0001](./adr/0001-orca-agent-cli.md) explains how the workflow selects role instructions independently.
+
+- Install an entry for the agent that starts the workflow. Orca lists worker candidates on the execution host with `orca agent installed --worktree current --json`. A worker reads the verified release by absolute path. It needs no entry in its own skills directory. The server must accept the [worker launch options](https://github.com/stablyai/orca/blob/v1.4.310/src/cli/specs/orchestration-worker-specs.ts#L47-L49).
+- You can name Grok or Cursor or assign either to a worker role. Automatic peer selection skips them on other hosts. Their official plugins, skills and settings remain separate.
 - This port checks the live model catalog for `codex`, `claude`, `antigravity`, `omp`, `copilot`, `muse` and `pi`. These agents can use explicit models when the catalog validates the exact choice. A judge also needs a known vendor different from the parent.
-- This port passes just `--agent` for the other 40 IDs. They use the configured default model and cannot judge Arena. Orca limits OpenCode model selection to existing worktrees and DeepSeek Harness model selection to Chat. This port uses the same default-only route across those contexts. It also keeps Grok and Cursor models out of explicit model selections.
+- Ordinary routes pass just `--agent` for the other 40 IDs. They use the configured default model and cannot judge Arena. Orca limits OpenCode model selection to existing worktrees and DeepSeek Harness model selection to Chat. This port uses the same default-only route across those contexts. Grok and Cursor can serve third-party models on [explicit fallback lists](./reference.md#agent-priority-and-model-fallback).
 - Tests exercise registration and routing for all 47 IDs with fixtures. A live agent must still be able to run commands and use the required tools. Check the actual worker receipt and result before treating a task as complete.
 
 ## Local development
+
+Run `node scripts/verify-orca-workers.mjs` in an Orca session. It installs only a Codex entry in a temporary home, queries the current worktree and checks named routes, skills and role paths for Copilot, DSH and Grok. Append space-separated agent IDs to replace those targets.
+
+The script removes its temporary home. Exit code 0 means all checks passed, 1 means a missing agent or failed check, and 2 means an invalid ID. The report says `dispatched: false` because this check launches no workers.
 
 From a checkout, preview the detected agents or check one named entry. These commands do not install skills.
 

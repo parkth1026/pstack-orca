@@ -17,7 +17,7 @@ export { checkDir, digest, isDigest, kind, readOptional, verifyRelease } from '.
 export function prepare(tree, base) {
   checkDir(tree)
   const files = contents(tree)
-  for (const name of ['models.mjs', 'shared.mjs', 'check.mjs', 'integrity.mjs', 'execution.mjs', 'lock.mjs']) {
+  for (const name of ['models.mjs', 'worker.mjs', 'dispatch.mjs', 'evidence.mjs', 'shared.mjs', 'check.mjs', 'integrity.mjs', 'execution.mjs', 'lock.mjs']) {
     const key = 'runtime/' + name
     if (files.has(key)) throw Error('Unexpected runtime in upstream')
     files.set(key, readFileSync(fileURLToPath(new URL('./' + key, import.meta.url))))

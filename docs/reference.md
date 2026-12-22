@@ -16,20 +16,60 @@ The plugin installs skill entries and the `poteto-agent` and `comment-sicko` rol
 
 The three `*-native` modes inherit the current session's model and effort. They skip Orca setup, review locally and cannot run Arena. Inside Orca, the five profiles allow automatic discovery of `poteto-mode`, `interrogate` and `poteto-help`. Call the remaining skills by name.
 
-Since v0.6.0, [42 additional Orca agent IDs](./orca-agents.md) use explicit file entries. ZCode can run workers with the host default. Codex, Claude Code, Antigravity CLI, OMP, Copilot, Muse and Pi support explicit models if the catalog validates the choice. The other 40 use defaults and cannot judge Arena.
+Since v0.6.0, [42 additional Orca agent IDs](./orca-agents.md) use explicit file entries. ZCode can run workers with the host default. Codex, Claude Code, Antigravity CLI, OMP, Copilot, Muse and Pi support explicit models if the catalog validates the choice. The other 40 use defaults for ordinary routes and cannot judge Arena. Grok and Cursor also accept third-party models through [explicit fallback lists](#agent-priority-and-model-fallback).
 
 ## How Orca chooses agents
 
-Use `$setup-pstack` in Codex or `/setup-pstack` in other native profiles. Check the preview before confirming. Repeat setup to check saved routes. If a role becomes unavailable, restore that agent or choose a replacement under **Customize**. Other valid routes can continue.
+Under [ADR-0001](./adr/0001-orca-agent-cli.md), fresh Orca setups use `current-cli` for six ordinary roles. A Codex session sends `--agent codex`. A Claude Code session using the same table sends `--agent claude`. Neither needs the parent model ID. Orca applies the CLI defaults without `--model` or `--effort`. If the CLI or its required catalog is unavailable, the route stops. You cannot pin a model or effort on this alias or use it as a judge.
 
-| Role | Recommended configuration |
+Run `$setup-pstack` in Codex or `/setup-pstack` in other native profiles. To switch saved roles, select **Customize**, request `current-cli` on those lines (for example `bug-fix: current-cli`), review the preview and confirm. Rechecking alone preserves saved choices. On first setup, compatible budget and panel fields can come from official rules. To import ordinary roles too, explicitly choose the `cursor` or `claude` source before confirming. Only the selected source supplies ordinary roles.
+
+| Role | Current setup suggestions and constraints |
 | --- | --- |
-| Features, refactors, fixes, performance work, hillclimbing, writing and swarm workers | `inherit-parent` follows the active agent when eligible. |
+| Features and refactoring, bug fixes, performance, hillclimbing, judgment and prose, swarm workers | `current-cli` follows the active CLI. A bare agent name selects that CLI’s defaults across sessions. Use `agent model [effort]` for an explicit override. |
 | `interrogate reviewers` | With multiple eligible agents, `peer-1` and `peer-2` prefer other agents from Codex, Claude Code and Antigravity CLI. Other eligible agents come next, then the active agent. With only one eligible agent, setup recommends a single reviewer. |
 | `arena runners` | Two candidate implementations in separate worktrees. One agent can fill both slots. |
 | `arena cross-judge pool` | One judge from an ordered list, defaulting to `peer-1, peer-2` (excluding self-fallback). Supports catalog-backed host defaults (`static` single-vendor catalogs or `dynamic` multi-vendor catalogs verified via launch receipt) and explicit `<agent> <model> [effort]` pins from a known vendor. Arena Phase A stops before launching candidates unless at least one `static` cross-vendor seat qualifies. |
 
 Selecting a different agent does not guarantee a different model vendor. [Interrogate](../tree/skills/interrogate/SKILL.md) verifies findings by rerunning commands. [Arena](../tree/skills/arena/SKILL.md) compares alternatives against a rubric and retests the combined result.
+
+## Worker roles and model inheritance
+
+Follow the installed [Orca planning protocol](../tree/docs/harness/orca.md#plan-every-orca-worker). The coordinator supplies the task and workflow. The runtime returns `role` and `roleReason` from the workflow alone. All workers check the managed release and read `worker.md`. Workers never select models or delegate.
+
+| Role | Additional instructions |
+| --- | --- |
+| `generalPurpose` | Check the `worker` entry and execute the task. No role file or full skill required. |
+| `poteto-agent` | Verify and read the role, adapter and full `poteto-mode` skill including its Principles index. Read individual principles as needed. |
+| `comment-sicko` | Check the role. Its body appears once in the brief. Only edit comments in scope. |
+
+1. `models.mjs route` previews the model. `plan-worker` generates a brief and digest without launching. Use `helper` for direct assistance and `review` with `named` for a named read-only reviewer.
+2. `start-worker` rebuilds the plan from the original request and checks its ID. It sends the generated spec to local Orca on stdin. Each coordinator, project directory and seat ID permits one attempt. Reservations and receipts under `.audit/pstack-dispatch/` omit task text. Check Orca before recovery if the outcome is unknown.
+3. Use the same envelope with `inspect-worker` after completion or before resume. It compares the dispatch, saved task text and available entry checks. For `poteto-agent`, add `principles` to the inspection envelope with the reported `principle-*` names in read order. Omit it if unknown. `readEvidence` requires complete results for separate `Get-Content -Raw` or `cat` commands in kickoff order. A partial transcript, missing declaration or unsupported command leaves it unverified. After completion, if the projection lacks a provider, both the launch and the transcript must identify the same host. `verify-worker` only compares supplied observations. Verify role reads, native identity and task results separately.
+
+Direct delegates use `poteto-agent` for development, investigation, fixes, writing and helper tasks. Review, verification, Swarm, Interrogate and Arena seats use `generalPurpose`. A read-only review skips comment cleanup. Only `no-comments` supplies the comment specialist’s instructions. Saved `auto` and `inherit-parent` choices preserve the same roles. For these two choices, `plan-worker` requires the actual parent host and exact model ID, even if the route preview shows no model. Planning stops if that ID is unknown or unsupported.
+
+## Agent priority and model fallback
+
+Before dispatch, Orca checks a local `arena runners` pair of bare host names against the current worktree. It preserves available seats and fills missing seats with unused healthy agents. If no replacement qualifies, dispatch stops. Re-enabling a host restores its place on the next run. Named requests, model pins and judge checks stay strict.
+
+Ask Codex for a preview. Use `/setup-pstack` on other agents.
+
+> $setup-pstack For Opus 5.5, prefer Copilot, then Antigravity, then OMP. Preview the order and keep my existing role choices.
+
+Under **Customize → Model fallback**, review the exact model IDs, efforts, selected route and skipped entries. Confirmation saves the list alongside the roles in the private `pstack-models.md`. For example,
+
+```text
+fallback/opus-5.5: copilot claude-opus-5.5, antigravity claude-opus-5-5, omp github-copilot/claude-opus-5.5
+```
+
+Request `opus-5.5` by name or set a role such as `bug-fix: fallback/opus-5.5`. Inspect the result with `node "<pstack>/runtime/models.mjs" route codex --fallback opus-5.5` in Orca. The name is a user label. Only the listed model IDs qualify. Grok and Cursor can supply explicit third-party models in these lists. Judges cannot use them. Budget changes preserve list efforts.
+
+The runtime skips missing agents, unavailable catalogs, missing models, unsupported efforts and choices that are cooling down. It stops when no option qualifies. Catalogs cannot read remaining quota.
+
+After launch, only a quota or rate-limit error switches to the next listed choice. The parent runs `failover` with the exact `fallback.choice` and the worker error text. The runtime records a cooldown and returns the next route. Other errors stop. A cooled choice returns when its `until` time passes. Without a reset time in the error, the wait is 60 seconds. A stated reset is used, and it is capped at 14 days. Judges and named hosts do not use this switch.
+
+Open **pstack setup** and choose **Order model fallback** to reorder a saved list, add a catalog model and confirm. The panel uses the same preview token as setup. Chat setup remains available.
 
 ## Models and cost
 
@@ -88,6 +128,8 @@ node scripts/doctor.mjs --home "$HOME"
 | `Installation locked` or `Interrupted installation` | Wait for the writer to exit. Run **pstack: Recover an interrupted installation** and preview again, or repeat the original install or uninstall command. Status, doctor and dry runs are read-only. |
 | `Recovery conflict` or `Unmanaged bundle` | Back up the named files, including the private registry and journal. Compare with a trusted backup. Move personal files aside only after review. Older interrupted installs without ownership records need manual inspection. Never delete the lock, journal or profile to force a retry. |
 | `Missing or changed host root: codex` | Check the registered path in `.hosts.json`. Use the original `CODEX_HOME` for this command. Account-specific shells may select another directory. |
+| `Source host unavailable (not registered)` | Install an entry for the agent starting the workflow in **pstack setup**. Confirm and start a new chat. |
+| `Host unavailable in Orca` | Run `orca agent installed --worktree current --json` in the execution worktree. Check the agent ID. If it appears in the list, check whether the initiating skill still points to an older release. |
 | A reviewer did not start | Run setup again. Check the available agents, selected model and worker result. The status bar verifies files only. |
 | Arena has no eligible judge | Configure a model with a known vendor different from the lead's. You can still use ordinary tasks or review. |
 | Updating or uninstalling the wrong instance | Run `orca plugin list --json` and match `pluginKey` to the installation source. A folder install can have a different key from a Git install. |

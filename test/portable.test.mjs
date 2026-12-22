@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { autoSync, install, pstackHome, registry, status, uninstall } from '../skill-placement.mjs'
 import { contents, fingerprint } from '../runtime/integrity.mjs'
-import { isPortable, portableKey, portableRoots, supportedHosts } from '../runtime/execution.mjs'
+import { isPortable, orcaLaunch, portableKey, portableRoots, supportedHosts } from '../runtime/execution.mjs'
 
 for (const file of ['orca-agents.md', 'orca-agents.zh-CN.md']) {
   test(`${file} lists every registered ID once in the right installation group`, () => {
@@ -122,4 +122,69 @@ test('existing or linked discovery paths fall back to a private entry without ch
   assert.ok(out.agents.every(a => a.gateway === join(pstackHome(home),portableKey)))
   uninstall({home,only})
   assert.equal(readFileSync(foreign,'utf8'), 'mine')
+})
+
+test('worker checks bind the registered source to a live Orca target and verified release files', t => {
+  const {home,write,run} = fixture(t)
+  mkdirSync(join(home,'.codex'))
+  const {releaseRoot} = install({home,only:['codex']})
+  const check = join(releaseRoot,'runtime/check.mjs')
+  const fake = write('installed.cjs', `
+    require('node:child_process').execFileSync = (_, args) => {
+      require('node:assert/strict').deepEqual(args, ['agent','installed','--worktree','current','--json'])
+      const fs = require('node:fs')
+      if (fs.existsSync('change-registration')) fs.appendFileSync('.parkth1026-pstack-orca/.hosts.json', ' ')
+      const agents = ['copilot','new-agent','grok','auto','--flag'].map(id => ({id}))
+      return JSON.stringify({ok:true,result:{agents}})
+    }
+    require('node:module').syncBuiltinESMExports()
+  `)
+  const worker = (args, orca = true) => run('--require', [fake,check,...args], orca)
+  for (const [host, entry, path] of [
+    ['copilot','poteto-mode','skills/poteto-mode/SKILL.md'],
+    ['copilot','worker','skills/poteto-mode/worker.md'],
+    ['new-agent','role:poteto-agent','agents/poteto-agent.md'],
+    ['grok','role:comment-sicko','agents/comment-sicko.md'],
+  ]) {
+    const out = worker([host,entry,'--worker','codex'])
+    assert.equal(out.status,0,out.stderr)
+    assert.deepEqual(JSON.parse(out.stdout), {host,entry,worker:true,mode:'orca',release:registry(home).release,
+      path:join(releaseRoot,path),adapter:join(releaseRoot,'docs/harness/orca.md')})
+    assert.notEqual(run(check,[host,entry]).status,0)
+  }
+  const args = ['copilot','arena','--worker','codex']
+  assert.notEqual(worker(args,false).status,0)
+  for (const bad of [
+    [...args,'extra'], [...args.slice(0,3),'copilot'], ['claude',...args.slice(1)],
+    ['auto',...args.slice(1)], ['--flag',...args.slice(1)],
+    ...['missing','../arena','role:unknown'].map(entry => ['copilot',entry,...args.slice(2)]),
+  ]) assert.notEqual(worker(bad).status,0,bad.join(' '))
+  const lock = write('.parkth1026-pstack-orca/.install.lock','busy')
+  assert.match(worker(args).stderr,/Installation locked/)
+  rmSync(lock)
+  const change = write('change-registration','')
+  assert.match(worker(args).stderr,/Installation changed/)
+  rmSync(change)
+  writeFileSync(join(releaseRoot,'skills/arena/SKILL.md'),'modified')
+  assert.match(worker(args).stderr,/Release missing or modified/)
+})
+
+test('an Orca.exe process launches the packaged CLI without ELECTRON_RUN_AS_NODE', t => {
+  const parent = { ELECTRON_RUN_AS_NODE: '1', ORCA_CLI_COMMAND: 'named-orca', PATH: 'kept' }
+  const named = orcaLaunch(parent, join('C:\\Program', 'node.exe'))
+  assert.equal(named.command, 'named-orca')
+  assert.equal(named.env.ELECTRON_RUN_AS_NODE, undefined)
+  assert.equal(named.env.PATH, 'kept')
+  assert.equal(parent.ELECTRON_RUN_AS_NODE, '1')
+  if (process.platform !== 'win32') return
+  const root = mkdtempSync(join(tmpdir(), 'pstack orca cli '))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const exe = join(root, 'Orca.exe')
+  const cli = join(root, 'resources', 'bin', 'orca.exe')
+  writeFileSync(exe, '')
+  mkdirSync(dirname(cli), { recursive: true })
+  writeFileSync(cli, '')
+  const launch = orcaLaunch({ ELECTRON_RUN_AS_NODE: '1' }, exe)
+  assert.equal(launch.command, cli)
+  assert.equal(launch.env.ELECTRON_RUN_AS_NODE, undefined)
 })

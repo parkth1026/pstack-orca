@@ -12,6 +12,8 @@
 
 [离线试跑](#试跑样例) · [安装](#安装) · [47 个代理](./docs/orca-agents.zh-CN.md) · [常用任务](#常用任务) · [帮助](#帮助与维护)
 
+官方 pstack 在 Cursor 内选择模型。在 Orca 中，[工作流决定角色](./docs/adr/0001-orca-agent-cli.md)。首次配置时，日常派工使用 `current-cli`，沿用当前 Agent CLI（代理命令行工具）的默认模型和推理强度。已有配置保持不变。参见[切换方法](./docs/reference.zh-CN.md#orca-如何选择代理)。
+
 ![pstack for Orca，多个代理协作编写代码、审查改动并运行测试。](./docs/assets/pstack-for-orca.png)
 
 [Lauren Tan (@poteto)](https://github.com/poteto) 创建了 pstack。[@parkth1026](https://github.com/parkth1026) 维护这个 Orca 社区移植版。[来源与改编说明](./NOTICE.md)
@@ -25,7 +27,7 @@ orca plugin install parkth1026/pstack-orca
 ```
 
 1. 核对本地 Node.js 进程申请的权限。如果 Orca 返回 `approval_required`（退出码 3），接受后执行终端给出的批准命令。已安装的用户可以在 **Settings → Plugins** 更新。
-2. 打开侧边栏的 **pstack setup**，勾选要使用的代理，点击 **Preview changes**。已登记的代理会一起更新。新发现的代理默认不勾选。
+2. 打开侧边栏的 **pstack setup**，勾选需要主动启动 pstack 的代理，点击 **Preview changes**。已登记的入口会一起更新。只接收子任务的代理无需安装入口。
 3. 核对写入路径，点击 **Confirm install**。点击 **Cancel** 不会写入文件。
 
 **同时使用 Grok 和 Claude Code 时**，请保持 **Use global Claude Code profile** 未勾选。旧版用户可在预览前取消勾选，迁移已登记的入口。之后要[用隔离目录启动 Claude](./docs/reference.zh-CN.md#claude-code-与-grok)，才能看到这些命令。
