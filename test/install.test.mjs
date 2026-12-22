@@ -204,3 +204,84 @@ test('autoResyncIfNeeded is idempotent and updates drifted unmodified files', (t
   assert.equal(resync.autoResynced, true)
   assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).pluginVersion, '1.0.0')
 })
+
+test('syncHosts recovers idempotently from an interrupted first sync and preserves unmanaged files', (t) => {
+  const home = makeTempHome(t)
+  const seed = syncHosts({ home, hosts: ['codex'] })
+  assert.equal(seed.ok, true)
+  const totalCodexFiles = seed.writtenFiles
+
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  rmSync(configPath)
+
+  const missingFiles = [
+    join(home, '.codex', 'agents', 'comment-sicko.toml'),
+    join(home, '.agents', 'skills', 'why', 'SKILL.md'),
+    join(home, '.agents', 'skills', 'why', 'agents', 'openai.yaml'),
+  ]
+  for (const file of missingFiles) rmSync(file)
+
+  const unmanaged = join(home, '.agents', 'skills', 'teach', 'SKILL.md')
+  writeFileSync(unmanaged, '# custom teach\n', 'utf8')
+
+  const adoptedFiles = [
+    join(home, '.agents', 'skills', 'poteto-mode', 'SKILL.md'),
+    join(home, '.agents', 'skills', 'arena', 'agents', 'openai.yaml'),
+    join(home, '.codex', 'agents', 'poteto-agent.toml'),
+  ]
+
+  const res = syncHosts({ home, hosts: ['codex'] })
+  assert.equal(res.ok, true)
+  assert.equal(res.writtenFiles, missingFiles.length)
+  assert.equal(res.skipped.length, 1)
+  assert.equal(res.skipped[0].reason, 'existing_unmanaged_file')
+  assert.equal(res.skipped[0].path, unmanaged.replaceAll('\\', '/'))
+
+  const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
+  const tracked = cfg.installed.codex.files
+  assert.equal(Object.keys(tracked).length, totalCodexFiles - 1)
+  for (const file of adoptedFiles) {
+    assert.ok(tracked[file.replaceAll('\\', '/')])
+  }
+  assert.equal(tracked[unmanaged.replaceAll('\\', '/')], undefined)
+
+  const status = statusReport({ home })
+  assert.equal(status.ok, true)
+  const codexStatus = status.firstClassHosts.find((h) => h.id === 'codex')
+  assert.equal(codexStatus.installed, true)
+  assert.equal(codexStatus.fileCount, totalCodexFiles - 1)
+
+  const rmRes = removeHosts({ home, hosts: ['codex'] })
+  assert.equal(rmRes.ok, true)
+  assert.equal(rmRes.deletedFiles, totalCodexFiles - 1)
+  for (const file of [...adoptedFiles, ...missingFiles]) {
+    assert.equal(existsSync(file), false)
+  }
+  assert.equal(readFileSync(unmanaged, 'utf8'), '# custom teach\n')
+})
+
+test('byte-identical case-alias file is not adopted and stays skipped as existing_unmanaged_file', (t) => {
+  if (process.platform !== 'win32' && process.platform !== 'darwin') return
+  const home = makeTempHome(t)
+  const upperDir = join(home, '.agents', 'skills', 'Teach')
+  const upperFile = join(upperDir, 'SKILL.md')
+  const desiredBytes = readFileSync(new URL('../tree/skills/teach/SKILL.md', import.meta.url))
+  mkdirSync(upperDir, { recursive: true })
+  writeFileSync(upperFile, desiredBytes)
+
+  const lowerKey = join(home, '.agents', 'skills', 'teach', 'SKILL.md').replaceAll('\\', '/')
+  const syncRes = syncHosts({ home, hosts: ['codex'] })
+  assert.equal(syncRes.ok, true)
+  assert.equal(syncRes.skipped.length, 1)
+  assert.equal(syncRes.skipped[0].reason, 'existing_unmanaged_file')
+  assert.equal(syncRes.skipped[0].path, lowerKey)
+
+  const cfg = JSON.parse(readFileSync(join(home, '.config', 'pstack-orca', 'config.json'), 'utf8'))
+  assert.equal(cfg.installed.codex.files[lowerKey], undefined)
+  assert.equal(cfg.installed.codex.files[upperFile.replaceAll('\\', '/')], undefined)
+
+  const rmRes = removeHosts({ home, hosts: ['codex'] })
+  assert.equal(rmRes.ok, true)
+  assert.equal(existsSync(upperFile), true)
+  assert.deepEqual(readFileSync(upperFile), desiredBytes)
+})

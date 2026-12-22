@@ -444,17 +444,22 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
             continue
           }
           const recordedHash = known.get(folded)
+          const diskHash = sha256(readFileSync(alias))
+          const desiredHash = sha256(content)
           if (!recordedHash) {
+            if (toPosix(alias) === destKey && diskHash === desiredHash) {
+              nextFiles[destKey] = desiredHash
+              known.set(folded, desiredHash)
+              continue
+            }
             recordSkip(destKey, 'existing_unmanaged_file')
             continue
           }
-          const diskHash = sha256(readFileSync(alias))
           if (diskHash !== recordedHash) {
             recordSkip(destKey, 'user_modified_file')
             if (prevFiles[destKey]) nextFiles[destKey] = prevFiles[destKey]
             continue
           }
-          const desiredHash = sha256(content)
           if (diskHash !== desiredHash) {
             writeFileAtomic(dest, content, stopRoot)
             writtenSet.add(folded)
