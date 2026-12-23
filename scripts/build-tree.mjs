@@ -85,6 +85,11 @@ export const ADAPTER_COVERAGE_RULES = [
     require: [/Settings > Agents/, /--model/, /config\.json/],
   },
   {
+    id: 'panel-roles',
+    detect: /`(?:arena runners|interrogate reviewers)`/,
+    require: [/`arena runners`/, /`interrogate reviewers`/],
+  },
+  {
     id: 'project-skills',
     detect: /\.cursor\/skills/,
     require: [/\.cursor\/skills/, /\.agents\/skills/],

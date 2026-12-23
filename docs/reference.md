@@ -18,7 +18,7 @@ Path: `~/.config/pstack-orca/config.json` (or `$XDG_CONFIG_HOME/pstack-orca/conf
 ```
 
 - `routing.worker`: `"current"` or an Orca agent ID.
-- `routing.reviewers`: list of Orca agent IDs (`[]` selects the other installed first-class CLIs at runtime).
+- `routing.reviewers`: list of Orca agent IDs (`[]` selects the other installed first-class CLIs at runtime). `/interrogate` and `/arena` start one worker per ID.
 - `routing.judge`: `"auto"` (two-step cross-vendor check) or an Orca agent ID.
 - `installed.<host>.files`: exact path to SHA-256 map used for unmanaged/modified protection and reference-counted removal.
 

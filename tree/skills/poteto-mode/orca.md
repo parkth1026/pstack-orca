@@ -6,14 +6,14 @@ Minimal adapter for running pstack inside Orca. Keep upstream workflows and prin
 
 Resolve the Orca executable once per session: `$ORCA_CLI_COMMAND` when set, `orca-dev` in a dev checkout, `orca-ide` on Linux outside an Orca terminal, or `orca` otherwise.
 
-Read role routing from `~/.config/pstack-orca/config.json`:
+Read role routing from `~/.config/pstack-orca/config.json`. Read only the `routing` block at the top and stop at `installed`, which is a large file manifest that you do not need:
 
 ```json
 { "routing": { "worker": "current", "reviewers": [], "judge": "auto" } }
 ```
 
 - `worker`: `"current"` (spawn a fresh Orca worker or native `poteto-agent` subagent on this session's CLI; never substitute lead-session edits) or an Orca agent ID.
-- `reviewers`: explicit agent ID list, or `[]` to pick the other installed first-class CLIs (`claude`, `codex`, `antigravity`). If an installed reviewer must be skipped (e.g. quota limit), state why explicitly in the reply.
+- `reviewers`: explicit agent ID list, or `[]` to pick the other installed first-class CLIs (`claude`, `codex`, `antigravity`). This list replaces both the `arena runners` and `interrogate reviewers` lines. Start one worker per entry, including an entry for the lead session's own CLI, and never pick a subset. If an installed reviewer must be skipped (e.g. quota limit), state why explicitly in the reply. `/arena` needs at least two candidates. If fewer are available, add candidates on the lead session's CLI until there are two, and say so.
 - `judge`: `"auto"` (cross-vendor check below) or an explicit agent ID.
 
 Omit `--model` and `--effort` on routine `worker-start` calls so Orca **Settings > Agents** defaults apply. Pass `--model` or `--effort` only when the user explicitly requests them for the current turn; never edit `config.json` or Orca settings.
@@ -56,8 +56,8 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` → Anthropic;
 ## Orca Guardrails
 
 1. **Manual skills in Claude Code**: Never call Claude Code's built-in `Skill` tool for manual (`disable-model-invocation: true`) pstack skills; read `<skillsDir>/<name>/SKILL.md` directly. In user replies, write `$name` for Codex and `/name` elsewhere.
-2. **Read-only reviewers and judges**: Orca workers are not sandboxed read-only. State `Do not edit, create, or delete files.` in `--spec-file` and run `git status` after `worker_done`. Report any unexpected changes.
-3. **Multi-worker fan-out**: Call `orca orchestration run-create --environment local --objective "<goal>"` first, launch independent workers (up to 4 at once), and end your turn (never poll or sleep). When inspecting exact commands or output beyond the summary, run `orca orchestration worker-read --dispatch <dispatchId> --source auto`.
+2. **Read-only reviewers and judges**: Orca workers are not sandboxed read-only. State `Do not edit, create, or delete files.` in `--spec-file` and run `git status` after `worker_done`. Report any unexpected changes. This rule does not cover `/arena` candidates or `/interrogate` adversaries. They write, so give each one its own `new-child` worktree and tell it to edit only there.
+3. **Multi-worker fan-out**: Call `orca orchestration run-create --environment local --objective "<goal>"` first, launch independent workers (up to 4 at once), and end your turn (never poll or sleep). Queue any extra workers and start the next one when a running worker finishes. When inspecting exact commands or output beyond the summary, run `orca orchestration worker-read --dispatch <dispatchId> --source auto`.
 4. **Worktree cleanup and failed starts**: Remove child worktrees you created with `orca worktree rm --worktree "id:<repoId>::<path>" --delete-branch`. If `worker-start` fails or stalls before launch, clean it up with `orca orchestration worker-release` per `orca skills get orchestration`.
 5. **Pre-commit and reply gates**: Before `git commit` or final review, run `deslop` and spawn `comment-sicko` (native subagent or Orca worker) on the diff. In the final reply, name each leaf `principle-*` skill you read that changed a decision.
 

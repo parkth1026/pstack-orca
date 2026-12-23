@@ -18,7 +18,7 @@
 ```
 
 - `routing.worker`：`"current"` 或合法 Orca Agent ID。
-- `routing.reviewers`：Orca Agent ID 数组（`[]` 表示运行时排除当前宿主后取其余已安装一等宿主）。
+- `routing.reviewers`：Orca Agent ID 数组（`[]` 表示运行时排除当前宿主后取其余已安装一等宿主）。`/interrogate` 和 `/arena` 为每个 ID 启动一个 worker。
 - `routing.judge`：`"auto"`（执行两步跨厂商校验）或指定 Agent ID。
 - `installed.<host>.files`：逐文件绝对路径与 SHA-256 清单，用于未受管/已改动文件保护及共享目录引用计数移除。
 
