@@ -61,7 +61,7 @@ test('plugin worker registers only 6 handlers, updates statusBar, and auto-resyn
 
   const cfgPath = join(fakeHome, '.config', 'pstack-orca', 'config.json')
   const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'))
-  cfg.pluginVersion = '0.7.0'
+  cfg.pluginVersion = '0.6.0'
   writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf8')
 
   const mock2 = makeMockOrca()

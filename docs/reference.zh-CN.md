@@ -9,7 +9,7 @@
 ```json
 {
   "version": 1,
-  "pluginVersion": "0.7.1",
+  "pluginVersion": "0.7.0",
   "routing": {},
   "installed": {}
 }

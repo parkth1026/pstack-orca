@@ -249,7 +249,7 @@ test('hand-broken routing runs as default, reports routingError, survives sync/r
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
   const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
   cfg.routing = broken
-  cfg.pluginVersion = '0.7.0'
+  cfg.pluginVersion = '0.6.0'
   writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
 
   const st = statusReport({ home })
@@ -345,7 +345,7 @@ test('autoResyncIfNeeded is idempotent and updates drifted unmodified files', (t
 
   const configPath = join(home, '.config', 'pstack-orca', 'config.json')
   const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
-  cfg.pluginVersion = '0.7.0'
+  cfg.pluginVersion = '0.6.0'
   writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
 
   const resync = autoResyncIfNeeded({ home })

@@ -60,7 +60,7 @@ async function mountPanel({
     requests: {
       status: () => ({
         ok: true as const,
-        version: '0.7.1',
+        version: '0.7.0',
         agents: defaultAgents,
         firstClassHosts: hostsState(hostState),
         routing: storedRouting,
@@ -108,7 +108,7 @@ async function mountPanel({
 
 test('renders two-tab bilingual panel and switches between English and Chinese', async () => {
   const { view, cleanup } = await mountPanel({ locale: 'en' })
-  assert.ok(view.find({ text: 'v0.7.1' }))
+  assert.ok(view.find({ text: 'v0.7.0' }))
   assert.ok(view.find({ text: 'Roles' }))
   assert.ok(view.find({ text: 'Install' }))
   for (const name of ROLE_NAMES) assert.ok(view.find({ text: name }), `missing role: ${name}`)
