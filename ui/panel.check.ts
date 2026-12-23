@@ -1,9 +1,34 @@
 import { defineCheck } from 'orca/testing'
 
+const agents = [
+  { id: 'claude', name: 'Claude' },
+  { id: 'codex', name: 'Codex' },
+  { id: 'antigravity', name: 'Antigravity' },
+]
+
+const catalogs: Record<string, { id: string, label: string, isDefault: boolean, efforts: string[] }[]> = {
+  claude: [
+    { id: 'opus', label: 'Opus', isDefault: true, efforts: ['low', 'medium', 'high', 'xhigh'] },
+    { id: 'fable', label: 'Fable', isDefault: false, efforts: ['high'] },
+  ],
+  codex: [
+    { id: 'gpt-5.4', label: 'GPT-5.4', isDefault: true, efforts: ['low', 'medium', 'high', 'xhigh'] },
+  ],
+  antigravity: [
+    { id: 'gemini-4-neon', label: 'Gemini 4 Neon', isDefault: false, efforts: ['high', 'xhigh'] },
+  ],
+}
+
+const agentModels = ({ agent }: { agent: string }) => ({
+  ok: true as const,
+  agent,
+  models: catalogs[agent] ?? [],
+})
+
 const baseHosts = (installed: Record<string, boolean>) => [
-  { id: 'codex', installed: Boolean(installed.codex), skillsDir: '~/.agents/skills', agentsDir: '~/.codex/agents', fileCount: installed.codex ? 236 : 0 },
-  { id: 'antigravity', installed: Boolean(installed.antigravity), skillsDir: '~/.agents/skills', agentsDir: '~/.gemini/config/agents', fileCount: installed.antigravity ? 179 : 0 },
-  { id: 'claude', installed: Boolean(installed.claude), skillsDir: '~/.claude/skills', agentsDir: '~/.claude/agents', fileCount: installed.claude ? 179 : 0, grokNotice: true },
+  { id: 'codex' as const, installed: Boolean(installed.codex), skillsDir: '~/.agents/skills', agentsDir: '~/.codex/agents', fileCount: installed.codex ? 236 : 0 },
+  { id: 'antigravity' as const, installed: Boolean(installed.antigravity), skillsDir: '~/.agents/skills', agentsDir: '~/.gemini/config/agents', fileCount: installed.antigravity ? 179 : 0 },
+  { id: 'claude' as const, installed: Boolean(installed.claude), skillsDir: '~/.claude/skills', agentsDir: '~/.claude/agents', fileCount: installed.claude ? 179 : 0, grokNotice: true },
 ]
 
 export default defineCheck({
@@ -11,33 +36,56 @@ export default defineCheck({
     requests: {
       status: () => ({
         ok: true,
-        availableAgents: ['claude', 'codex', 'antigravity'],
+        version: '1.0.0',
+        agents,
         firstClassHosts: baseHosts({ codex: true, antigravity: true }),
-        routing: { worker: 'current', reviewers: ['claude', 'antigravity'], judge: 'auto' },
+        routing: {
+          code: { agent: 'codex', model: 'gpt-5.4', effort: 'high' },
+          reviewers: [{ agent: 'claude', model: 'opus' }, { agent: 'antigravity', model: 'gemini-4-neon' }],
+        },
         legacy: { detected: false, paths: [] },
       }),
+      'agent-models': agentModels,
+    },
+  },
+  routingError: {
+    requests: {
+      status: () => ({
+        ok: true,
+        version: '1.0.0',
+        agents,
+        firstClassHosts: baseHosts({ codex: true }),
+        routing: {},
+        routingError: 'Unsupported routing field: worker',
+        legacy: { detected: false, paths: [] },
+      }),
+      'agent-models': agentModels,
     },
   },
   legacy: {
     requests: {
       status: () => ({
         ok: true,
-        availableAgents: ['claude', 'codex', 'antigravity'],
+        version: '1.0.0',
+        agents,
         firstClassHosts: baseHosts({}),
-        routing: { worker: 'current', reviewers: [], judge: 'auto' },
+        routing: {},
         legacy: { detected: true, paths: ['~/.parkth1026-pstack-orca', '~/.pstack-orca'] },
       }),
+      'agent-models': agentModels,
     },
   },
   conflict: {
     requests: {
       status: () => ({
         ok: true,
-        availableAgents: ['claude', 'codex', 'antigravity'],
+        version: '1.0.0',
+        agents,
         firstClassHosts: baseHosts({ codex: true }),
-        routing: { worker: 'current', reviewers: ['claude'], judge: 'auto' },
+        routing: {},
         legacy: { detected: false, paths: [] },
       }),
+      'agent-models': agentModels,
       sync: () => ({
         ok: true,
         synced: ['codex'],

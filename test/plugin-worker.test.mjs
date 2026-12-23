@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import activate, { detectAvailableAgents, orcaLaunch } from '../main.mjs'
+import activate, { detectAgents, listAgentModels, orcaLaunch } from '../main.mjs'
 
 function makeMockOrca() {
   const handlers = new Map()
@@ -25,7 +25,7 @@ function makeMockOrca() {
   return { orca, handlers, commands, statusUpdates, logs }
 }
 
-test('plugin worker registers only 5 handlers, updates statusBar, and auto-resyncs drifted installs', async (t) => {
+test('plugin worker registers only 6 handlers, updates statusBar, and auto-resyncs drifted installs', async (t) => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'pstack-worker-test-'))
   const savedEnv = {
     HOME: process.env.HOME,
@@ -48,8 +48,9 @@ test('plugin worker registers only 5 handlers, updates statusBar, and auto-resyn
 
   assert.deepEqual(
     [...mock.handlers.keys()].sort(),
-    ['cleanup-legacy', 'remove', 'save-routing', 'status', 'sync']
+    ['agent-models', 'cleanup-legacy', 'remove', 'save-routing', 'status', 'sync']
   )
+  assert.equal((await mock.handlers.get('agent-models')({ agent: 'x & calc' })).code, 'invalid_config')
   assert.match(mock.statusUpdates.at(-1).text, /not installed/)
 
   const syncRes = await mock.handlers.get('sync')({ hosts: ['codex'] })
@@ -105,24 +106,28 @@ test('orcaLaunch resolves Windows Electron worker CLI binary and strips ELECTRON
   assert.equal(missingCli.command, 'orca')
 })
 
-test('detectAvailableAgents passes sanitized launch command and env, and falls back on error', () => {
+test('detectAgents passes sanitized launch command and env, and returns no agents on error', async () => {
   const winExec = 'C:\\Users\\parking\\AppData\\Local\\Programs\\orca\\orca.exe'
   const expectedCli = 'C:\\Users\\parking\\AppData\\Local\\Programs\\orca\\resources\\bin\\orca.exe'
   const calls = []
-  const agents = detectAvailableAgents(makeMockOrca().orca, {
+  const agents = await detectAgents(makeMockOrca().orca, {
     platform: 'win32',
     execPath: winExec,
     env: { PATH: 'C:\\Windows', ELECTRON_RUN_AS_NODE: '1' },
     pathExists: (p) => p === expectedCli,
-    execFile: (cmd, args, opts) => {
+    run: async (cmd, args, opts) => {
       calls.push({ cmd, args, opts })
       return JSON.stringify({
         ok: true,
-        result: { agents: [{ id: 'codex' }, { id: 'opencode' }, { id: 'copilot' }, { id: 'codex' }] },
+        result: { agents: [{ id: 'codex', name: 'Codex' }, { id: 'opencode' }, { id: 'zcode' }, { id: 'codex' }] },
       })
     },
   })
-  assert.deepEqual(agents, ['codex', 'opencode', 'copilot'])
+  assert.deepEqual(agents, [
+    { id: 'codex', name: 'Codex' },
+    { id: 'opencode', name: 'OpenCode' },
+    { id: 'zcode', name: 'zcode' },
+  ])
   assert.equal(calls.length, 1)
   assert.equal(calls[0].cmd, expectedCli)
   assert.deepEqual(calls[0].args, ['agent', 'installed', '--json'])
@@ -130,15 +135,29 @@ test('detectAvailableAgents passes sanitized launch command and env, and falls b
   assert.equal(calls[0].opts.env.PATH, 'C:\\Windows')
 
   const failMock = makeMockOrca()
-  const fallback = detectAvailableAgents(failMock.orca, {
+  const fallback = await detectAgents(failMock.orca, {
     platform: 'win32',
     execPath: winExec,
     env: { ELECTRON_RUN_AS_NODE: '1' },
     pathExists: () => false,
-    execFile: () => {
+    run: async () => {
       throw new Error('boom')
     },
   })
-  assert.deepEqual(fallback, ['claude', 'codex', 'antigravity'])
+  assert.deepEqual(fallback, [])
   assert.ok(failMock.logs.some((l) => l.includes('agent probe failed')))
+})
+
+test('listAgentModels retries without --worktree when the current workspace probe fails', async () => {
+  const calls = []
+  const models = await listAgentModels('codex', {
+    env: {},
+    run: async (cmd, args) => {
+      calls.push(args)
+      if (args.includes('--worktree')) return JSON.stringify({ ok: false, error: { message: 'no workspace' } })
+      return JSON.stringify({ ok: true, result: { models: [{ id: 'gpt-6.3-astra', efforts: [{ value: 'high' }, 'low'] }] } })
+    },
+  })
+  assert.equal(calls.length, 2)
+  assert.deepEqual(models, [{ id: 'gpt-6.3-astra', label: 'gpt-6.3-astra', isDefault: false, efforts: ['high', 'low'] }])
 })

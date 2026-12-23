@@ -1,10 +1,15 @@
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { win32 } from 'node:path'
-import { autoResyncIfNeeded, cleanupLegacy, FIRST_CLASS_HOSTS, removeHosts, saveRouting, statusReport, syncHosts } from './scripts/install.mjs'
+import { promisify } from 'node:util'
+import { autoResyncIfNeeded, cleanupLegacy, removeHosts, saveRouting, statusReport, syncHosts } from './scripts/install.mjs'
+import { AGENT_ID_RE, formatRouting } from './scripts/routing.mjs'
 
 const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('./orca-plugin.json', import.meta.url), 'utf8')).version
 const STATUS_BAR_ID = 'parkth1026-pstack'
+const PROBE_CACHE_MS = 30_000
+const AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', copilot: 'GitHub Copilot' }
+const execFileAsync = promisify(execFile)
 
 function resolveOrcaCommand(env = process.env, execPath = process.execPath, { platform = process.platform, pathExists = existsSync } = {}) {
   if (env.ORCA_CLI_COMMAND) return env.ORCA_CLI_COMMAND
@@ -28,32 +33,96 @@ export function orcaLaunch(env = process.env, execPath = process.execPath, optio
   return { command, env: childEnv }
 }
 
-export function detectAvailableAgents(orca, {
-  execFile = execFileSync,
+// Node cannot execFile a .cmd shim directly. Args are fixed flags and validated agent ids.
+async function execOrca(command, args, options) {
+  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(command)) {
+    const line = [command, ...args].map((part) => `"${part}"`).join(' ')
+    const { stdout } = await execFileAsync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], {
+      ...options,
+      windowsVerbatimArguments: true,
+    })
+    return stdout
+  }
+  const { stdout } = await execFileAsync(command, args, options)
+  return stdout
+}
+
+async function orcaJson(args, {
+  run = execOrca,
   env = process.env,
   execPath = process.execPath,
   platform = process.platform,
   pathExists = existsSync,
+  timeout = 5000,
 } = {}) {
   const launch = orcaLaunch(env, execPath, { platform, pathExists })
+  let raw
   try {
-    const raw = execFile(launch.command, ['agent', 'installed', '--json'], {
+    raw = await run(launch.command, args, {
       encoding: 'utf8',
       windowsHide: true,
-      timeout: 5000,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout,
+      maxBuffer: 8 * 1024 * 1024,
       env: launch.env,
     })
-    const parsed = JSON.parse(raw)
-    const agents = parsed?.result?.agents
-    if (parsed?.ok && Array.isArray(agents)) {
-      const ids = [...new Set(agents.map((a) => a?.id).filter((id) => typeof id === 'string' && id.length > 0))]
-      if (ids.length > 0) return ids
+  } catch (err) {
+    if (!err?.killed && typeof err?.stdout === 'string' && err.stdout.trim()) {
+      let parsed
+      try { parsed = JSON.parse(err.stdout) } catch {}
+      if (parsed?.ok === false && parsed?.error?.message) throw new Error(parsed.error.message)
     }
+    throw err
+  }
+  const parsed = JSON.parse(raw)
+  if (!parsed?.ok) throw new Error(parsed?.error?.message || `orca ${args.join(' ')} failed`)
+  return parsed.result
+}
+
+export async function detectAgents(orca, options) {
+  try {
+    const result = await orcaJson(['agent', 'installed', '--json'], options)
+    const agents = new Map()
+    for (const a of result?.agents ?? []) {
+      if (typeof a?.id === 'string' && a.id) agents.set(a.id, { id: a.id, name: a.name || AGENT_NAMES[a.id] || a.id })
+    }
+    return [...agents.values()]
   } catch (err) {
     orca?.log?.(`agent probe failed: ${err?.message || err}`)
+    return []
   }
-  return [...FIRST_CLASS_HOSTS]
+}
+
+export async function listAgentModels(agent, options) {
+  const args = ['agent', 'models', '--agent', agent]
+  let result
+  try {
+    result = await orcaJson([...args, '--worktree', 'current', '--json'], { timeout: 20000, ...options })
+  } catch (err) {
+    const detail = err?.cmd ? (err.stderr || '') : (err?.message || '')
+    if (err?.killed || !/workspace|worktree/i.test(detail)) throw err
+    // `current` fails when no workspace is open.
+    result = await orcaJson([...args, '--json'], { timeout: 20000, ...options })
+  }
+  return (result?.models ?? [])
+    .filter((m) => typeof m?.id === 'string' && m.id)
+    .map((m) => ({
+      id: m.id,
+      label: m.label || m.id,
+      isDefault: m.isDefault === true,
+      efforts: (m.efforts ?? []).map((e) => (typeof e === 'string' ? e : e?.value)).filter(Boolean),
+    }))
+}
+
+function cached(load, keep = () => true) {
+  const entries = new Map()
+  return (key) => {
+    const hit = entries.get(key)
+    if (hit && Date.now() - hit.at < PROBE_CACHE_MS) return hit.value
+    const value = load(key)
+    entries.set(key, { at: Date.now(), value })
+    value.then((v) => keep(v) || entries.delete(key), () => entries.delete(key))
+    return value
+  }
 }
 
 async function updateStatusBar(orca, report) {
@@ -92,8 +161,11 @@ export default async function activate(orca) {
     orca.log?.(`auto-resync: ${resync.ok ? `synced ${resync.synced.join(', ')}` : resync.message}`)
   }
 
+  const agentsCache = cached(() => detectAgents(orca), (agents) => agents.length > 0)
+  const modelsCache = cached((agent) => listAgentModels(agent))
+
   const refreshBar = async () => {
-    const report = statusReport({ availableAgents: detectAvailableAgents(orca) })
+    const report = statusReport()
     await updateStatusBar(orca, report)
     return report
   }
@@ -105,36 +177,47 @@ export default async function activate(orca) {
     if (!report.ok) return `pstack error [${report.code}]: ${report.message}`
     const installed = report.firstClassHosts.filter((h) => h.installed).map((h) => h.id)
     const legacyNote = report.legacy.detected ? ` Legacy paths: ${report.legacy.paths.length}.` : ''
-    return `pstack v${PLUGIN_VERSION} | installed: ${installed.join(', ') || 'none'} | worker=${report.routing.worker}, judge=${report.routing.judge}.${legacyNote}`
+    const routingNote = report.routingError ? ` Routing error (using default): ${report.routingError}.` : ''
+    return `pstack v${PLUGIN_VERSION} | installed: ${installed.join(', ') || 'none'} | routing: ${formatRouting(report.routing)}.${routingNote}${legacyNote}`
   })
 
   orca.panels.handle('status', async () => {
-    const report = wrapIo(() => statusReport({ availableAgents: detectAvailableAgents(orca) }))
+    const agents = await agentsCache('installed')
+    const report = wrapIo(() => statusReport({ agents }))
     await updateStatusBar(orca, report)
     return report
   })
 
+  orca.panels.handle('agent-models', async (input) => {
+    const agent = input?.agent
+    if (typeof agent !== 'string' || !AGENT_ID_RE.test(agent)) {
+      return { ok: false, code: 'invalid_config', message: `Invalid agent id: '${String(agent)}'` }
+    }
+    try {
+      return { ok: true, agent, models: await modelsCache(agent) }
+    } catch (err) {
+      orca.log?.(`model probe failed for ${agent}: ${err?.message || err}`)
+      return { ok: false, code: 'io_error', message: err?.message || String(err) }
+    }
+  })
+
   orca.panels.handle('sync', async (input) => {
     const res = wrapIo(() => syncHosts({ hosts: input?.hosts }))
-    await updateStatusBar(orca, statusReport({ availableAgents: detectAvailableAgents(orca) }))
+    await refreshBar()
     return res
   })
 
   orca.panels.handle('remove', async (input) => {
     const res = wrapIo(() => removeHosts({ hosts: input?.hosts }))
-    await updateStatusBar(orca, statusReport({ availableAgents: detectAvailableAgents(orca) }))
+    await refreshBar()
     return res
   })
 
-  orca.panels.handle('save-routing', async (input) => wrapIo(() => saveRouting({
-    worker: input?.worker,
-    reviewers: input?.reviewers,
-    judge: input?.judge,
-  })))
+  orca.panels.handle('save-routing', async (input) => wrapIo(() => saveRouting({ routing: input?.routing })))
 
   orca.panels.handle('cleanup-legacy', async (input) => {
     const res = wrapIo(() => cleanupLegacy({ confirm: input?.confirm }))
-    await updateStatusBar(orca, statusReport({ availableAgents: detectAvailableAgents(orca) }))
+    await refreshBar()
     return res
   })
 }
