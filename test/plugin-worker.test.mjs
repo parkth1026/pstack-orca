@@ -161,3 +161,42 @@ test('listAgentModels retries without --worktree when the current workspace prob
   assert.equal(calls.length, 2)
   assert.deepEqual(models, [{ id: 'gpt-6.3-astra', label: 'gpt-6.3-astra', isDefault: false, efforts: ['high', 'low'] }])
 })
+
+test('listAgentModels rejects invalid agent ids before invoking run', async () => {
+  let called = 0
+  const run = async () => {
+    called += 1
+    return JSON.stringify({ ok: true, result: { models: [] } })
+  }
+  for (const badAgent of ['x & calc', '', null, 123]) {
+    await assert.rejects(
+      () => listAgentModels(badAgent, { env: {}, run }),
+      { message: `Invalid agent id: '${String(badAgent)}'` }
+    )
+  }
+  assert.equal(called, 0)
+})
+
+test('Windows .cmd/.bat launch rejects unsafe cmd.exe metacharacters before spawning cmd.exe', { skip: process.platform !== 'win32' }, async () => {
+  for (const unsafeCmd of [
+    'C:\\orca"x.cmd',
+    'C:\\orca%PATH%.cmd',
+    'C:\\orca!VAR!.bat',
+    'C:\\orca&calc.cmd',
+    'C:\\orca|calc.cmd',
+    'C:\\orca<in.cmd',
+    'C:\\orca>out.cmd',
+    'C:\\orca^x.cmd',
+    'C:\\orca\rcalc.cmd',
+    'C:\\orca\ncalc.cmd',
+  ]) {
+    await assert.rejects(
+      () => listAgentModels('codex', { env: { ORCA_CLI_COMMAND: unsafeCmd } }),
+      /Unsafe cmd\.exe argument/
+    )
+  }
+  const mock = makeMockOrca()
+  const agents = await detectAgents(mock.orca, { env: { ORCA_CLI_COMMAND: 'C:\\orca&calc.cmd' } })
+  assert.deepEqual(agents, [])
+  assert.ok(mock.logs.some((l) => l.includes('Unsafe cmd.exe argument')))
+})

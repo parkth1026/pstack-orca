@@ -8,6 +8,7 @@ import { AGENT_ID_RE, formatRouting } from './scripts/routing.mjs'
 const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('./orca-plugin.json', import.meta.url), 'utf8')).version
 const STATUS_BAR_ID = 'parkth1026-pstack'
 const PROBE_CACHE_MS = 30_000
+const UNSAFE_CMD_RE = /["%!&|<>^\r\n]/
 const AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', copilot: 'GitHub Copilot' }
 const execFileAsync = promisify(execFile)
 
@@ -33,9 +34,13 @@ export function orcaLaunch(env = process.env, execPath = process.execPath, optio
   return { command, env: childEnv }
 }
 
-// Node cannot execFile a .cmd shim directly. Args are fixed flags and validated agent ids.
 async function execOrca(command, args, options) {
   if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(command)) {
+    for (const part of [command, ...args]) {
+      if (typeof part !== 'string' || UNSAFE_CMD_RE.test(part)) {
+        throw new Error(`Unsafe cmd.exe argument: '${String(part)}'`)
+      }
+    }
     const line = [command, ...args].map((part) => `"${part}"`).join(' ')
     const { stdout } = await execFileAsync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], {
       ...options,
@@ -93,6 +98,9 @@ export async function detectAgents(orca, options) {
 }
 
 export async function listAgentModels(agent, options) {
+  if (typeof agent !== 'string' || !AGENT_ID_RE.test(agent)) {
+    throw new Error(`Invalid agent id: '${String(agent)}'`)
+  }
   const args = ['agent', 'models', '--agent', agent]
   let result
   try {
