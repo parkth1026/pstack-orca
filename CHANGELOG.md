@@ -12,6 +12,7 @@ All notable changes to `pstack-orca` are documented in this file.
 - Six panel handlers in `main.mjs` (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), including async `agent-models` with normalized `efforts` arrays, async `agent installed` probing, updated `parkth1026-pstack.status` output, and status bar version reporting via `statusBar.update`.
 - Bilingual (Chinese / English) **Routing** and **Install** tabs in `ui/panel.tsx` with immediate serialized saves, per-role reset, and a one-click upstream preset.
 - Local on-demand `scripts/sync-upstream.mjs` with fail-closed `UPSTREAM_ANCHORS` (including a preset review reminder), role, and adapter coverage gates in `scripts/build-tree.mjs`, plus the project-local `.agents/skills/sync-upstream-pstack/SKILL.md` workflow.
+- Unified verification entry point `scripts/verify.mjs` (unit tests, pinned `build-tree --check`, changelog policy, Orca plugin checks, isolated CLI E2E, and user `config.json` SHA-256 immutability guard) and structural parity tests in `test/parity.test.mjs`.
 
 ### Changed
 - Replaced the stub/hash-bundle/lock installer and 7-step runtime control plane with pure Markdown direct placement and per-file SHA-256 ownership manifests in `~/.config/pstack-orca/config.json`.

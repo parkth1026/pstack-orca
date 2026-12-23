@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { LIST_ROLES, SINGLE_ROLES } from '../scripts/routing.mjs'
+import { checkChangelogPolicy, parseArgs, stepBuildTreeCheck } from '../scripts/verify.mjs'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const readText = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+const COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+
+const HANDLER_DOCS = [
+  'AGENTS.md',
+  'docs/reference.md',
+  'docs/reference.zh-CN.md',
+  '.agents/skills/verify-pstack-orca/SKILL.md',
+  '.agents/skills/verify-pstack-orca/features/plugin-ui.md',
+]
+
+const ROLE_DOCS = [
+  'README.md',
+  'README.zh-CN.md',
+  'AGENTS.md',
+  'docs/reference.md',
+  'docs/reference.zh-CN.md',
+  'docs/adr/0001-orca-agent-cli.md',
+  'adapter/orca.md',
+]
+
+const VERSION_FILES = [
+  ['docs/reference.md', /"pluginVersion":\s*"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)"/g],
+  ['docs/reference.zh-CN.md', /"pluginVersion":\s*"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)"/g],
+  ['.agents/skills/verify-pstack-orca/features/plugin-ui.md', /version:\s*"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)"/g],
+  ['ui/panel.check.ts', /version:\s*'(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)'/g],
+  ['ui/panel.test.tsx', /(?:version:\s*'|text:\s*'v)(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)'/g],
+]
+
+test('main.mjs registered panel handlers and exact count match all docs', () => {
+  const handlers = [...readText('main.mjs').matchAll(/orca\.panels\.handle\(\s*'([^']+)'/g)].map((m) => m[1]).sort()
+  assert.equal(handlers.length, 6)
+  const countRe = new RegExp(`(?:\\b${handlers.length}\\b|\\b${COUNT_WORDS[handlers.length]}\\b)\\s*(?:panel\\s+|个面板)?(?:handlers?|接口)`, 'i')
+  for (const rel of HANDLER_DOCS) {
+    const text = readText(rel)
+    assert.match(text, countRe, `${rel} must state exact handler count (${handlers.length})`)
+    for (const h of handlers) assert.ok(text.includes(`\`${h}\``), `${rel} missing handler \`${h}\``)
+  }
+})
+
+test('routing role keys match all English, Chinese, ADR, and adapter docs', () => {
+  const roles = [...SINGLE_ROLES, ...LIST_ROLES]
+  for (const rel of ROLE_DOCS) {
+    const text = readText(rel)
+    for (const role of roles) assert.ok(text.includes(`\`${role}\``), `${rel} missing role \`${role}\``)
+  }
+})
+
+test('adapter/orca.md matches tree copy byte-for-byte, stays <= 120 lines, and isolates Phase C judge fallback', () => {
+  const srcBytes = readFileSync(join(ROOT, 'adapter/orca.md'))
+  assert.equal(srcBytes.equals(readFileSync(join(ROOT, 'tree/skills/poteto-mode/orca.md'))), true)
+  const text = srcBytes.toString('utf8').replace(/\r\n/g, '\n')
+  assert.ok(text.split('\n').length <= 120, 'adapter/orca.md exceeds 120 lines')
+  assert.match(text, /Unavailable model\/CLI fallback:[\s\S]*For single roles \(`code`, `judgment`, `swarm`\)/)
+  assert.match(text, /List roles do not use this default fallback[\s\S]*`judge` follows Arena Phase C \(never falling back to a same-vendor default\)/)
+})
+
+test('orca-plugin.json version matches docs and UI fixtures without stale drift', () => {
+  const { version } = JSON.parse(readText('orca-plugin.json'))
+  for (const [rel, re] of VERSION_FILES) {
+    const matches = [...readText(rel).matchAll(re)].map((m) => m[1])
+    assert.ok(matches.length > 0, `${rel} has no version assertion`)
+    for (const found of matches) assert.equal(found, version, `${rel} has stale version ${found} (expected ${version})`)
+  }
+})
+
+test('checkChangelogPolicy enforces ## Unreleased by default and strict --release matching', () => {
+  const sample = '# Changelog\n\n## Unreleased\n\n## [0.7.0] - 2026-12-16\n'
+  const crlfSample = sample.replace(/\n/g, '\r\n')
+  assert.equal(checkChangelogPolicy({ changelogText: sample, pluginVersion: '0.7.0' }).ok, true)
+  assert.equal(checkChangelogPolicy({ changelogText: crlfSample, pluginVersion: '0.7.0' }).ok, true)
+  assert.equal(checkChangelogPolicy({ changelogText: '# Changelog\n\n## [0.7.0]\n', pluginVersion: '0.7.0' }).ok, false)
+  assert.equal(checkChangelogPolicy({ changelogText: sample, pluginVersion: '0.7.0', releaseVersion: '0.7.0' }).ok, true)
+  assert.equal(checkChangelogPolicy({ changelogText: crlfSample, pluginVersion: '0.7.0', releaseVersion: '0.7.0' }).ok, true)
+  assert.equal(checkChangelogPolicy({ changelogText: sample, pluginVersion: '0.7.0', releaseVersion: '0.8.0' }).ok, false)
+  assert.equal(checkChangelogPolicy({ changelogText: '# Changelog\n\n## Unreleased\n', pluginVersion: '0.8.0', releaseVersion: '0.8.0' }).ok, false)
+  assert.equal(checkChangelogPolicy({ changelogText: sample, pluginVersion: '0.7.0', releaseVersion: '' }).ok, false)
+  assert.equal(checkChangelogPolicy({ changelogText: sample, pluginVersion: '0.7.0', releaseVersion: 'bad' }).ok, false)
+})
+
+test('verify.mjs fails closed on unknown flags, positional args, and explicit missing --upstream', () => {
+  const verifyCli = join(ROOT, 'scripts', 'verify.mjs')
+  const badFlag = spawnSync(process.execPath, [verifyCli, '--releas=0.8.0', '--json'], { cwd: ROOT, encoding: 'utf8', windowsHide: true })
+  assert.equal(badFlag.status, 1)
+  assert.equal(JSON.parse(badFlag.stdout).ok, false)
+
+  const positional = spawnSync(process.execPath, [verifyCli, 'extra', '--json'], { cwd: ROOT, encoding: 'utf8', windowsHide: true })
+  assert.equal(positional.status, 1)
+  assert.equal(JSON.parse(positional.stdout).ok, false)
+
+  assert.equal(parseArgs(['--upstream', '/missing-upstream']).opts.upstream, '/missing-upstream')
+  assert.equal(parseArgs(['--upstream']).opts.upstream, '')
+
+  const missingPath = stepBuildTreeCheck(join(ROOT, '.definitely-missing-upstream'))
+  assert.equal(missingPath.status, 'fail')
+  assert.equal(missingPath.exitCode, 1)
+
+  const emptyPath = stepBuildTreeCheck('')
+  assert.equal(emptyPath.status, 'fail')
+  assert.equal(emptyPath.exitCode, 1)
+})

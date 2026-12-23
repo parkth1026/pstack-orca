@@ -5,6 +5,13 @@
 Run from the repository root with Node.js 22+ and Orca CLI:
 
 ```sh
+node scripts/verify.mjs
+node scripts/verify.mjs --json
+```
+
+Or run the individual checks directly:
+
+```sh
 node --test test/*.test.mjs
 orca plugin validate . --json
 orca plugin check . --json
