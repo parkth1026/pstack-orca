@@ -1,36 +1,31 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const SOURCE = process.argv[2] && !process.argv[2].startsWith('--') ? resolvePath(process.argv[2]) : undefined
-const CHECK = process.argv.includes('--check')
-
-const hasTeamKit = SOURCE && TEAM_KIT_SKILLS.every((name) =>
-  existsSync(join(SOURCE, 'cursor-team-kit', 'skills', name, 'SKILL.md'))
-)
-if (!SOURCE || !existsSync(join(SOURCE, 'pstack', 'skills')) || !hasTeamKit) {
-  console.error('Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> [--check]')
-  process.exit(1)
-}
-
-const PSTACK = join(SOURCE, 'pstack')
-const SKILLS = join(PSTACK, 'skills')
-const GUIDE = join(PSTACK, 'docs', 'guide')
-const AGENTS = join(PSTACK, 'agents')
-const OUT = join(ROOT, 'tree')
-const ADAPTER_SOURCE = join(ROOT, 'adapter', 'orca.md')
+const DEFAULT_OUT = join(ROOT, 'tree')
+const DEFAULT_ADAPTER = join(ROOT, 'adapter', 'orca.md')
 const GITHUB_PSTACK = 'https://github.com/cursor/plugins/blob/main/pstack'
 const GITHUB_REPO = 'https://github.com/parkth1026/pstack-orca/blob/main'
 const OMITTED_PREFIXES = ['docs/guide/images/', 'skills/statechart/scripts/test/']
 const FORBIDDEN_RE = /\b(?:check\.mjs|entry check|models\.mjs|plan-worker|start-worker|inspect-worker)\b/
+const CURSOR_MODEL_SLUG_RE = /\bclaude-(?:opus|sonnet|haiku|fable)-\d[\w-]*/
 const LINK_RE = /\]\(([^)\s]+)\)/g
 const ORCA_POINTER = 'In Orca, read [orca.md](../poteto-mode/orca.md) first; its tool, path, and dispatch mappings take precedence.'
 
-const CURSOR_TERMS = [
+export const UPSTREAM_ANCHORS = {
+  'pstack/skills/setup-pstack/SKILL.md': '9347e6a17d41c92fd9d57e689c63d81defbd63df18dbcd5e9858ab03de5994ea',
+  'pstack/skills/poteto-help/SKILL.md': '6fe8944414549949da1f4ae23935c7b238a24c54a35b77314ce30d1a40614412',
+  'pstack/agents/poteto-agent.md': '369065b46c217a5898cb1a400652c3399449252f4d5dbf8937eb8d4922d3cf6b',
+}
+
+export const EXPECTED_AGENTS = ['comment-sicko.md', 'poteto-agent.md']
+
+export const CURSOR_TERMS = [
   /`Task`|\bTask (tool|subagent|call)/,
   /AskQuestion/,
   /\btodo ?list\b/i,
@@ -58,6 +53,69 @@ const CURSOR_TERMS = [
   /Bugbot|Cursor [Aa]utomation|cursor\.(sh|com)\/automations|[Cc]loud [Aa]gent|built-in PR tool/,
 ]
 
+export const ADAPTER_COVERAGE_RULES = [
+  {
+    id: 'task-dispatch',
+    detect: /`Task`|\bTask (tool|subagent|call)/,
+    require: [/`Task`/, /orca orchestration worker-start/],
+  },
+  {
+    id: 'ask-todolist',
+    detect: /AskQuestion|\btodo ?list\b/i,
+    require: [/AskQuestion/, /todolist/i],
+  },
+  {
+    id: 'roles',
+    detect: /\b(?:poteto-agent|comment-sicko|generalPurpose)\b/,
+    require: [/poteto-agent/, /comment-sicko/, /generalPurpose/],
+  },
+  {
+    id: 'cloud-worktree',
+    detect: /environment: "cloud"|cloud_base_branch/,
+    require: [/environment: "cloud"/, /cloud_base_branch/, /--worktree new-child/],
+  },
+  {
+    id: 'resume-attachments',
+    detect: /\bresume\b.*subagent|`resume`|file_attachments/i,
+    require: [/`resume`/, /file_attachments/, /orca orchestration send/],
+  },
+  {
+    id: 'model-routing',
+    detect: /pstack-models\.mdc|inherit-parent/,
+    require: [/Settings > Agents/, /--model/, /config\.json/],
+  },
+  {
+    id: 'project-skills',
+    detect: /\.cursor\/skills/,
+    require: [/\.cursor\/skills/, /\.agents\/skills/],
+  },
+  {
+    id: 'transcripts',
+    detect: /agent-transcripts/,
+    require: [/agent-transcripts/, /orca orchestration worker-read/],
+  },
+  {
+    id: 'create-skill-deslop',
+    detect: /create-skill|\/deslop/,
+    require: [/create-skill/, /\/deslop/],
+  },
+  {
+    id: 'control-ui-cli',
+    detect: /control-ui|control-cli/,
+    require: [/control-ui/, /control-cli/],
+  },
+  {
+    id: 'loop',
+    detect: /`\/loop`/,
+    require: [/`\/loop`/],
+  },
+  {
+    id: 'automations-bugbot',
+    detect: /Bugbot|Cursor [Aa]utomation|cursor\.(sh|com)\/automations|[Cc]loud [Aa]gent|built-in PR tool/,
+    require: [/Cursor Automations/, /Bugbot/],
+  },
+]
+
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
     if (name === '.DS_Store' || name === 'node_modules') return []
@@ -68,6 +126,30 @@ function walk(dir) {
 
 function toPosix(p) {
   return p.split('\\').join('/')
+}
+
+export function sha256Normalized(text) {
+  return createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex')
+}
+
+export function readPinnedVersion(treeDir = DEFAULT_OUT) {
+  const versionPath = join(treeDir, 'VERSION')
+  if (!existsSync(versionPath)) return null
+  const lines = readFileSync(versionPath, 'utf8').replace(/\r\n/g, '\n').trim().split('\n')
+  const versionMatch = lines[0]?.match(/^pstack\s+(\S+)$/)
+  const commitMatch = lines[1]?.match(/^cursor\/plugins\s+([0-9a-f]+)$/i)
+  return {
+    version: versionMatch ? versionMatch[1] : null,
+    commit: commitMatch ? commitMatch[1] : null,
+  }
+}
+
+export function hasValidSourceLayout(source) {
+  return Boolean(
+    source &&
+    existsSync(join(source, 'pstack', 'skills')) &&
+    TEAM_KIT_SKILLS.every((name) => existsSync(join(source, 'cursor-team-kit', 'skills', name, 'SKILL.md')))
+  )
 }
 
 function sanitizePotetoAgent(text) {
@@ -142,7 +224,7 @@ function rewriteGuideLinks(text) {
   })
 }
 
-function rewritePotetoHelp(text) {
+function rewritePotetoHelp(text, renderProblems) {
   let out = text.replace(/\r\n/g, '\n')
   out = out.replace(
     /https:\/\/github\.com\/cursor\/plugins\/blob\/main\/pstack\//g,
@@ -154,7 +236,8 @@ function rewritePotetoHelp(text) {
   )
   const setupRe = /^## Get set up\n[\s\S]*?(?=^## Start a task with )/m
   if (!setupRe.test(out)) {
-    throw new Error('Could not locate "## Get set up" section in upstream poteto-help/SKILL.md')
+    renderProblems.push('Could not locate "## Get set up" section in upstream poteto-help/SKILL.md')
+    return out
   }
   out = out.replace(
     setupRe,
@@ -193,28 +276,29 @@ function usesCursorMechanisms(skillDir) {
   return false
 }
 
-function render() {
-  const adapterText = readFileSync(ADAPTER_SOURCE, 'utf8').replace(/\r\n/g, '\n')
-  const adapterLines = adapterText.split('\n').length
-  if (adapterLines > 120) {
-    throw new Error(`adapter/orca.md exceeds 120 lines (${adapterLines})`)
-  }
-  if (FORBIDDEN_RE.test(adapterText)) {
-    throw new Error('adapter/orca.md contains forbidden legacy control-plane reference')
-  }
+export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
+  const resolvedSource = resolvePath(source)
+  const pstackDir = join(resolvedSource, 'pstack')
+  const skillsDir = join(pstackDir, 'skills')
+  const guideDir = join(pstackDir, 'docs', 'guide')
+  const agentsDir = join(pstackDir, 'agents')
+  const adapterText = readFileSync(adapterPath, 'utf8').replace(/\r\n/g, '\n')
+  const renderProblems = []
 
   const files = new Map()
-  const skills = readdirSync(SKILLS).filter((name) => existsSync(join(SKILLS, name, 'SKILL.md')))
-  const cursorSkills = new Set(skills.filter((name) => usesCursorMechanisms(join(SKILLS, name))))
+  const skills = readdirSync(skillsDir).filter((name) => existsSync(join(skillsDir, name, 'SKILL.md')))
+  const cursorSkills = new Set(skills.filter((name) => usesCursorMechanisms(join(skillsDir, name))))
+  const upstreamSkillChunks = []
 
-  for (const full of walk(SKILLS)) {
-    const relPath = toPosix(relative(PSTACK, full))
+  for (const full of walk(skillsDir)) {
+    const relPath = toPosix(relative(pstackDir, full))
     if (OMITTED_PREFIXES.some((prefix) => relPath.startsWith(prefix))) continue
     let bytes = readFileSync(full)
+    if (full.endsWith('.md')) upstreamSkillChunks.push(bytes.toString('utf8'))
     if (relPath === 'skills/setup-pstack/SKILL.md') {
       bytes = Buffer.from(buildSetupPstackSkill())
     } else if (relPath === 'skills/poteto-help/SKILL.md') {
-      bytes = Buffer.from(injectOrcaPointer(rewritePotetoHelp(bytes.toString('utf8'))))
+      bytes = Buffer.from(injectOrcaPointer(rewritePotetoHelp(bytes.toString('utf8'), renderProblems)))
     } else if (relPath.endsWith('/SKILL.md')) {
       const skillName = relPath.split('/')[1]
       if (cursorSkills.has(skillName)) {
@@ -225,41 +309,146 @@ function render() {
   }
 
   for (const name of TEAM_KIT_SKILLS) {
-    const dir = join(SOURCE, 'cursor-team-kit', 'skills', name)
+    const dir = join(resolvedSource, 'cursor-team-kit', 'skills', name)
     for (const full of walk(dir)) {
       files.set(`skills/${name}/${toPosix(relative(dir, full))}`, readFileSync(full))
     }
   }
 
-  for (const full of walk(GUIDE)) {
-    const relPath = toPosix(relative(PSTACK, full))
-    if (OMITTED_PREFIXES.some((prefix) => relPath.startsWith(prefix))) continue
-    const fileName = toPosix(relative(GUIDE, full))
-    const raw = readFileSync(full, 'utf8')
-    files.set(`skills/poteto-help/references/guide/${fileName}`, Buffer.from(rewriteGuideLinks(raw)))
+  if (existsSync(guideDir)) {
+    for (const full of walk(guideDir)) {
+      const relPath = toPosix(relative(pstackDir, full))
+      if (OMITTED_PREFIXES.some((prefix) => relPath.startsWith(prefix))) continue
+      const fileName = toPosix(relative(guideDir, full))
+      const raw = readFileSync(full, 'utf8')
+      files.set(`skills/poteto-help/references/guide/${fileName}`, Buffer.from(rewriteGuideLinks(raw)))
+    }
   }
 
-  const rawPotetoAgent = readFileSync(join(AGENTS, 'poteto-agent.md'), 'utf8')
-  const cleanPotetoAgent = sanitizePotetoAgent(rawPotetoAgent)
-  const rawCommentSicko = readFileSync(join(AGENTS, 'comment-sicko.md'), 'utf8').replace(/\r\n/g, '\n')
-
-  files.set('agents/poteto-agent.md', Buffer.from(cleanPotetoAgent))
-  files.set('agents/comment-sicko.md', Buffer.from(rawCommentSicko))
-  files.set('skills/poteto-mode/poteto-agent.md', Buffer.from(cleanPotetoAgent))
-  files.set('skills/poteto-mode/comment-sicko.md', Buffer.from(rawCommentSicko))
+  const potetoAgentPath = join(agentsDir, 'poteto-agent.md')
+  if (existsSync(potetoAgentPath)) {
+    const cleanPotetoAgent = sanitizePotetoAgent(readFileSync(potetoAgentPath, 'utf8'))
+    files.set('agents/poteto-agent.md', Buffer.from(cleanPotetoAgent))
+    files.set('skills/poteto-mode/poteto-agent.md', Buffer.from(cleanPotetoAgent))
+  }
+  const commentSickoPath = join(agentsDir, 'comment-sicko.md')
+  if (existsSync(commentSickoPath)) {
+    const rawCommentSicko = readFileSync(commentSickoPath, 'utf8').replace(/\r\n/g, '\n')
+    files.set('agents/comment-sicko.md', Buffer.from(rawCommentSicko))
+    files.set('skills/poteto-mode/comment-sicko.md', Buffer.from(rawCommentSicko))
+  }
   files.set('skills/poteto-mode/orca.md', Buffer.from(adapterText))
 
-  const version = JSON.parse(readFileSync(join(PSTACK, 'plugin.json'), 'utf8')).version
-  const commit = execFileSync('git', ['-C', SOURCE, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  const version = JSON.parse(readFileSync(join(pstackDir, 'plugin.json'), 'utf8')).version
+  const commit = execFileSync('git', ['-C', resolvedSource, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   files.set('VERSION', Buffer.from(`pstack ${version}\ncursor/plugins ${commit}\n`))
-  files.set('LICENSE', readFileSync(join(PSTACK, 'LICENSE')))
-  files.set('LICENSE.cursor-team-kit', readFileSync(join(SOURCE, 'cursor-team-kit', 'LICENSE')))
+  files.set('LICENSE', readFileSync(join(pstackDir, 'LICENSE')))
+  files.set('LICENSE.cursor-team-kit', readFileSync(join(resolvedSource, 'cursor-team-kit', 'LICENSE')))
 
-  return { files, skillCount: skills.length + TEAM_KIT_SKILLS.length, cursorSkillCount: cursorSkills.size }
+  return {
+    files,
+    skillCount: skills.length + TEAM_KIT_SKILLS.length,
+    cursorSkillCount: cursorSkills.size,
+    version,
+    commit,
+    adapterText,
+    upstreamSkillMarkdown: upstreamSkillChunks.join('\n'),
+    renderProblems,
+  }
 }
 
-function validate(files) {
-  const problems = []
+function validatePotetoAgentOutput(files, relPath, problems) {
+  const bytes = files.get(relPath)
+  if (!bytes) {
+    problems.push(`Missing sanitized agent file in tree/${relPath}`)
+    return
+  }
+  const text = bytes.toString('utf8').replace(/\r\n/g, '\n')
+  const match = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  if (!match) {
+    problems.push(`Invalid YAML frontmatter in tree/${relPath}`)
+    return
+  }
+  const [, fm, body] = match
+  if (/^model:/m.test(fm)) problems.push(`Sanitized tree/${relPath} frontmatter still contains model:`)
+  if (/^is_background:/m.test(fm)) problems.push(`Sanitized tree/${relPath} frontmatter still contains is_background:`)
+  if (body.includes('~/.cursor/plugins/')) problems.push(`Sanitized tree/${relPath} body still references ~/.cursor/plugins/`)
+  if (CURSOR_MODEL_SLUG_RE.test(body)) problems.push(`Sanitized tree/${relPath} body still contains Cursor model slug`)
+}
+
+export function validate(files, { source, adapterText, oldCommit, upstreamSkillMarkdown, renderProblems = [], anchors = UPSTREAM_ANCHORS } = {}) {
+  const problems = [...renderProblems]
+  const resolvedAdapter = (adapterText ?? files.get('skills/poteto-mode/orca.md')?.toString('utf8') ?? '').replace(/\r\n/g, '\n')
+  const adapterLines = resolvedAdapter.split('\n').length
+  if (adapterLines > 120) {
+    problems.push(`adapter/orca.md exceeds 120 lines (${adapterLines})`)
+  }
+  if (FORBIDDEN_RE.test(resolvedAdapter)) {
+    problems.push('adapter/orca.md contains forbidden legacy control-plane reference')
+  }
+
+  if (source) {
+    const resolvedSource = resolvePath(source)
+    const diffBase = oldCommit || '<pinned-commit>'
+    for (const [relPath, expectedHash] of Object.entries(anchors)) {
+      const fullPath = join(resolvedSource, relPath)
+      if (!existsSync(fullPath)) {
+        problems.push(`Upstream anchor missing: ${relPath} (expected ${expectedHash})`)
+        continue
+      }
+      const actualHash = sha256Normalized(readFileSync(fullPath, 'utf8'))
+      if (actualHash !== expectedHash) {
+        problems.push(
+          `Upstream anchor drifted: ${relPath} (expected ${expectedHash}, actual ${actualHash}). Inspect with: git -C ${toPosix(resolvedSource)} diff ${diffBase}..HEAD -- ${relPath}`
+        )
+      }
+    }
+
+    const agentsDir = join(resolvedSource, 'pstack', 'agents')
+    if (!existsSync(agentsDir)) {
+      problems.push('Missing upstream directory pstack/agents/')
+    } else {
+      const actualAgents = readdirSync(agentsDir).filter((n) => n !== '.DS_Store').sort()
+      for (const name of actualAgents) {
+        if (!EXPECTED_AGENTS.includes(name)) {
+          problems.push(`Unexpected upstream agent in pstack/agents/: ${name}`)
+        }
+      }
+      for (const name of EXPECTED_AGENTS) {
+        if (!actualAgents.includes(name)) {
+          problems.push(`Missing expected upstream agent in pstack/agents/: ${name}`)
+        }
+      }
+    }
+  }
+
+  validatePotetoAgentOutput(files, 'agents/poteto-agent.md', problems)
+  validatePotetoAgentOutput(files, 'skills/poteto-mode/poteto-agent.md', problems)
+
+  let skillCorpus = upstreamSkillMarkdown
+  if (skillCorpus === undefined) {
+    if (source && existsSync(join(source, 'pstack', 'skills'))) {
+      skillCorpus = walk(join(source, 'pstack', 'skills'))
+        .filter((p) => p.endsWith('.md'))
+        .map((p) => readFileSync(p, 'utf8'))
+        .join('\n')
+    } else {
+      skillCorpus = [...files.entries()]
+        .filter(([relPath]) => relPath.startsWith('skills/') && relPath.endsWith('.md') && relPath !== 'skills/poteto-mode/orca.md')
+        .map(([, bytes]) => bytes.toString('utf8'))
+        .join('\n')
+    }
+  }
+
+  for (const rule of ADAPTER_COVERAGE_RULES) {
+    if (!rule.detect.test(skillCorpus)) continue
+    for (const pattern of rule.require) {
+      if (!pattern.test(resolvedAdapter)) {
+        problems.push(`Missing adapter/orca.md mapping for Cursor mechanism "${rule.id}": expected ${pattern}`)
+      }
+    }
+  }
+
   for (const [relPath, bytes] of files) {
     if (!relPath.startsWith('skills/') || !relPath.endsWith('.md')) continue
     const text = bytes.toString('utf8')
@@ -289,36 +478,100 @@ function validate(files) {
   return problems
 }
 
-const { files, skillCount, cursorSkillCount } = render()
-const problems = validate(files)
-if (problems.length > 0) {
-  for (const p of problems) console.error(`FAIL ${p}`)
-  process.exit(1)
-}
-
-if (CHECK) {
-  const onDisk = new Map(
-    existsSync(OUT) ? walk(OUT).map((p) => [toPosix(relative(OUT, p)), readFileSync(p)]) : []
-  )
-  const drifted = [...new Set([...files.keys(), ...onDisk.keys()])]
-    .sort()
-    .filter((key) => {
-      const want = files.get(key)
-      const have = onDisk.get(key)
-      return !want || !have || !want.equals(have)
-    })
-  if (drifted.length > 0) {
-    for (const key of drifted.slice(0, 20)) console.error(`tree/${key}`)
-    console.error('tree/ is out of date. Run scripts/build-tree.mjs and commit the result.')
-    process.exit(1)
+export function buildTree({ source, outDir = DEFAULT_OUT, adapterPath = DEFAULT_ADAPTER, check = false, dryRun = false, anchors = UPSTREAM_ANCHORS }) {
+  const resolvedSource = source ? resolvePath(source) : undefined
+  if (!hasValidSourceLayout(resolvedSource)) {
+    return {
+      ok: false,
+      code: 'invalid_source',
+      problems: ['Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> [--check] [--dry-run]'],
+    }
   }
-  console.log('tree/ is up to date.')
-} else {
-  rmSync(OUT, { recursive: true, force: true })
-  for (const [relPath, bytes] of files) {
-    const dest = join(OUT, relPath)
+
+  const pinned = readPinnedVersion(outDir)
+  const rendered = render({ source: resolvedSource, adapterPath })
+  const problems = validate(rendered.files, {
+    source: resolvedSource,
+    adapterText: rendered.adapterText,
+    oldCommit: pinned?.commit,
+    upstreamSkillMarkdown: rendered.upstreamSkillMarkdown,
+    renderProblems: rendered.renderProblems,
+    anchors,
+  })
+  if (problems.length > 0) {
+    return { ok: false, code: 'validation_failed', problems, version: rendered.version, commit: rendered.commit }
+  }
+
+  if (dryRun) {
+    return {
+      ok: true,
+      dryRun: true,
+      skillCount: rendered.skillCount,
+      cursorSkillCount: rendered.cursorSkillCount,
+      fileCount: rendered.files.size,
+      version: rendered.version,
+      commit: rendered.commit,
+    }
+  }
+
+  if (check) {
+    const onDisk = new Map(
+      existsSync(outDir) ? walk(outDir).map((p) => [toPosix(relative(outDir, p)), readFileSync(p)]) : []
+    )
+    const drifted = [...new Set([...rendered.files.keys(), ...onDisk.keys()])]
+      .sort()
+      .filter((key) => {
+        const want = rendered.files.get(key)
+        const have = onDisk.get(key)
+        return !want || !have || !want.equals(have)
+      })
+    if (drifted.length > 0) {
+      return { ok: false, code: 'tree_drifted', drifted, version: rendered.version, commit: rendered.commit }
+    }
+    return { ok: true, check: true, version: rendered.version, commit: rendered.commit }
+  }
+
+  rmSync(outDir, { recursive: true, force: true })
+  for (const [relPath, bytes] of rendered.files) {
+    const dest = join(outDir, relPath)
     mkdirSync(dirname(dest), { recursive: true })
     writeFileSync(dest, bytes)
   }
-  console.log(`Built tree/: ${skillCount} skills (${cursorSkillCount} Cursor-dependent with orca.md pointer), ${files.size} files`)
+  return {
+    ok: true,
+    skillCount: rendered.skillCount,
+    cursorSkillCount: rendered.cursorSkillCount,
+    fileCount: rendered.files.size,
+    version: rendered.version,
+    commit: rendered.commit,
+  }
+}
+
+function runCli(argv) {
+  const source = argv[0] && !argv[0].startsWith('--') ? argv[0] : undefined
+  const check = argv.includes('--check')
+  const dryRun = argv.includes('--dry-run')
+  const res = buildTree({ source, check, dryRun })
+  if (!res.ok) {
+    if (res.code === 'invalid_source') {
+      console.error(res.problems[0])
+    } else if (res.code === 'tree_drifted') {
+      for (const key of res.drifted.slice(0, 20)) console.error(`tree/${key}`)
+      console.error('tree/ is out of date. Run scripts/build-tree.mjs and commit the result.')
+    } else {
+      for (const p of res.problems) console.error(`FAIL ${p}`)
+    }
+    process.exit(1)
+  }
+  if (dryRun) {
+    console.log(`Dry-run OK: ${res.skillCount} skills (${res.cursorSkillCount} Cursor-dependent with orca.md pointer), ${res.fileCount} files`)
+  } else if (check) {
+    console.log('tree/ is up to date.')
+  } else {
+    console.log(`Built tree/: ${res.skillCount} skills (${res.cursorSkillCount} Cursor-dependent with orca.md pointer), ${res.fileCount} files`)
+  }
+}
+
+if (process.argv[1] && resolvePath(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  runCli(process.argv.slice(2))
 }

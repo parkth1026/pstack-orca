@@ -14,7 +14,16 @@ orca plugin release-entry . --json
 
 ## Rebuild the upstream tree
 
-Pin `cursor/plugins` outside this repository at the commit listed in [tree/VERSION](./tree/VERSION):
+Upstream `cursor/plugins` updates run on demand locally with fail-closed drift checks:
+
+```sh
+node scripts/sync-upstream.mjs --dry-run
+node scripts/sync-upstream.mjs
+```
+
+`scripts/sync-upstream.mjs` fetches `cursor/plugins`, compares `HEAD` against [tree/VERSION](./tree/VERSION), and runs [scripts/build-tree.mjs](./scripts/build-tree.mjs) with fail-closed anchor (`UPSTREAM_ANCHORS`), role (`EXPECTED_AGENTS`), and adapter coverage (`ADAPTER_COVERAGE_RULES`) checks. See [.agents/skills/sync-upstream-pstack/SKILL.md](./.agents/skills/sync-upstream-pstack/SKILL.md) for gate resolution and local host installation.
+
+To inspect or rebuild manually against a pinned checkout outside this repository at the commit listed in [tree/VERSION](./tree/VERSION):
 
 ```sh
 git clone -c core.autocrlf=false https://github.com/cursor/plugins ../cursor-plugins
