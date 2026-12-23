@@ -12,19 +12,21 @@ Read role routing from `~/.config/pstack-orca/config.json`:
 { "routing": { "worker": "current", "reviewers": [], "judge": "auto" } }
 ```
 
-- `worker`: `"current"` (this session's CLI) or an Orca agent ID.
-- `reviewers`: explicit agent ID list, or `[]` to pick the other installed first-class CLIs (`claude`, `codex`, `antigravity`).
+- `worker`: `"current"` (spawn a fresh Orca worker or native `poteto-agent` subagent on this session's CLI; never substitute lead-session edits) or an Orca agent ID.
+- `reviewers`: explicit agent ID list, or `[]` to pick the other installed first-class CLIs (`claude`, `codex`, `antigravity`). If an installed reviewer must be skipped (e.g. quota limit), state why explicitly in the reply.
 - `judge`: `"auto"` (cross-vendor check below) or an explicit agent ID.
 
 Omit `--model` and `--effort` on routine `worker-start` calls so Orca **Settings > Agents** defaults apply. Pass `--model` or `--effort` only when the user explicitly requests them for the current turn; never edit `config.json` or Orca settings.
 
 ## Dispatching Work and Injecting Roles
 
-Keep read-only lookups on your own native subagent tool (using native roles under `~/.codex/agents/`, `~/.gemini/config/agents/`, or `~/.claude/agents/` when installed). Use Orca workers for cross-CLI work, edits, reviews, and Arena candidates:
+The lead session owns planning, delegation, review, and verification. Keep read-only lookups on your own native subagent tool (using native roles under `~/.codex/agents/`, `~/.gemini/config/agents/`, or `~/.claude/agents/` when installed). Delegate implementation edits in `feature`, `refactoring`, `bug-fix`, and multi-file `autonomous-run` tasks to `poteto-agent` (via `orca orchestration worker-start`, or a native `poteto-agent` subagent when `worker` is `"current"` and work stays on the current CLI); never silently write repo code directly in the lead session. If delegation cannot start, report why and stop that step. Use Orca workers for cross-CLI work, edits, reviews, and Arena candidates:
 
 ```sh
 orca orchestration worker-start --environment local --agent <cli> --worktree <current|new-child> --task-title "<slug>" --spec-file <abs-path> --json
 ```
+
+Use `--worktree current` for single-owner serial edits or narrow reads; use `--worktree new-child` for parallel writers, Arena candidates, or isolated verification; never use `--worktree new-top-level`.
 
 Write `<abs-path>` with this unified template (line 1 is mandatory):
 
@@ -57,6 +59,7 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` → Anthropic;
 2. **Read-only reviewers and judges**: Orca workers are not sandboxed read-only. State `Do not edit, create, or delete files.` in `--spec-file` and run `git status` after `worker_done`. Report any unexpected changes.
 3. **Multi-worker fan-out**: Call `orca orchestration run-create --environment local --objective "<goal>"` first, launch independent workers (up to 4 at once), and end your turn (never poll or sleep). When inspecting exact commands or output beyond the summary, run `orca orchestration worker-read --dispatch <dispatchId> --source auto`.
 4. **Worktree cleanup and failed starts**: Remove child worktrees you created with `orca worktree rm --worktree "id:<repoId>::<path>" --delete-branch`. If `worker-start` fails or stalls before launch, clean it up with `orca orchestration worker-release` per `orca skills get orchestration`.
+5. **Pre-commit and reply gates**: Before `git commit` or final review, run `deslop` and spawn `comment-sicko` (native subagent or Orca worker) on the diff. In the final reply, name each leaf `principle-*` skill you read that changed a decision.
 
 ## Tool and Non-Dispatch Mappings
 

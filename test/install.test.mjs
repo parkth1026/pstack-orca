@@ -285,3 +285,19 @@ test('byte-identical case-alias file is not adopted and stays skipped as existin
   assert.equal(existsSync(upperFile), true)
   assert.deepEqual(readFileSync(upperFile), desiredBytes)
 })
+
+test('synced orca.md enforces lead-delegation redline and pre-commit gates within 120 lines', (t) => {
+  const home = makeTempHome(t)
+  assert.equal(syncHosts({ home, hosts: ['codex', 'antigravity', 'claude'] }).ok, true)
+
+  for (const rel of [
+    join(home, '.agents', 'skills', 'poteto-mode', 'orca.md'),
+    join(home, '.claude', 'skills', 'poteto-mode', 'orca.md'),
+  ]) {
+    const text = readFileSync(rel, 'utf8')
+    assert.ok(text.split(/\r?\n/).length <= 120)
+    assert.match(text, /never substitute lead-session edits/i)
+    assert.match(text, /Delegate implementation edits[\s\S]*poteto-agent/i)
+    assert.match(text, /Before `git commit` or final review, run `deslop` and spawn `comment-sicko`/i)
+  }
+})
