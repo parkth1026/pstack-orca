@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import {
   autoResyncIfNeeded,
   cleanupLegacy,
@@ -13,6 +15,15 @@ import {
   statusReport,
   syncHosts,
 } from '../scripts/install.mjs'
+
+const INSTALL_CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'install.mjs')
+
+function runInstallCli(home, ...args) {
+  return spawnSync(process.execPath, [INSTALL_CLI, ...args, '--home', home], {
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+}
 
 function makeTempHome(t) {
   const dir = mkdtempSync(join(tmpdir(), 'pstack-install-test-'))
@@ -31,13 +42,30 @@ function walkFiles(dir) {
   return out
 }
 
-test('status is strictly read-only on an empty home', (t) => {
+test('status is strictly read-only on an empty home and normalizes agents', (t) => {
   const home = makeTempHome(t)
   const res = statusReport({ home, availableAgents: ['claude', 'codex', 'antigravity'] })
   assert.equal(res.ok, true)
+  assert.equal(typeof res.version, 'string')
+  assert.deepEqual(res.agents, [
+    { id: 'claude', name: 'Claude' },
+    { id: 'codex', name: 'Codex' },
+    { id: 'antigravity', name: 'Antigravity' },
+  ])
   assert.equal(res.legacy.detected, false)
-  assert.deepEqual(res.routing, { worker: 'current', reviewers: [], judge: 'auto' })
+  assert.deepEqual(res.routing, {})
+  assert.equal(res.routingError, undefined)
   assert.equal(existsSync(join(home, '.config', 'pstack-orca', 'config.json')), false)
+
+  const emptyAgents = statusReport({ home, agents: [] })
+  assert.equal(emptyAgents.ok, true)
+  assert.deepEqual(emptyAgents.agents, [])
+
+  const customAgents = statusReport({ home, agents: [{ id: 'codex', name: 'Codex' }, { id: 'omp' }] })
+  assert.deepEqual(customAgents.agents, [
+    { id: 'codex', name: 'Codex' },
+    { id: 'omp', name: 'omp' },
+  ])
 })
 
 test('clean sync writes 57 openai.yaml files, listed entry frontmatter, poteto-help index, and sanitized roles', (t) => {
@@ -180,12 +208,132 @@ test('legacy directories and markers block sync until confirmed cleanup', (t) =>
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
 })
 
-test('saveRouting validates agent IDs and rejects forbidden model fields', (t) => {
+test('saveRouting validates sparse and legacy inputs, preserves key order, and rejects mixed or invalid arguments', (t) => {
   const home = makeTempHome(t)
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+
   assert.equal(saveRouting({ home, worker: '../bad', reviewers: [], judge: 'auto' }).code, 'invalid_config')
   assert.equal(saveRouting({ home, worker: 'current', reviewers: ['Bad_ID'], judge: 'auto' }).code, 'invalid_config')
-  assert.equal(saveRouting({ home, worker: 'current', reviewers: ['claude'], judge: 'auto' }).ok, true)
+  assert.equal(saveRouting({ home, routing: { code: { agent: 'claude', effort: 'high' } } }).code, 'invalid_config')
+  assert.equal(saveRouting({ home, routing: {}, worker: 'codex' }).code, 'invalid_config')
+  assert.equal(existsSync(configPath), false)
+
+  const legacySaved = saveRouting({ home, worker: 'current', reviewers: ['claude'], judge: 'auto' })
+  assert.equal(legacySaved.ok, true)
+  assert.deepEqual(legacySaved.routing, { reviewers: [{ agent: 'claude' }] })
+
+  const sparse = {
+    code: { agent: 'claude', model: 'opus' },
+    reviewers: [
+      { agent: 'claude', model: 'fable', effort: 'high' },
+      { agent: 'claude', model: 'opus', effort: 'high' },
+    ],
+  }
+  const saved = saveRouting({ home, routing: sparse })
+  assert.equal(saved.ok, true)
+  assert.deepEqual(saved.routing, sparse)
+
+  const disk = JSON.parse(readFileSync(configPath, 'utf8'))
+  assert.deepEqual(disk.routing, sparse)
+  assert.deepEqual(Object.keys(disk), ['version', 'pluginVersion', 'routing', 'installed'])
+
   assert.equal(syncHosts({ home, hosts: ['unknown'] }).code, 'invalid_hosts')
+})
+
+test('hand-broken routing runs as default, reports routingError, survives sync/remove/autoResync, and clears on saveRouting', (t) => {
+  const home = makeTempHome(t)
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const broken = { code: { agent: 'claude' }, reviewer: [{ agent: 'codex' }] }
+
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+  const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
+  cfg.routing = broken
+  cfg.pluginVersion = '0.9.0'
+  writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
+
+  const st = statusReport({ home })
+  assert.equal(st.ok, true)
+  assert.deepEqual(st.routing, {})
+  assert.match(st.routingError, /reviewer/)
+
+  const resync = autoResyncIfNeeded({ home })
+  assert.equal(resync.ok, true)
+  assert.equal(resync.autoResynced, true)
+  assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')).routing, broken)
+
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+  assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')).routing, broken)
+
+  assert.equal(removeHosts({ home, hosts: ['codex'] }).ok, true)
+  assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')).routing, broken)
+
+  assert.equal(saveRouting({ home, routing: { code: { agent: 'claude' } } }).ok, true)
+  assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')).routing, { code: { agent: 'claude' } })
+  assert.equal(statusReport({ home }).routingError, undefined)
+})
+
+test('malformed JSON in config.json returns invalid_config across all operations without overwriting disk', (t) => {
+  const home = makeTempHome(t)
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const raw = '{ "version": 1, "routing": { bad json '
+  mkdirSync(dirname(configPath), { recursive: true })
+  writeFileSync(configPath, raw, 'utf8')
+
+  for (const res of [
+    statusReport({ home }),
+    syncHosts({ home, hosts: ['claude'] }),
+    removeHosts({ home, hosts: ['claude'] }),
+    saveRouting({ home, routing: {} }),
+    autoResyncIfNeeded({ home }),
+  ]) {
+    assert.equal(res.ok, false)
+    assert.equal(res.code, 'invalid_config')
+    assert.equal(readFileSync(configPath, 'utf8'), raw)
+  }
+})
+
+test('CLI save-routing supports --routing-file, --reset, legacy flags, rejects mixed flags, and formats human output', (t) => {
+  const home = makeTempHome(t)
+  const routingFile = join(home, 'routing.json')
+  writeFileSync(
+    routingFile,
+    JSON.stringify({
+      code: { agent: 'claude', model: 'opus' },
+      reviewers: [
+        { agent: 'claude', model: 'fable', effort: 'high' },
+        { agent: 'codex' },
+      ],
+    }),
+    'utf8'
+  )
+
+  const fromFile = runInstallCli(home, 'save-routing', '--routing-file', routingFile)
+  assert.equal(fromFile.status, 0, fromFile.stderr)
+  assert.match(fromFile.stdout, /Saved routing: code=claude\/opus \| reviewers=claude\/fable\/high,codex \| others default/)
+
+  const mixed = runInstallCli(home, 'save-routing', '--routing-file', routingFile, '--worker', 'codex')
+  assert.equal(mixed.status, 1)
+  assert.match(mixed.stderr, /ERROR \[invalid_config\]/)
+
+  const mixedReset = runInstallCli(home, 'save-routing', '--reset', '--judge', 'auto')
+  assert.equal(mixedReset.status, 1)
+  assert.match(mixedReset.stderr, /ERROR \[invalid_config\]/)
+
+  const legacyRes = runInstallCli(home, 'save-routing', '--worker', 'codex', '--reviewers', 'claude,antigravity', '--judge', 'auto')
+  assert.equal(legacyRes.status, 0, legacyRes.stderr)
+  assert.match(legacyRes.stdout, /Saved routing: code=codex \| judgment=codex \| swarm=codex \| reviewers=claude,antigravity \| others default/)
+
+  const resetRes = runInstallCli(home, 'save-routing', '--reset')
+  assert.equal(resetRes.status, 0, resetRes.stderr)
+  assert.match(resetRes.stdout, /Saved routing: all default/)
+
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
+  cfg.routing = { reviewer: [{ agent: 'codex' }] }
+  writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
+  const brokenHuman = runInstallCli(home, 'status')
+  assert.equal(brokenHuman.status, 0)
+  assert.match(brokenHuman.stdout, /Routing:\s+all default \(ignored invalid routing: .*reviewer.*\)/)
 })
 
 test('autoResyncIfNeeded is idempotent and updates drifted unmodified files', (t) => {

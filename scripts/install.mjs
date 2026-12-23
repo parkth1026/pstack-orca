@@ -4,12 +4,13 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DEFAULT_ROUTING, FIRST_CLASS_HOSTS, validateRouting } from './routing.mjs'
+import { DEFAULT_ROUTING, FIRST_CLASS_HOSTS, formatRoutingSummary, validateRouting } from './routing.mjs'
 
 export { FIRST_CLASS_HOSTS }
 export const LISTED_SKILLS = ['poteto-mode', 'interrogate', 'poteto-help']
 export const LEGACY_MARKERS = ['.parkth1026-pstack-orca.json', '.pstack-orca.json']
 const ROLE_NAMES = ['poteto-agent', 'comment-sicko']
+const KNOWN_AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
 const LEGACY_SCAN_ROOTS = ['.agents', '.codex', '.claude', '.gemini/antigravity-cli', '.gemini/config', '.omp/agent', '.zcode']
 const MAX_DESCRIPTION = 1024
 const CASE_INSENSITIVE = process.platform === 'win32' || process.platform === 'darwin'
@@ -126,21 +127,87 @@ export function writeFileAtomic(filePath, content, stopRoot = dirname(filePath))
   }
 }
 
-function readConfig(configPath) {
-  const st = lstatOrNull(configPath)
-  if (!st || !st.isFile()) return null
-  const parsed = JSON.parse(readFileSync(configPath, 'utf8'))
-  if (!parsed || typeof parsed !== 'object') return null
+function emptyConfig() {
   return {
     version: 1,
-    pluginVersion: typeof parsed.pluginVersion === 'string' ? parsed.pluginVersion : PLUGIN_VERSION,
-    routing: validateRouting(parsed.routing).ok ? parsed.routing : { ...DEFAULT_ROUTING },
-    installed: parsed.installed && typeof parsed.installed === 'object' ? parsed.installed : {},
+    pluginVersion: PLUGIN_VERSION,
+    routing: { ...DEFAULT_ROUTING },
+    installed: {},
+    hasBrokenRouting: false,
+    rawBrokenRouting: undefined,
+    routingError: undefined,
+  }
+}
+
+function readConfig(configPath) {
+  const st = lstatOrNull(configPath)
+  if (!st) return { ok: true, config: null }
+  if (!st.isFile()) {
+    return { ok: false, code: 'invalid_config', message: `Config path is not a regular file: ${toPosix(configPath)}` }
+  }
+  let parsed
+  try {
+    parsed = JSON.parse(readFileSync(configPath, 'utf8'))
+  } catch (err) {
+    return { ok: false, code: 'invalid_config', message: `Malformed config.json: ${err.message}` }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, code: 'invalid_config', message: 'config.json root must be a JSON object' }
+  }
+  const hasRouting = Object.prototype.hasOwnProperty.call(parsed, 'routing') && parsed.routing !== undefined
+  const checked = hasRouting ? validateRouting(parsed.routing) : { ok: true, routing: { ...DEFAULT_ROUTING } }
+  return {
+    ok: true,
+    config: {
+      version: 1,
+      pluginVersion: typeof parsed.pluginVersion === 'string' ? parsed.pluginVersion : PLUGIN_VERSION,
+      routing: checked.ok ? checked.routing : { ...DEFAULT_ROUTING },
+      installed: parsed.installed && typeof parsed.installed === 'object' && !Array.isArray(parsed.installed) ? parsed.installed : {},
+      hasBrokenRouting: !checked.ok,
+      rawBrokenRouting: checked.ok ? undefined : parsed.routing,
+      routingError: checked.ok ? undefined : checked.message,
+    },
   }
 }
 
 function writeConfig(configPath, home, config) {
-  writeFileAtomic(configPath, JSON.stringify(config, null, 2) + '\n', home)
+  const payload = {
+    version: 1,
+    pluginVersion: config.pluginVersion,
+    routing: config.hasBrokenRouting ? config.rawBrokenRouting : config.routing,
+    installed: config.installed,
+  }
+  writeFileAtomic(configPath, JSON.stringify(payload, null, 2) + '\n', home)
+}
+
+function normalizeAgentEntry(entry) {
+  if (typeof entry === 'string') {
+    const id = entry.trim()
+    return id ? { id, name: KNOWN_AGENT_NAMES[id] || id } : null
+  }
+  if (entry && typeof entry === 'object' && typeof entry.id === 'string' && entry.id.trim()) {
+    const id = entry.id.trim()
+    const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : (KNOWN_AGENT_NAMES[id] || id)
+    return { id, name }
+  }
+  return null
+}
+
+function normalizeAgents(agents, availableAgents) {
+  const source = Array.isArray(agents)
+    ? agents
+    : Array.isArray(availableAgents)
+      ? availableAgents
+      : FIRST_CLASS_HOSTS
+  const seen = new Set()
+  const out = []
+  for (const item of source) {
+    const norm = normalizeAgentEntry(item)
+    if (!norm || seen.has(norm.id)) continue
+    seen.add(norm.id)
+    out.push(norm)
+  }
+  return out
 }
 
 function walkTreeFiles(dir) {
@@ -361,11 +428,13 @@ function buildKnownManifest(installed) {
   return known
 }
 
-export function statusReport({ home: explicitHome, availableAgents } = {}) {
+export function statusReport({ home: explicitHome, agents, availableAgents } = {}) {
   try {
     const home = resolveHome(explicitHome)
     const configPath = resolveConfigPath(home, explicitHome)
-    const config = readConfig(configPath)
+    const loaded = readConfig(configPath)
+    if (!loaded.ok) return loaded
+    const config = loaded.config
     const legacy = detectLegacy(home)
     const installed = config?.installed || {}
     const firstClassHosts = FIRST_CLASS_HOSTS.map((id) => {
@@ -382,9 +451,11 @@ export function statusReport({ home: explicitHome, availableAgents } = {}) {
     })
     return {
       ok: true,
-      availableAgents: Array.isArray(availableAgents) ? availableAgents : [...FIRST_CLASS_HOSTS],
+      version: PLUGIN_VERSION,
+      agents: normalizeAgents(agents, availableAgents),
       firstClassHosts,
-      routing: config?.routing || { ...DEFAULT_ROUTING },
+      routing: config ? config.routing : { ...DEFAULT_ROUTING },
+      ...(config?.routingError ? { routingError: config.routingError } : {}),
       legacy,
     }
   } catch (err) {
@@ -407,12 +478,9 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
       }
     }
     const configPath = resolveConfigPath(home, explicitHome)
-    const config = readConfig(configPath) || {
-      version: 1,
-      pluginVersion: PLUGIN_VERSION,
-      routing: { ...DEFAULT_ROUTING },
-      installed: {},
-    }
+    const loaded = readConfig(configPath)
+    if (!loaded.ok) return loaded
+    const config = loaded.config || emptyConfig()
     const known = buildKnownManifest(config.installed)
     const writtenSet = new Set()
     const skipped = []
@@ -511,7 +579,9 @@ export function removeHosts({ home: explicitHome, hosts } = {}) {
   try {
     const home = resolveHome(explicitHome)
     const configPath = resolveConfigPath(home, explicitHome)
-    const config = readConfig(configPath)
+    const loaded = readConfig(configPath)
+    if (!loaded.ok) return loaded
+    const config = loaded.config
     if (!config) {
       return { ok: false, code: 'not_installed', message: `Host is not installed: ${checked.hosts[0]}` }
     }
@@ -577,19 +647,27 @@ export function removeHosts({ home: explicitHome, hosts } = {}) {
   }
 }
 
-export function saveRouting({ home: explicitHome, worker, reviewers, judge } = {}) {
-  const checked = validateRouting({ worker, reviewers, judge })
+export function saveRouting({ home: explicitHome, routing, worker, reviewers, judge } = {}) {
+  if (routing !== undefined && (worker !== undefined || reviewers !== undefined || judge !== undefined)) {
+    return {
+      ok: false,
+      code: 'invalid_config',
+      message: 'Cannot mix routing object with legacy worker/reviewers/judge arguments.',
+    }
+  }
+  const candidate = routing !== undefined ? routing : { worker, reviewers, judge }
+  const checked = validateRouting(candidate)
   if (!checked.ok) return checked
   try {
     const home = resolveHome(explicitHome)
     const configPath = resolveConfigPath(home, explicitHome)
-    const config = readConfig(configPath) || {
-      version: 1,
-      pluginVersion: PLUGIN_VERSION,
-      routing: { ...DEFAULT_ROUTING },
-      installed: {},
-    }
+    const loaded = readConfig(configPath)
+    if (!loaded.ok) return loaded
+    const config = loaded.config || emptyConfig()
     config.routing = checked.routing
+    config.hasBrokenRouting = false
+    config.rawBrokenRouting = undefined
+    config.routingError = undefined
     writeConfig(configPath, home, config)
     return { ok: true, routing: checked.routing }
   } catch (err) {
@@ -636,41 +714,79 @@ export function cleanupLegacy({ home: explicitHome, confirm } = {}) {
 }
 
 export function autoResyncIfNeeded({ home: explicitHome } = {}) {
-  const home = resolveHome(explicitHome)
-  const configPath = resolveConfigPath(home, explicitHome)
-  const config = readConfig(configPath)
-  if (!config) return { ok: true, synced: false, reason: 'not_installed' }
-  const hosts = Object.keys(config.installed).filter((h) => FIRST_CLASS_HOSTS.includes(h))
-  if (hosts.length === 0) return { ok: true, synced: false, reason: 'no_hosts' }
-  if (detectLegacy(home).detected) return { ok: true, synced: false, reason: 'legacy_detected' }
+  try {
+    const home = resolveHome(explicitHome)
+    const configPath = resolveConfigPath(home, explicitHome)
+    const loaded = readConfig(configPath)
+    if (!loaded.ok) return loaded
+    const config = loaded.config
+    if (!config) return { ok: true, synced: false, reason: 'not_installed' }
+    const hosts = Object.keys(config.installed).filter((h) => FIRST_CLASS_HOSTS.includes(h))
+    if (hosts.length === 0) return { ok: true, synced: false, reason: 'no_hosts' }
+    if (detectLegacy(home).detected) return { ok: true, synced: false, reason: 'legacy_detected' }
 
-  let drifted = config.pluginVersion !== PLUGIN_VERSION
-  if (!drifted) {
-    for (const hostId of hosts) {
-      const entry = config.installed[hostId]
-      const { files } = buildDesiredFiles(hostId, home)
-      for (const { dest, content } of files) {
-        const key = toPosix(dest)
-        const recorded = entry.files?.[key]
-        if (recorded && recorded !== sha256(content)) {
-          drifted = true
-          break
+    let drifted = config.pluginVersion !== PLUGIN_VERSION
+    if (!drifted) {
+      for (const hostId of hosts) {
+        const entry = config.installed[hostId]
+        const { files } = buildDesiredFiles(hostId, home)
+        for (const { dest, content } of files) {
+          const key = toPosix(dest)
+          const recorded = entry.files?.[key]
+          if (recorded && recorded !== sha256(content)) {
+            drifted = true
+            break
+          }
         }
+        if (drifted) break
       }
-      if (drifted) break
     }
+    if (!drifted) return { ok: true, synced: false, reason: 'up_to_date' }
+    const result = syncHosts({ home: explicitHome, hosts })
+    return { ...result, autoResynced: true }
+  } catch (err) {
+    return { ok: false, code: 'io_error', message: err.message }
   }
-  if (!drifted) return { ok: true, synced: false, reason: 'up_to_date' }
-  const result = syncHosts({ home: explicitHome, hosts })
-  return { ...result, autoResynced: true }
 }
 
 function parseFlag(args, name) {
   const eq = args.find((a) => a.startsWith(`${name}=`))
   if (eq) return eq.slice(name.length + 1)
   const idx = args.indexOf(name)
-  if (idx !== -1 && args[idx + 1] && !args[idx + 1].startsWith('--')) return args[idx + 1]
+  if (idx !== -1 && args[idx + 1] !== undefined && !args[idx + 1].startsWith('--')) return args[idx + 1]
   return undefined
+}
+
+function parseSaveRoutingArgs(args) {
+  const has = (name) => args.some((a) => a === name || a.startsWith(`${name}=`))
+  const legacy = ['--worker', '--reviewers', '--judge'].filter(has)
+  const modes = [has('--routing-file'), has('--reset'), legacy.length > 0].filter(Boolean).length
+  const fail = (message) => ({ ok: false, code: 'invalid_config', message })
+  if (modes > 1) return fail('Use only one of --routing-file, --reset, or --worker/--reviewers/--judge')
+  if (has('--reset')) return { ok: true, routing: {} }
+  if (has('--routing-file')) {
+    const file = parseFlag(args, '--routing-file')
+    if (!file) return fail('--routing-file requires a path')
+    let text
+    try {
+      text = readFileSync(file, 'utf8')
+    } catch (err) {
+      return { ok: false, code: 'io_error', message: err.message }
+    }
+    try {
+      return { ok: true, routing: JSON.parse(text.replace(/^\uFEFF/, '')) }
+    } catch (err) {
+      return fail(`Invalid JSON in ${file}: ${err.message}`)
+    }
+  }
+  if (legacy.length === 0) {
+    return fail('Pass --routing-file <path>, --reset, or legacy --worker/--reviewers/--judge flags')
+  }
+  const worker = parseFlag(args, '--worker')
+  const rawReviewers = parseFlag(args, '--reviewers')
+  const reviewers = rawReviewers === undefined ? [] : rawReviewers.split(',').map((s) => s.trim()).filter(Boolean)
+  const judge = parseFlag(args, '--judge')
+  return { ok: true, routing: { worker, reviewers, judge } }
 }
 
 function printHuman(cmd, res) {
@@ -683,15 +799,17 @@ function printHuman(cmd, res) {
   }
   if (cmd === 'status') {
     const installed = res.firstClassHosts.filter((h) => h.installed).map((h) => h.id)
+    const summary = formatRoutingSummary(res.routing)
+    const suffix = res.routingError ? ` (ignored invalid routing: ${res.routingError})` : ''
     console.log(`Installed: ${installed.length ? installed.join(', ') : 'none'}`)
-    console.log(`Routing:   worker=${res.routing.worker} | reviewers=${res.routing.reviewers.join(',') || 'auto'} | judge=${res.routing.judge}`)
+    console.log(`Routing:   ${summary}${suffix}`)
     console.log(`Legacy:    ${res.legacy.detected ? res.legacy.paths.join(', ') : 'none'}`)
   } else if (cmd === 'sync') {
     console.log(`Synced hosts: ${res.synced.join(', ')} (${res.writtenFiles} written, ${res.skipped.length} skipped)`)
   } else if (cmd === 'remove') {
     console.log(`Removed host: ${res.removed.join(', ')} (${res.deletedFiles} deleted, ${res.keptSharedFiles} shared kept, ${res.keptModified.length} modified kept)`)
   } else if (cmd === 'save-routing') {
-    console.log(`Saved routing: worker=${res.routing.worker} | reviewers=${res.routing.reviewers.join(',') || 'auto'} | judge=${res.routing.judge}`)
+    console.log(`Saved routing: ${formatRoutingSummary(res.routing)}`)
   } else if (cmd === 'cleanup-legacy') {
     console.log(`Cleaned legacy pstack-orca files (${res.removedPaths.length} targets removed, ${res.skipped.length} skipped).`)
   }
@@ -713,11 +831,8 @@ function runCli(argv) {
     const hosts = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : []
     res = removeHosts({ home, hosts })
   } else if (cmd === 'save-routing') {
-    const worker = parseFlag(argv, '--worker')
-    const rawReviewers = parseFlag(argv, '--reviewers')
-    const reviewers = rawReviewers === undefined ? [] : rawReviewers.split(',').map((s) => s.trim()).filter(Boolean)
-    const judge = parseFlag(argv, '--judge')
-    res = saveRouting({ home, worker, reviewers, judge })
+    const parsed = parseSaveRoutingArgs(argv)
+    res = parsed.ok ? saveRouting({ home, routing: parsed.routing }) : parsed
   } else if (cmd === 'cleanup-legacy') {
     res = cleanupLegacy({ home, confirm: argv.includes('--confirm') })
   } else {
