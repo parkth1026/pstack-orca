@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import activate, { detectAgents, listAgentModels, orcaLaunch } from '../main.mjs'
 
+const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version
+
 function makeMockOrca() {
   const handlers = new Map()
   const commands = new Map()
@@ -55,17 +57,17 @@ test('plugin worker registers only 6 handlers, updates statusBar, and auto-resyn
 
   const syncRes = await mock.handlers.get('sync')({ hosts: ['codex'] })
   assert.equal(syncRes.ok, true)
-  assert.match(mock.statusUpdates.at(-1).text, /v1\.0\.0/)
+  assert.match(mock.statusUpdates.at(-1).text, new RegExp(`v${PLUGIN_VERSION.replaceAll('.', '\\.')}`))
 
   const cfgPath = join(fakeHome, '.config', 'pstack-orca', 'config.json')
   const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'))
-  cfg.pluginVersion = '0.9.9'
+  cfg.pluginVersion = '0.7.0'
   writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf8')
 
   const mock2 = makeMockOrca()
   await activate(mock2.orca)
   assert.ok(mock2.logs.some((l) => l.includes('auto-resync')))
-  assert.equal(JSON.parse(readFileSync(cfgPath, 'utf8')).pluginVersion, '1.0.0')
+  assert.equal(JSON.parse(readFileSync(cfgPath, 'utf8')).pluginVersion, PLUGIN_VERSION)
 
   const rmRes = await mock2.handlers.get('remove')({ hosts: ['codex'] })
   assert.equal(rmRes.ok, true)

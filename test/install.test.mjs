@@ -17,6 +17,7 @@ import {
 } from '../scripts/install.mjs'
 
 const INSTALL_CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'install.mjs')
+const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version
 
 function runInstallCli(home, ...args) {
   return spawnSync(process.execPath, [INSTALL_CLI, ...args, '--home', home], {
@@ -248,7 +249,7 @@ test('hand-broken routing runs as default, reports routingError, survives sync/r
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
   const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
   cfg.routing = broken
-  cfg.pluginVersion = '0.9.0'
+  cfg.pluginVersion = '0.7.0'
   writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
 
   const st = statusReport({ home })
@@ -344,13 +345,13 @@ test('autoResyncIfNeeded is idempotent and updates drifted unmodified files', (t
 
   const configPath = join(home, '.config', 'pstack-orca', 'config.json')
   const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
-  cfg.pluginVersion = '0.9.0'
+  cfg.pluginVersion = '0.7.0'
   writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
 
   const resync = autoResyncIfNeeded({ home })
   assert.equal(resync.ok, true)
   assert.equal(resync.autoResynced, true)
-  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).pluginVersion, '1.0.0')
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).pluginVersion, PLUGIN_VERSION)
 })
 
 test('syncHosts recovers idempotently from an interrupted first sync and preserves unmanaged files', (t) => {

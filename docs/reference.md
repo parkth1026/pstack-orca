@@ -9,7 +9,7 @@ Default configuration (all roles use Orca **Settings > Agents** defaults):
 ```json
 {
   "version": 1,
-  "pluginVersion": "1.0.0",
+  "pluginVersion": "0.7.1",
   "routing": {},
   "installed": {}
 }

@@ -1,19 +1,97 @@
 # Changelog
 
-## Unreleased
+All notable changes to `pstack-orca` are documented in this file.
 
-- Replaced the 3-field `routing` schema with sparse 5-role overrides (`code`, `judgment`, `swarm`, `reviewers`, `judge`) supporting optional per-seat `model` and `effort` (`effort` requires `model`) while defaulting to `{}` (Orca **Settings > Agents** defaults).
-- Added fail-closed automatic migration from legacy 3-field (`worker`, `reviewers`, `judge`) configs and CLI flags, plus `routingError` reporting that preserves manually corrupted `routing` across `sync` and `remove`.
-- Added async `agent-models` panel handler (6 handlers total) with normalized `efforts` arrays and async `agent installed` probing in `main.mjs`, and updated `parkth1026-pstack.status` output.
-- Upgraded `scripts/routing.mjs` and `adapter/orca.md` (`<= 120` lines) for model-aware ordered cross-vendor `judge` resolution, same-CLI multi-model `reviewers`, single-retry fallback cleanup (`worker-stop`/`worker-release` without `--retry-of`), and receipt verification (`launch.effective` / `worker-show`).
-- Rebuilt `ui/panel.tsx` into bilingual (Chinese / English) **Routing** and **Install** tabs with immediate serialized saves, per-role reset, and one-click upstream preset, and added a preset review reminder to `UPSTREAM_ANCHORS` drift checks in `scripts/build-tree.mjs`.
+## [0.7.1] - 2026-12-24
 
-## 1.0.0
+### Added
+- Sparse 5-role routing overrides (`code`, `judgment`, `swarm`, `reviewers`, `judge`) in `~/.config/pstack-orca/config.json` with optional per-seat `model` and `effort` (`effort` requires `model`), defaulting to `{}` (Orca **Settings > Agents** defaults).
+- Fail-closed migration from legacy 3-field (`worker`, `reviewers`, `judge`) configs and CLI flags, plus `routingError` reporting that preserves manually corrupted `routing` across `sync` and `remove`.
+- Model-aware ordered cross-vendor `judge` resolution, same-CLI multi-model `reviewers`, single-retry fallback cleanup (`worker-stop`/`worker-release` without `--retry-of`), and receipt verification (`launch.effective` / `worker-show`) in `scripts/routing.mjs` and `adapter/orca.md`.
+- Symlink/junction refusal (`lstatSync`), case-insensitive path identity checks, dual legacy directory detection (`~/.parkth1026-pstack-orca`, `~/.pstack-orca`), and explicit `cleanup-legacy --confirm`.
+- Six panel handlers in `main.mjs` (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), including async `agent-models` with normalized `efforts` arrays, async `agent installed` probing, updated `parkth1026-pstack.status` output, and status bar version reporting via `statusBar.update`.
+- Bilingual (Chinese / English) **Routing** and **Install** tabs in `ui/panel.tsx` with immediate serialized saves, per-role reset, and a one-click upstream preset.
+- Local on-demand `scripts/sync-upstream.mjs` with fail-closed `UPSTREAM_ANCHORS` (including a preset review reminder), role, and adapter coverage gates in `scripts/build-tree.mjs`, plus the project-local `.agents/skills/sync-upstream-pstack/SKILL.md` workflow.
 
+### Changed
 - Replaced the stub/hash-bundle/lock installer and 7-step runtime control plane with pure Markdown direct placement and per-file SHA-256 ownership manifests in `~/.config/pstack-orca/config.json`.
 - Narrowed first-class install hosts to Claude Code, Codex, and Antigravity CLI, sharing `~/.agents/skills/` across Codex and Antigravity with reference-counted single-host removal.
-- Added symlink/junction refusal (`lstatSync`), case-insensitive path identity checks, dual legacy directory detection (`~/.parkth1026-pstack-orca`, `~/.pstack-orca`), and explicit `cleanup-legacy --confirm`.
-- Replaced `models.mjs` with a compact `adapter/orca.md` (`<= 120` lines) and `scripts/routing.mjs` with 3-field routing (`worker`, `reviewers`, `judge`) plus two-step cross-vendor judge verification for `judge: "auto"`.
-- Bundled upstream `docs/guide/*.md` into `poteto-help/references/guide/`, adapted `setup-pstack/SKILL.md` for Orca, injected `../poteto-mode/orca.md` pointers into Cursor-dependent skills, and stripped Cursor-only `model:` / `is_background:` fields from rendered roles.
-- Simplified `main.mjs` and `ui/panel.tsx` to 5 handlers (`status`, `sync`, `remove`, `save-routing`, `cleanup-legacy`) and added status bar version reporting via `statusBar.update`.
-- Replaced GitHub Actions auto-sync with on-demand local `scripts/sync-upstream.mjs`, fail-closed `UPSTREAM_ANCHORS` / role / adapter coverage gates in `scripts/build-tree.mjs`, and the project-local `.agents/skills/sync-upstream-pstack/SKILL.md` workflow.
+- Replaced `models.mjs` with a compact `adapter/orca.md` (`<= 120` lines), bundled upstream `docs/guide/*.md` into `poteto-help/references/guide/`, adapted `setup-pstack/SKILL.md` for Orca, injected `../poteto-mode/orca.md` pointers into Cursor-dependent skills, and stripped Cursor-only `model:` / `is_background:` fields from rendered roles.
+- Replaced GitHub Actions auto-sync with the local fail-closed `scripts/sync-upstream.mjs` workflow.
+
+## [0.7.0] - 2026-12-16
+
+### Changed
+- Open **pstack setup** to choose agents, review the destination paths and confirm changes. Activation, preview, cancellation and status no longer enroll agents. After a plugin update, confirm the refresh in this panel.
+- Fresh Claude Code installations use a [private profile](./docs/reference.md#claude-code-and-grok). Existing global entries stay in place until you clear **Use global Claude Code profile** and confirm. Launch Claude with the displayed `CLAUDE_CONFIG_DIR`. See the [discovery results](./docs/host-isolation.md) for Grok and Claude Code.
+
+### Fixed
+- A delayed cleanup can no longer release another installer's lock. Installation, removal and model configuration writes share the lock. A competing writer may need to retry.
+- Interrupted operations retain a recovery journal. Retry the original command or run **pstack: Recover an interrupted installation**. If a file changed, review the reported path before retrying. Older unowned files require manual inspection.
+
+## [0.6.0] - 2026-12-15
+
+### Added
+- [Orca agent compatibility](./docs/orca-agents.md) covers 47 IDs in Orca 1.4.310. Five profiles receive native skills and roles. Another 42 can use a verified file entry inside Orca. Portable agents need file access, Node.js and the Orca CLI.
+- The status view shows the portable entry path for each registered agent. Profiles can share one file. Removing one registration keeps the file while other agents still need it.
+- The [English](./README.md) and [Chinese](./README.zh-CN.md) guides include a [runnable notification example](./examples/notification-retry/), a review diagram and troubleshooting steps.
+
+### Changed
+- ZCode can now run workers using its default model. Seven agents support explicit model selection when the live catalog accepts the model. The other 40 use their configured defaults and cannot judge Arena.
+- After updating, open a new chat and check **pstack** in the status bar. Registration checks verify files. Actual execution depends on the installed agents, permissions and model availability.
+
+## [0.5.1] - 2026-12-15
+
+### Fixed
+- **Upstream project-directory & ledger alignment (#9)**: Eliminated private `.pstack-orca/` project directories so project artifacts interoperate directly with official Grok/Cursor `pstack`:
+  - Project verification and workflow skills (`create-verification-skill`, `create-formal-verification-skill`, `automate-me`, `authoring-a-skill`) now write canonical files to `<repo>/.agents/skills/<name>/SKILL.md` with a plain-file delegating stub at `<repo>/.claude/skills/<name>/SKILL.md` across all hosts, including standalone `claude-native`. Maintenance and lookup skills deduplicate the stub against its canonical `.agents/skills/` target and locate existing skills across `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/`.
+  - `/show-me-your-work`, `pause-safely`, and `autopilot-full` restore upstream `decisions.tsv` and `.audit/` paths at the project root instead of `.pstack-orca/runs/<host>/<release>/`.
+  - `/recall`, `/reflect`, `/automate-me`, and `session-pickup` allow reading verified current-workspace transcripts (`orca orchestration worker-read`, current-worktree `orca worktree ps` / `orca agent read` excluding `grok`/`cursor`, and `cwd`-verified `~/.claude/projects/<slug>/*.jsonl` in `claude-native`) while keeping cross-project session stores off-limits.
+  - `/setup-pstack` checks `.agents/skills/`, `.claude/skills/`, and `.cursor/skills/` once after saving/checking settings and mentions `/create-verification-skill` when absent.
+  - `adapter/isolation.mjs` `outputRestricted` and `isWorkspaceAgentPath` compiler guards reject `.pstack-orca/` and non-skill agent paths in `tree/`.
+- **Cross-platform CI & macOS OS mount symlink compatibility**:
+  - Allowed trusted OS root mount symlink ancestors (`/var`, `/tmp`, `/etc`, `TMPDIR`, and `dirname(homedir())`) in `runtime/integrity.mjs`, `runtime/check.mjs`, `runtime/models.mjs`, `scripts/legacy-audit.mjs`, and `scripts/migrate-legacy.mjs` while preserving strict symlink/junction rejection at and inside `home`.
+  - Set `fetch-depth: 0` in `.github/workflows/ci.yml` so historical baseline objects required by `test/migration.test.mjs` are available in GitHub Actions pull-request runs.
+
+## [0.5.0] - 2026-12-15
+
+### Added
+- **Host-default passthrough routing**: Bare host entries (`codex`, `claude`, `antigravity`, `omp`) and aliases (`auto`, `inherit-parent`, `peer-1`, `peer-2`) now return `{ agent, model: null, effort: null }` so Orca applies the defaults configured in **Settings → Agents** (or each agent's CLI config). Native support for OMP catalogs with zero `isDefault: true` models.
+- **Complementary triad review (`peer-1`, `peer-2`)**: `interrogate reviewers` defaults to `peer-1, peer-2`, dynamically selecting the remaining two hosts from `{codex, claude, antigravity}` outside the active coding host.
+- **`inherit-parent` single-seat defaults**: All 6 single-seat roles (`feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `swarm workers`) default to `inherit-parent`, with deterministic fallback to the first healthy execution host when invoked from `zcode`.
+- **Cross-platform CI**: Added `.github/workflows/ci.yml` testing Ubuntu, macOS, and Windows across Node 22/24.
+- **Bilingual documentation**: Added English primary `README.md`, Simplified Chinese mirror `README.zh-CN.md`, and `CHANGELOG.md`.
+
+### Changed
+- **Strict cross-vendor judge pool**: `arena cross-judge pool` requires explicit, known-vendor model IDs (expanding `vendor()` to recognize Claude short aliases `opus`/`sonnet`/`haiku`/`fable` and Zhipu `glm-*` / Moonshot / Qwen / MiniMax). Legacy 0.4.0 bare-host judges are isolated on read (`needs-attention` in `/setup-pstack`) without blocking other roles.
+- **Shared official rule fixes**: Supported `arena cross-judge pool: disabled` in `@cursor` / `@claude` linked rules and preserved explicit budget changes during shared-rule repair.
+- **Repository hygiene**: Removed 7.2 MB of internal `docs/research/` archives and personal path hints from `main` HEAD so `orca plugin install` stays lightweight and clean.
+- Updated `orca-plugin.json` display name to `pstack for Orca` and version to `0.5.0`.
+
+## [0.4.0] - 2026-12-14
+
+### Changed
+- **Standard Claude Code directories**: Moved Claude Code managed skills and roles back to `~/.claude/skills` and `~/.claude/agents` with unprefixed commands (`/poteto-mode`, `/setup-pstack`, `/poteto-help`).
+- **Auto-sync on plugin activation**: `main.mjs` automatically installs/updates detected ready hosts when the plugin activates while respecting explicit uninstalls.
+- Automatic cleanup of legacy `0.3.2` `~/.parkth1026-pstack-orca/claude-plugin` directories and `~/.claude/settings.json` marketplace entries on upgrade.
+
+## [0.3.2] - 2026-12-14
+
+### Added
+- Resilient first-time setup when one host's model catalog is offline (`model_catalog_unavailable`), skipping only the unavailable host while preserving strict route validation.
+- Per-seat `needs-attention` diagnostics with verified alternatives when a saved host goes offline.
+
+## [0.3.1] - 2026-12-13
+
+### Changed
+- Retired `pstack-tdd`, `pstack-teach`, and `pstack-unslop` aliases in favor of official upstream names (`tdd`, `teach`, `unslop`), skipping user-owned same-name skills without blocking install.
+
+## [0.2.0] - 2026-12-13 (Legacy `9b74317` Migration)
+
+Users upgrading from early pre-0.3.0 installs (`9b74317` shared-root layout) can audit and migrate safely with:
+
+```bash
+node scripts/legacy-audit.mjs
+node scripts/migrate-legacy.mjs          # dry-run verification
+node scripts/migrate-legacy.mjs --apply  # backup old entries and install current layout
+```

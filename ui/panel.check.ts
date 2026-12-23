@@ -36,7 +36,7 @@ export default defineCheck({
     requests: {
       status: () => ({
         ok: true,
-        version: '1.0.0',
+        version: '0.7.1',
         agents,
         firstClassHosts: baseHosts({ codex: true, antigravity: true }),
         routing: {
@@ -52,7 +52,7 @@ export default defineCheck({
     requests: {
       status: () => ({
         ok: true,
-        version: '1.0.0',
+        version: '0.7.1',
         agents,
         firstClassHosts: baseHosts({ codex: true }),
         routing: {},
@@ -66,7 +66,7 @@ export default defineCheck({
     requests: {
       status: () => ({
         ok: true,
-        version: '1.0.0',
+        version: '0.7.1',
         agents,
         firstClassHosts: baseHosts({}),
         routing: {},
@@ -79,7 +79,7 @@ export default defineCheck({
     requests: {
       status: () => ({
         ok: true,
-        version: '1.0.0',
+        version: '0.7.1',
         agents,
         firstClassHosts: baseHosts({ codex: true }),
         routing: {},
