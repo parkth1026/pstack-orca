@@ -4,27 +4,53 @@
 
 路径：`~/.config/pstack-orca/config.json`（未显式指定 `--home` 且存在 `XDG_CONFIG_HOME` 时，使用 `$XDG_CONFIG_HOME/pstack-orca/config.json`）。
 
+默认配置（全部职责沿用 Orca **Settings > Agents** 默认值）：
+
 ```json
 {
   "version": 1,
   "pluginVersion": "1.0.0",
-  "routing": {
-    "worker": "current",
-    "reviewers": [],
-    "judge": "auto"
-  },
+  "routing": {},
   "installed": {}
 }
 ```
 
-- `routing.worker`：`"current"` 或合法 Orca Agent ID。
-- `routing.reviewers`：Orca Agent ID 数组（`[]` 表示运行时排除当前宿主后取其余已安装一等宿主）。`/interrogate` 和 `/arena` 为每个 ID 启动一个 worker。
-- `routing.judge`：`"auto"`（执行两步跨厂商校验）或指定 Agent ID。
+`routing` 采用五项职责稀疏覆盖，仅保存用户改动过的项；删掉某键（或在面板点"恢复默认"）即恢复该项默认值：
+
+```json
+{
+  "routing": {
+    "code": { "agent": "codex", "model": "gpt-5.4", "effort": "high" },
+    "judgment": { "agent": "claude" },
+    "swarm": { "agent": "claude", "model": "opus", "effort": "high" },
+    "reviewers": [
+      { "agent": "claude", "model": "fable", "effort": "high" },
+      { "agent": "codex" }
+    ],
+    "judge": [
+      { "agent": "antigravity" },
+      { "agent": "codex" }
+    ]
+  }
+}
+```
+
+- 单项职责（`code`、`judgment`、`swarm`）：`{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }`。设置 `effort` 时必须同时提供 `model`。
+- `reviewers`：非空席位数组。缺省时取其余已安装一等宿主（`claude`、`codex`、`antigravity`）。支持同 CLI 多模型；同时最多 4 个 worker 并发，超出排队。
+- `judge`：有序非空席位数组。缺省时执行自动跨厂商校验。条目带 `model` 时先按 `resolvedModel || model` 判厂商，不带 `model` 时走两步目录检查；列表耗尽回退自动选择时同样不得落到同厂商默认。
+- 旧版三字段配置（`worker`、`reviewers`、`judge`）在读取时按严格规则（fail-closed）自动转换；混合新旧键或非法类型返回 `invalid_config`。
+- 手工改坏的 `routing` 按 `{}` 运行并在 `status` 中报告 `routingError`，`sync` 与 `remove` 保留原损坏字段不动，直到重新 `save-routing` 覆盖。
 - `installed.<host>.files`：逐文件绝对路径与 SHA-256 清单，用于未受管/已改动文件保护及共享目录引用计数移除。
+
+## CLI `save-routing`
+
+- `node scripts/install.mjs save-routing --routing-file routing.json`
+- `node scripts/install.mjs save-routing --reset`
+- 旧参数 `--worker <current|cli> --reviewers <csv> --judge <auto|cli>` 仍兼容转换（禁止与 `--routing-file` 或 `--reset` 混用）。
 
 ## 插件接口
 
-仅保留 5 个接口：`status`、`sync`、`remove`、`save-routing`、`cleanup-legacy`。错误码闭集：`legacy_detected`、`invalid_hosts`、`not_installed`、`invalid_config`、`confirmation_required`、`io_error`。
+提供 6 个面板接口：`status`、`agent-models`、`sync`、`remove`、`save-routing`、`cleanup-legacy`。错误码闭集：`legacy_detected`、`invalid_hosts`、`not_installed`、`invalid_config`、`confirmation_required`、`io_error`。
 
 ## 文件保护规则
 

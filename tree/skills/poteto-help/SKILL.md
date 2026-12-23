@@ -35,8 +35,8 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 
 ## Get set up
 
-1. Open **pstack setup** in the Orca sidebar and sync `codex`, `antigravity`, and/or `claude` (or run `node scripts/install.mjs sync --hosts codex,antigravity`).
-2. Configure CLI routing (`worker`, `reviewers`, `judge`) in the panel or `~/.config/pstack-orca/config.json`. Model and effort defaults stay in Orca **Settings > Agents**.
+1. Open **pstack setup** in the Orca sidebar (**Install** tab) and sync `codex`, `antigravity`, and/or `claude` (or run `node scripts/install.mjs sync --hosts codex,antigravity`).
+2. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults. Optionally override `code`, `judgment`, `swarm`, `reviewers`, or `judge` (CLI, model, and effort) in the **Routing** tab or `~/.config/pstack-orca/config.json`.
 3. Start a new Orca chat with `$poteto-mode` in Codex or `/poteto-mode` in Claude Code and Antigravity CLI, stating your goal and a check that can pass or fail.
 
 See the [README](https://github.com/parkth1026/pstack-orca/blob/main/README.md), [Orca adapter](../poteto-mode/orca.md), [setup skill](../setup-pstack/SKILL.md), and [guide page 1](references/guide/01-setup.md).

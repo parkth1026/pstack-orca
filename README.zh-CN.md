@@ -7,7 +7,7 @@
 
 **聚焦 Orca 原生多 Agent CLI（代理命令行工具）编排与纯 Markdown 薄角色注入的 [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 插件。**
 
-插件直接将 61 个纯 Markdown 技能与 2 个原生角色写入全局目录。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。默认模型与推理强度由 Orca **Settings > Agents** 管理。
+插件直接将 61 个纯 Markdown 技能与 2 个原生角色写入全局目录。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。不配置时（`routing: {}`）全部职责沿用 Orca **Settings > Agents** 默认值；需要时可按职责稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge` 的 CLI、模型与 effort，并可单项恢复默认。
 
 ## 安装
 
@@ -17,7 +17,7 @@
 orca plugin install parkth1026/pstack-orca
 ```
 
-打开侧边栏 **pstack setup**，同步 `codex`、`antigravity`、`claude`，并在 `~/.config/pstack-orca/config.json` 中配置 3 字段分工（`worker`、`reviewers`、`judge`）。
+打开侧边栏 **pstack setup**（在 **安装** 页同步 `codex`、`antigravity`、`claude`，在 **分工** 页按需覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge`，配置保存在 `~/.config/pstack-orca/config.json`）。
 
 也可以在仓库目录运行安装 CLI：
 

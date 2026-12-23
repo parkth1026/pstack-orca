@@ -1,6 +1,6 @@
 # Validate Orca plugin manifest, worker, and UI panel
 
-The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 5 panel handlers (`status`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), one command (`parkth1026-pstack.status`), and one status bar item (`parkth1026-pstack`). Orca CLI validates the manifest, static checks, UI component tests, and release entry.
+The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 6 panel handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), one command (`parkth1026-pstack.status`), and one status bar item (`parkth1026-pstack`). The panel renders bilingual (Chinese / English) **Routing** and **Install** tabs with immediate serialized saves. Orca CLI validates the manifest, static checks, UI component tests, and release entry.
 
 ## Sub-features
 
@@ -8,13 +8,13 @@ The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 5 panel
 - `plugin-check` runs static plugin compatibility and API checks on the repository.
 - `plugin-ui-test` executes the Orca UI component test harness against `./ui` (`ui/panel.tsx`).
 - `plugin-release-entry` verifies the release package entry metadata for distribution.
-- `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, `detectAvailableAgents`, and the 5 panel handlers via Node tests.
+- `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, async `detectAgents` / `listAgentModels` (with normalized `efforts` strings), `parkth1026-pstack.status`, and all 6 panel handlers via Node tests.
 
 ## How to get to it (user POV)
 
 - Run `orca plugin validate . --json`, `orca plugin check . --json`, `orca plugin test ./ui --json`, and `orca plugin release-entry . --json` from the repository root.
 - Run `node --test test/plugin-worker.test.mjs` for isolated worker unit tests.
-- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`), click the `pstack` status bar item, or run `pstack: Show installed status`.
+- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, **Routing** and **Install** tabs), click the `pstack` status bar item, or run `pstack: Show installed status`.
 
 ## Driving it with CLI
 
@@ -28,11 +28,11 @@ Preconditions:
 - **Run plugin static checks.** Run `orca plugin check . --json > "$EVIDENCE/plugin-check.json" 2> "$EVIDENCE/plugin-check.err"; echo "exit=$?" > "$EVIDENCE/plugin-check.exit"`. Exit code is `0` with no errors.
 - **Run UI panel tests.** Run `orca plugin test ./ui --json > "$EVIDENCE/plugin-ui-test.json" 2> "$EVIDENCE/plugin-ui-test.err"; echo "exit=$?" > "$EVIDENCE/plugin-ui-test.exit"`. Exit code is `0`; `ui/panel.tsx` compiles and passes Orca's UI check.
 - **Verify release entry.** Run `orca plugin release-entry . --json > "$EVIDENCE/plugin-release-entry.json" 2> "$EVIDENCE/plugin-release-entry.err"; echo "exit=$?" > "$EVIDENCE/plugin-release-entry.exit"`. Exit code is `0` with valid release metadata.
-- **Run plugin worker unit tests.** Run `node --test test/plugin-worker.test.mjs > "$EVIDENCE/plugin-worker.txt" 2>&1; echo "exit=$?" > "$EVIDENCE/plugin-worker.exit"`. Exit code is `0`; all worker activation, `orcaLaunch`, status bar, and handler tests pass.
+- **Run plugin worker unit tests.** Run `node --test test/plugin-worker.test.mjs > "$EVIDENCE/plugin-worker.txt" 2>&1; echo "exit=$?" > "$EVIDENCE/plugin-worker.exit"`. Exit code is `0`; all worker activation, `orcaLaunch`, async `agent-models`, status bar, and handler tests pass.
 - **Proof.** Keep all five output files and exit files under `$EVIDENCE`. If `orca` is unavailable in the environment, record the `orca plugin ...` checks as unverified with the command failure output and do not claim UI or manifest validation passed.
 
 ## Gotchas
 
 - `orca plugin ...` commands verify manifest, bundle, and UI component tests, not live sidebar rendering or mouse clicks inside a running Orca desktop window. Never mark live Orca UI interaction verified through CLI output alone.
-- `main.mjs` calls `detectAvailableAgents` using `orca agent installed --json` (stripping `ELECTRON_RUN_AS_NODE` on launch) and falls back to `['claude', 'codex', 'antigravity']` if the probe fails.
+- `main.mjs` probes `orca agent installed --json` and `orca agent models --agent <id> --worktree current --json` asynchronously (stripping `ELECTRON_RUN_AS_NODE` on launch, caching successful probes) and returns `[]` on installed-agent probe failure so `statusReport` falls back to `['claude', 'codex', 'antigravity']`.
 - Do not point `main.mjs` handlers directly at the real user profile during manual verification; rely on `test/plugin-worker.test.mjs` or pass `--home "$HOME_DIR"` via `scripts/install.mjs`.

@@ -7,7 +7,7 @@ English · [简体中文](./README.zh-CN.md)
 
 **Minimal Orca-native multi-CLI orchestration and pure Markdown skill sync for [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack).**
 
-One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Model and effort defaults stay in Orca **Settings > Agents**.
+One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults; optional sparse overrides let you customize per-role CLI, model, and effort (`code`, `judgment`, `swarm`, `reviewers`, `judge`) and reset any role back to default.
 
 ## Install
 
@@ -17,7 +17,7 @@ Requirements: **Orca 1.4.248+** and **Node.js 22+**.
 orca plugin install parkth1026/pstack-orca
 ```
 
-Open **pstack setup** in the Orca sidebar, install `codex`, `antigravity`, and/or `claude`, and configure 3-field routing (`worker`, `reviewers`, `judge`) stored in `~/.config/pstack-orca/config.json`.
+Open **pstack setup** in the Orca sidebar (**Install** tab to sync `codex`, `antigravity`, and/or `claude`; **Routing** tab for optional sparse overrides across `code`, `judgment`, `swarm`, `reviewers`, and `judge`, stored in `~/.config/pstack-orca/config.json`).
 
 Or run the direct installer CLI from a checkout:
 
@@ -37,7 +37,7 @@ If a legacy `~/.parkth1026-pstack-orca` or `~/.pstack-orca` directory exists, `s
 | Antigravity CLI | `~/.agents/skills/` (shared) | `~/.gemini/config/agents/*.md` |
 | Claude Code | `~/.claude/skills/` (also visible to Grok) | `~/.claude/agents/*.md` |
 
-Other installed Orca CLIs can still be used as `worker`, `reviewers`, or `judge` passthrough targets in `routing`.
+Other installed Orca CLIs can still be used as passthrough targets in `routing` (`code`, `judgment`, `swarm`, `reviewers`, `judge`).
 
 ## Try it
 

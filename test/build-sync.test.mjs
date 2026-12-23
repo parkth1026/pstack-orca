@@ -192,6 +192,7 @@ test('mutating pstack/skills/setup-pstack/SKILL.md triggers anchor-drift failure
     assert.match(driftMsg, new RegExp(expectedHash))
     assert.match(driftMsg, new RegExp(actualHash))
     assert.match(driftMsg, /git -C .* diff .* -- pstack\/skills\/setup-pstack\/SKILL\.md/)
+    assert.match(driftMsg, /preset/i)
 
     const synced = runNode(SYNC_SCRIPT, ['--source', fixture.source, '--no-fetch', '--dry-run', '--skip-tests', '--json'])
     assert.notEqual(synced.status, 0)

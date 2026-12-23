@@ -1,6 +1,6 @@
 ---
 name: setup-pstack
-description: Configure pstack-orca CLI routing in ~/.config/pstack-orca/config.json. Use for /setup-pstack or changing worker, reviewer, or judge CLIs.
+description: Configure pstack-orca role routing overrides in ~/.config/pstack-orca/config.json. Use for /setup-pstack or changing code, judgment, swarm, reviewers, or judge overrides.
 disable-model-invocation: true
 ---
 
@@ -8,16 +8,16 @@ disable-model-invocation: true
 
 In Orca, read [orca.md](../poteto-mode/orca.md) first; its tool, path, and dispatch mappings take precedence.
 
-pstack-orca delegates model and effort choices to Orca **Settings > Agents**. Configuration lives in `~/.config/pstack-orca/config.json` with three CLI routing fields: `worker`, `reviewers`, and `judge`.
+pstack-orca works out of the box with Orca **Settings > Agents** defaults (`routing: {}`). Optional sparse overrides live in `~/.config/pstack-orca/config.json` across five role keys: `code`, `judgment`, `swarm`, `reviewers`, and `judge`.
 
 ## Steps
 
-1. Open **pstack setup** in the Orca sidebar to sync hosts (`codex`, `antigravity`, `claude`) and edit routing, or edit `~/.config/pstack-orca/config.json` directly.
-2. Set `routing.worker` to `"current"` or a specific Orca agent ID.
-3. Set `routing.reviewers` to a list of Orca agent IDs, or `[]` to use the other installed first-class CLIs at runtime.
-4. Set `routing.judge` to `"auto"` (runs the two-step cross-vendor check in `orca.md`) or an explicit Orca agent ID.
-5. From a plugin checkout, you can also run `node scripts/install.mjs save-routing --worker current --reviewers claude,antigravity --judge auto`.
-6. Save the configuration. Do not pass `--model` or `--effort` unless overriding for a single turn.
+1. Open **pstack setup** in the Orca sidebar to configure per-role overrides (**Routing** tab, including the one-click upstream preset) and sync hosts (**Install** tab), or edit `~/.config/pstack-orca/config.json` directly.
+2. Leave `routing` as `{}` to use Orca **Settings > Agents** defaults for every role, or add overrides only for the roles you want to change.
+3. Single roles (`code`, `judgment`, `swarm`) take `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`effort` requires `model`).
+4. List roles (`reviewers`, `judge`) take a non-empty array of seats `[{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }]`. Omitting `reviewers` picks the other installed first-class CLIs; omitting `judge` runs the cross-vendor check in `orca.md`.
+5. From a plugin checkout, run `node scripts/install.mjs save-routing --routing-file routing.json` to apply overrides or `node scripts/install.mjs save-routing --reset` to restore all defaults.
+6. Changes in the panel save immediately and never modify Orca **Settings > Agents**. Any role can be individually reset to default.
 
 ### 7. Offer a verification skill (optional)
 

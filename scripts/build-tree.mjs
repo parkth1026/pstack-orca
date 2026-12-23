@@ -137,6 +137,11 @@ export function sha256Normalized(text) {
   return createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex')
 }
 
+function readNormalizedBytes(filePath) {
+  const raw = readFileSync(filePath)
+  return raw.includes(0) ? raw : Buffer.from(raw.toString('utf8').replace(/\r\n/g, '\n'))
+}
+
 export function readPinnedVersion(treeDir = DEFAULT_OUT) {
   const versionPath = join(treeDir, 'VERSION')
   if (!existsSync(versionPath)) return null
@@ -174,7 +179,7 @@ function buildSetupPstackSkill() {
   return [
     '---',
     'name: setup-pstack',
-    'description: Configure pstack-orca CLI routing in ~/.config/pstack-orca/config.json. Use for /setup-pstack or changing worker, reviewer, or judge CLIs.',
+    'description: Configure pstack-orca role routing overrides in ~/.config/pstack-orca/config.json. Use for /setup-pstack or changing code, judgment, swarm, reviewers, or judge overrides.',
     'disable-model-invocation: true',
     '---',
     '',
@@ -182,16 +187,16 @@ function buildSetupPstackSkill() {
     '',
     ORCA_POINTER,
     '',
-    'pstack-orca delegates model and effort choices to Orca **Settings > Agents**. Configuration lives in `~/.config/pstack-orca/config.json` with three CLI routing fields: `worker`, `reviewers`, and `judge`.',
+    'pstack-orca works out of the box with Orca **Settings > Agents** defaults (`routing: {}`). Optional sparse overrides live in `~/.config/pstack-orca/config.json` across five role keys: `code`, `judgment`, `swarm`, `reviewers`, and `judge`.',
     '',
     '## Steps',
     '',
-    '1. Open **pstack setup** in the Orca sidebar to sync hosts (`codex`, `antigravity`, `claude`) and edit routing, or edit `~/.config/pstack-orca/config.json` directly.',
-    '2. Set `routing.worker` to `"current"` or a specific Orca agent ID.',
-    '3. Set `routing.reviewers` to a list of Orca agent IDs, or `[]` to use the other installed first-class CLIs at runtime.',
-    '4. Set `routing.judge` to `"auto"` (runs the two-step cross-vendor check in `orca.md`) or an explicit Orca agent ID.',
-    '5. From a plugin checkout, you can also run `node scripts/install.mjs save-routing --worker current --reviewers claude,antigravity --judge auto`.',
-    '6. Save the configuration. Do not pass `--model` or `--effort` unless overriding for a single turn.',
+    '1. Open **pstack setup** in the Orca sidebar to configure per-role overrides (**Routing** tab, including the one-click upstream preset) and sync hosts (**Install** tab), or edit `~/.config/pstack-orca/config.json` directly.',
+    '2. Leave `routing` as `{}` to use Orca **Settings > Agents** defaults for every role, or add overrides only for the roles you want to change.',
+    '3. Single roles (`code`, `judgment`, `swarm`) take `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`effort` requires `model`).',
+    '4. List roles (`reviewers`, `judge`) take a non-empty array of seats `[{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }]`. Omitting `reviewers` picks the other installed first-class CLIs; omitting `judge` runs the cross-vendor check in `orca.md`.',
+    '5. From a plugin checkout, run `node scripts/install.mjs save-routing --routing-file routing.json` to apply overrides or `node scripts/install.mjs save-routing --reset` to restore all defaults.',
+    '6. Changes in the panel save immediately and never modify Orca **Settings > Agents**. Any role can be individually reset to default.',
     '',
     '### 7. Offer a verification skill (optional)',
     '',
@@ -249,8 +254,8 @@ function rewritePotetoHelp(text, renderProblems) {
     [
       '## Get set up',
       '',
-      '1. Open **pstack setup** in the Orca sidebar and sync `codex`, `antigravity`, and/or `claude` (or run `node scripts/install.mjs sync --hosts codex,antigravity`).',
-      '2. Configure CLI routing (`worker`, `reviewers`, `judge`) in the panel or `~/.config/pstack-orca/config.json`. Model and effort defaults stay in Orca **Settings > Agents**.',
+      '1. Open **pstack setup** in the Orca sidebar (**Install** tab) and sync `codex`, `antigravity`, and/or `claude` (or run `node scripts/install.mjs sync --hosts codex,antigravity`).',
+      '2. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults. Optionally override `code`, `judgment`, `swarm`, `reviewers`, or `judge` (CLI, model, and effort) in the **Routing** tab or `~/.config/pstack-orca/config.json`.',
       '3. Start a new Orca chat with `$poteto-mode` in Codex or `/poteto-mode` in Claude Code and Antigravity CLI, stating your goal and a check that can pass or fail.',
       '',
       'See the [README](' + GITHUB_REPO + '/README.md), [Orca adapter](../poteto-mode/orca.md), [setup skill](../setup-pstack/SKILL.md), and [guide page 1](references/guide/01-setup.md).',
@@ -298,7 +303,7 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
   for (const full of walk(skillsDir)) {
     const relPath = toPosix(relative(pstackDir, full))
     if (OMITTED_PREFIXES.some((prefix) => relPath.startsWith(prefix))) continue
-    let bytes = readFileSync(full)
+    let bytes = readNormalizedBytes(full)
     if (full.endsWith('.md')) upstreamSkillChunks.push(bytes.toString('utf8'))
     if (relPath === 'skills/setup-pstack/SKILL.md') {
       bytes = Buffer.from(buildSetupPstackSkill())
@@ -316,7 +321,7 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
   for (const name of TEAM_KIT_SKILLS) {
     const dir = join(resolvedSource, 'cursor-team-kit', 'skills', name)
     for (const full of walk(dir)) {
-      files.set(`skills/${name}/${toPosix(relative(dir, full))}`, readFileSync(full))
+      files.set(`skills/${name}/${toPosix(relative(dir, full))}`, readNormalizedBytes(full))
     }
   }
 
@@ -325,7 +330,7 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
       const relPath = toPosix(relative(pstackDir, full))
       if (OMITTED_PREFIXES.some((prefix) => relPath.startsWith(prefix))) continue
       const fileName = toPosix(relative(guideDir, full))
-      const raw = readFileSync(full, 'utf8')
+      const raw = readFileSync(full, 'utf8').replace(/\r\n/g, '\n')
       files.set(`skills/poteto-help/references/guide/${fileName}`, Buffer.from(rewriteGuideLinks(raw)))
     }
   }
@@ -347,8 +352,8 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
   const version = JSON.parse(readFileSync(join(pstackDir, 'plugin.json'), 'utf8')).version
   const commit = execFileSync('git', ['-C', resolvedSource, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   files.set('VERSION', Buffer.from(`pstack ${version}\ncursor/plugins ${commit}\n`))
-  files.set('LICENSE', readFileSync(join(pstackDir, 'LICENSE')))
-  files.set('LICENSE.cursor-team-kit', readFileSync(join(resolvedSource, 'cursor-team-kit', 'LICENSE')))
+  files.set('LICENSE', readNormalizedBytes(join(pstackDir, 'LICENSE')))
+  files.set('LICENSE.cursor-team-kit', readNormalizedBytes(join(resolvedSource, 'cursor-team-kit', 'LICENSE')))
 
   return {
     files,
@@ -403,8 +408,12 @@ export function validate(files, { source, adapterText, oldCommit, upstreamSkillM
       }
       const actualHash = sha256Normalized(readFileSync(fullPath, 'utf8'))
       if (actualHash !== expectedHash) {
+        const presetHint =
+          relPath === 'pstack/skills/setup-pstack/SKILL.md'
+            ? ' Also review and update the panel upstream preset if upstream role defaults changed.'
+            : ''
         problems.push(
-          `Upstream anchor drifted: ${relPath} (expected ${expectedHash}, actual ${actualHash}). Inspect with: git -C ${toPosix(resolvedSource)} diff ${diffBase}..HEAD -- ${relPath}`
+          `Upstream anchor drifted: ${relPath} (expected ${expectedHash}, actual ${actualHash}). Inspect with: git -C ${toPosix(resolvedSource)} diff ${diffBase}..HEAD -- ${relPath}.${presetHint}`
         )
       }
     }

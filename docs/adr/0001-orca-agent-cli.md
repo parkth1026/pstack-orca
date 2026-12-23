@@ -33,11 +33,20 @@ Orca 通过任务书交付角色指令。仅凭启动成功、模型名称或工
 
 ## 实现状态
 
-`v1.0.0` 移除旧版独立控制面脚本与本地模型表，改为由纯 Markdown 适配与三字段 CLI 路由配置落实本决策：
+`v1.0.0` 移除旧版独立控制面脚本与本地模型表，改为纯 Markdown 适配与配置驱动派工。`Issue #21` 在此基础上进一步演进为五项稀疏覆盖：
 
 - [安装与配置同步](../../scripts/install.mjs) 将纯 Markdown 技能树与原生角色直接写入已选一等宿主（`claude`、`codex`、`antigravity`），并将配置保存在 `~/.config/pstack-orca/config.json`（格式见[参考手册](../reference.zh-CN.md#配置文件)）。
-- [路由校验与跨厂商裁判解析](../../scripts/routing.mjs) 校验 `worker`（默认 `"current"`）、`reviewers`（默认 `[]`）和 `judge`（默认 `"auto"`），并对 Arena 的 `judge: "auto"` 执行两步跨厂商模型目录校验。
-- [Orca 适配说明](../../adapter/orca.md) 定义统一的任务书模板、角色指令注入方式及日常派工省略 `--model` 和 `--effort` 的约定，使各 CLI 沿用 Orca **Settings > Agents** 默认值。
+- [路由校验与跨厂商裁判解析](../../scripts/routing.mjs) 校验五项稀疏覆盖（`code`、`judgment`、`swarm`、`reviewers`、`judge`），对旧版三字段配置执行 fail-closed（失败关闭）自动转换，并对有序 `judge` 列表执行模型感知的跨厂商校验。
+- [Orca 适配说明](../../adapter/orca.md) 定义统一任务书模板、五项职责派工映射、默认省略 `--model` / `--effort`、模型/CLI 不可用单次无 `--retry-of` 回退及回执核对约定。
+
+## 2026-12-24 修订（Issue #21）：五项稀疏覆盖与可选模型/Effort
+
+跟踪 [Issue #21](https://github.com/parkth1026/pstack-orca/issues/21)。在保持"默认无需配置、直接沿用 Orca **Settings > Agents**"的前提下，修订 2026-12-22 "仅配三字段 CLI"的限制：
+
+- **五项稀疏覆盖**：`config.json` 的 `routing` 改为稀疏对象（默认 `{}`），仅记录用户主动覆盖的职责，支持按项恢复默认。五个键分别为 `code`、`judgment`、`swarm`（单项 `{ agent, model?, effort? }`，`effort` 依赖 `model`）与 `reviewers`、`judge`（有序非空数组 `[{ agent, model?, effort? }]`）。
+- **跨 CLI 职责拆分原因**：原三字段将所有执行职责合在单个 `worker` 中，导致写代码、判断/文案与验证/机械清理无法独立指定 CLI 或 effort；同时单模型列表无法在同一 CLI 上并行不同模型审查，单值 `judge` 在同厂商主会话下容易失效。拆分为 `code`、`judgment`、`swarm`（即便上游 `code` 与 `judgment` 默认模型相同，拆分仍支持跨 CLI 搭配）、多席位 `reviewers` 与有序列表 `judge` 后，既保留默认零配置体验，又能完整表达原版与跨 CLI 组合。
+- **保留 v1 架构，不恢复 v0 运行期路由引擎**：v1 删除 `models.mjs` 与 7 步控制面脚本的理由仍然成立。本次仍不重建 9 角色动态预算引擎或运行期调度器，不改写 Orca 设置，所有派工、跨厂商裁判校验与失败回退（`worker-stop` / `worker-release` 后发起全新 `worker-start`，禁用 `--retry-of`）全部由 `adapter/orca.md`（<= 120 行）和 `scripts/routing.mjs` 承载。
+- **兼容性与容错**：旧三字段配置与旧 CLI 参数在读取时按严格规则（fail-closed）自动转换；手工改坏的 `routing` 降级为 `{}` 运行并上报 `routingError`，在 `sync` / `remove` 时原样保留损坏内容直至用户重新保存。
 
 ## 同步上游时如何验收
 
