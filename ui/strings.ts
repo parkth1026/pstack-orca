@@ -44,6 +44,9 @@ const zh = {
   task: '<任务>',
   quickLocked: '先在步骤 1 安装至少一个 CLI。',
   quickIntro: '这里汇总了 pstack 全部常用与进阶技巧，按「什么时候 → 干什么」组织，照抄改占位符即可。',
+  openGuide: '打开可视化指南（挂机路线 + 官方图解）',
+  openGuideOpening: '正在打开可视化指南…',
+  openGuideHint: '在 Orca 内置浏览器大屏查看 4 阶放心挂机指南、poteto 6 张官方插画、3 张流程图与 10 篇原文；日常快捷填空发 Prompt 请用右侧栏 pstack prompts 面板（Mod+Alt+P）。',
   spiritTitle: 'poteto 核心心法（写好一条 Prompt）',
   spiritLines: [
     '1. 只给目标、完成判据和要看的证据：不要手写步骤、不要串技能名，也别先抛自己的根因猜测。',
@@ -241,6 +244,9 @@ const en: typeof zh = {
   task: '<task>',
   quickLocked: 'Install at least one CLI in step 1 first.',
   quickIntro: 'Complete pstack cheat sheet organized by when to use each skill or prompt. Copy and swap placeholders.',
+  openGuide: 'Open Visual Guide (Hands-Off Map & Art)',
+  openGuideOpening: 'Opening visual guide...',
+  openGuideHint: 'Opens in Orca built-in browser with the 4-stage hands-off ladder, poteto\'s 6 illustrations, 3 flowcharts, and all 10 chapters. Use the pstack prompts sidebar (Mod+Alt+P) for editable quick-fill prompts.',
   spiritTitle: 'Core pstack rules (how to prompt well)',
   spiritLines: [
     '1. State goal, pass/fail check, and proof wanted: skip step lists, skill chains, and premature cause guesses.',

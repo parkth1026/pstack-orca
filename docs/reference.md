@@ -50,7 +50,7 @@ Default configuration (all roles use Orca **Settings > Agents** defaults):
 
 ## Handlers
 
-Six panel handlers: `status`, `agent-models`, `sync`, `remove`, `save-routing`, and `cleanup-legacy`. Errors use the closed code set: `legacy_detected`, `invalid_hosts`, `not_installed`, `invalid_config`, `confirmation_required`, `io_error`.
+Ten panel handlers: `status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, `prompts`, `targets`, `dispatch`, and `open-guide`. User-editable prompt templates live in `~/.config/pstack-orca/prompts.json` (independent of `config.json`). Errors use the closed code set: `legacy_detected`, `invalid_hosts`, `not_installed`, `invalid_config`, `confirmation_required`, `io_error`.
 
 ## Filesystem protection
 

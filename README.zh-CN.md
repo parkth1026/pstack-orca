@@ -17,7 +17,9 @@
 orca plugin install parkth1026/pstack-orca
 ```
 
-打开侧边栏 **pstack setup**，按单页三段入职流程操作：**1. 安装**（展示本机检测态、一键同步 `codex` / `antigravity` / `claude`，并列出其余可透传的已检测 CLI）、**2. Role Overrides**（可选稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge`，单角色支持主备顺延，并提供上游 `large` / `medium` / `small` 三档推荐预览，配置保存在 `~/.config/pstack-orca/config.json`）、**3. Quick Start**（核心原则、可复制 Prompt 模板与项目验证技能入口）。
+打开侧边栏 **pstack setup**，按单页三段入职流程操作：**1. 安装**（展示本机检测态、一键同步 `codex` / `antigravity` / `claude`，并列出其余可透传的已检测 CLI）、**2. Role Overrides**（可选稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge`，单角色支持主备顺延，并提供上游 `large` / `medium` / `small` 三档推荐预览，配置保存在 `~/.config/pstack-orca/config.json`）、**3. Quick Start**（核心原则、可复制 Prompt 模板、项目验证技能，以及一键在 Orca 内置浏览器大屏打开 **pstack Visual Guide**——含 4 阶放心挂机路线图、poteto 官方 6 张插画、3 张离线流程图与 10 篇完整指南）。
+
+打开右侧栏 **pstack prompts**（快捷键 `Mod+Alt+P`）使用可编辑快捷 Prompt 工作台（持久化在 `~/.config/pstack-orca/prompts.json`）：按场景查用法与示例、表单填空 `<占位符>`，一键填入当前 CLI 终端输入框（不自动回车）、直接发送到对话或新开 Agent。
 
 也可以在仓库目录运行安装 CLI：
 

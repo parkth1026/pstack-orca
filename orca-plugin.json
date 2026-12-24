@@ -4,19 +4,31 @@
   "id": "parkth1026-pstack-orca",
   "name": "pstack for Orca",
   "version": "0.7.0",
-  "description": "Minimal Orca-native multi-CLI orchestration and pure Markdown skill sync for pstack.",
+  "description": "Minimal Orca-native multi-CLI orchestration, editable prompt launcher, visual guide, and pure Markdown skill sync for pstack.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",
   "license": "MIT",
   "engines": { "orca": ">=1.4.248" },
   "pluginApi": 1,
   "main": "main.mjs",
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "agent:read" },
+    { "kind": "terminal:send" },
+    { "kind": "agent:launch" }
+  ],
   "contributes": {
     "commands": [
-      { "id": "parkth1026-pstack.status", "title": "pstack: Show installed status" }
+      { "id": "parkth1026-pstack.status", "title": "pstack: Show installed status" },
+      { "id": "parkth1026-pstack.guide", "title": "pstack: Open visual guide" },
+      { "id": "parkth1026-pstack.prompts", "title": "pstack: Open prompt launcher" }
+    ],
+    "keybindings": [
+      { "command": "parkth1026-pstack.prompts", "key": "Mod+Alt+P", "when": "global" }
     ],
     "panels": [
-      { "id": "pstack-setup", "title": "pstack setup", "icon": "blocks", "entry": "ui/panel.tsx", "ui": "components" }
+      { "id": "pstack-setup", "title": "pstack setup", "icon": "blocks", "entry": "ui/panel.tsx", "ui": "components" },
+      { "id": "pstack-prompts", "title": "pstack prompts", "icon": "zap", "entry": "ui/prompts-panel.tsx", "ui": "components" }
     ],
     "statusBarItems": [
       { "id": "parkth1026-pstack", "text": "pstack", "tooltip": "pstack: Show installed status", "command": "parkth1026-pstack.status" }

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import activate, { detectAgents, listAgentModels, orcaLaunch } from '../main.mjs'
+import activate, { collectTargets, deactivate, detectAgents, dispatchPrompt, listAgentModels, orcaLaunch } from '../main.mjs'
 
 const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version
 
@@ -27,7 +27,7 @@ function makeMockOrca() {
   return { orca, handlers, commands, statusUpdates, logs }
 }
 
-test('plugin worker registers only 6 handlers, updates statusBar, and auto-resyncs drifted installs', async (t) => {
+test('plugin worker registers 10 handlers, updates statusBar, and auto-resyncs drifted installs', async (t) => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'pstack-worker-test-'))
   const savedEnv = {
     HOME: process.env.HOME,
@@ -50,8 +50,16 @@ test('plugin worker registers only 6 handlers, updates statusBar, and auto-resyn
 
   assert.deepEqual(
     [...mock.handlers.keys()].sort(),
-    ['agent-models', 'cleanup-legacy', 'remove', 'save-routing', 'status', 'sync']
+    ['agent-models', 'cleanup-legacy', 'dispatch', 'open-guide', 'prompts', 'remove', 'save-routing', 'status', 'sync', 'targets']
   )
+  assert.deepEqual(
+    [...mock.commands.keys()].sort(),
+    ['parkth1026-pstack.guide', 'parkth1026-pstack.prompts', 'parkth1026-pstack.status']
+  )
+  const listedPrompts = await mock.handlers.get('prompts')({ action: 'list', lang: 'zh' })
+  assert.equal(listedPrompts.ok, true)
+  assert.ok(listedPrompts.items.length >= 15)
+  await deactivate()
   assert.equal((await mock.handlers.get('agent-models')({ agent: 'x & calc' })).code, 'invalid_config')
   assert.match(mock.statusUpdates.at(-1).text, /not installed/)
 
@@ -201,4 +209,46 @@ test('Windows .cmd/.bat launch rejects unsafe cmd.exe metacharacters before spaw
   const agents = await detectAgents(mock.orca, { env: { ORCA_CLI_COMMAND: 'C:\\orca&calc.cmd' } })
   assert.deepEqual(agents, [])
   assert.ok(mock.logs.some((l) => l.includes('Unsafe cmd.exe argument')))
+})
+
+test('collectTargets and dispatchPrompt fill terminal without Enter, send with Enter, launch agent, and reject invalid inputs', async () => {
+  const calls = []
+  const orca = {
+    log: () => {},
+    host: {
+      call: async (method, params) => {
+        calls.push({ method, params })
+        if (method === 'workspace.readContext') {
+          return { workspaceId: 'ws-1', displayName: 'demo', branch: 'main', terminals: [{ id: 'term-1', title: 'Codex' }] }
+        }
+        if (method === 'agents.list') {
+          return { agents: [{ terminalId: 'term-1', title: 'Codex CLI', agent: 'codex', state: 'waiting' }] }
+        }
+        if (method === 'terminal.sendText') return { accepted: true }
+        if (method === 'agent.launch') return { terminalId: 'term-new' }
+        return { ok: true }
+      },
+    },
+  }
+
+  const targets = await collectTargets(orca, async () => [{ id: 'codex', name: 'Codex' }])
+  assert.equal(targets.ok, true)
+  assert.equal(targets.terminals[0].id, 'term-1')
+  assert.equal(targets.terminals[0].title, 'Codex CLI')
+
+  const fill = await dispatchPrompt(orca, { mode: 'fill-terminal', targetId: 'term-1', text: '/poteto-mode fix bug' })
+  assert.equal(fill.ok, true)
+  assert.deepEqual(calls.at(-1), { method: 'terminal.sendText', params: { terminalId: 'term-1', text: '/poteto-mode fix bug', enter: false } })
+
+  const send = await dispatchPrompt(orca, { mode: 'send-terminal', targetId: 'term-1', text: '/poteto-mode fix bug' })
+  assert.equal(send.ok, true)
+  assert.deepEqual(calls.at(-1), { method: 'terminal.sendText', params: { terminalId: 'term-1', text: '/poteto-mode fix bug', enter: true } })
+
+  const launch = await dispatchPrompt(orca, { mode: 'launch-agent', agent: 'codex', text: '/poteto-mode build' })
+  assert.equal(launch.ok, true)
+  assert.equal(launch.terminalId, 'term-new')
+
+  assert.equal((await dispatchPrompt(orca, { mode: 'fill-terminal', targetId: 'term-1', text: '   ' })).code, 'invalid_config')
+  assert.equal((await dispatchPrompt(orca, { mode: 'send-chat', targetId: 'bad', text: 'hi' })).code, 'invalid_config')
+  assert.equal((await dispatchPrompt(orca, { mode: 'launch-agent', agent: 'bad & cli', text: 'hi' })).code, 'invalid_config')
 })

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildGuide, DEFAULT_GUIDE_GENERATED } from './build-guide.mjs'
 import { TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -492,7 +493,8 @@ export function validate(files, { source, adapterText, oldCommit, upstreamSkillM
   return problems
 }
 
-export function buildTree({ source, outDir = DEFAULT_OUT, adapterPath = DEFAULT_ADAPTER, check = false, dryRun = false, anchors = UPSTREAM_ANCHORS }) {
+export function buildTree({ source, outDir = DEFAULT_OUT, guideOutDir, adapterPath = DEFAULT_ADAPTER, check = false, dryRun = false, anchors = UPSTREAM_ANCHORS }) {
+  const effectiveGuideOut = guideOutDir ?? (resolvePath(outDir) === resolvePath(DEFAULT_OUT) ? DEFAULT_GUIDE_GENERATED : null)
   const resolvedSource = source ? resolvePath(source) : undefined
   if (!hasValidSourceLayout(resolvedSource)) {
     return {
@@ -542,6 +544,19 @@ export function buildTree({ source, outDir = DEFAULT_OUT, adapterPath = DEFAULT_
     if (drifted.length > 0) {
       return { ok: false, code: 'tree_drifted', drifted, version: rendered.version, commit: rendered.commit }
     }
+    if (effectiveGuideOut) {
+      const guideCheck = buildGuide({ source: resolvedSource, outDir: effectiveGuideOut, check: true })
+      if (!guideCheck.ok) {
+        return {
+          ok: false,
+          code: guideCheck.code,
+          drifted: guideCheck.drifted?.map((k) => `guide/generated/${k}`),
+          problems: guideCheck.problems,
+          version: rendered.version,
+          commit: rendered.commit,
+        }
+      }
+    }
     return { ok: true, check: true, version: rendered.version, commit: rendered.commit }
   }
 
@@ -550,6 +565,12 @@ export function buildTree({ source, outDir = DEFAULT_OUT, adapterPath = DEFAULT_
     const dest = join(outDir, relPath)
     mkdirSync(dirname(dest), { recursive: true })
     writeFileSync(dest, bytes)
+  }
+  if (effectiveGuideOut) {
+    const guideRes = buildGuide({ source: resolvedSource, outDir: effectiveGuideOut })
+    if (!guideRes.ok) {
+      return { ok: false, code: guideRes.code, problems: guideRes.problems, version: rendered.version, commit: rendered.commit }
+    }
   }
   return {
     ok: true,

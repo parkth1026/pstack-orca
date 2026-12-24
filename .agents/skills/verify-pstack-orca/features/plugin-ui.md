@@ -1,6 +1,6 @@
 # Validate Orca plugin manifest, worker, and UI panel
 
-The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 6 panel handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), one command (`parkth1026-pstack.status`), and one status bar item (`parkth1026-pstack`). The panel renders a bilingual (Chinese / English) single-page three-step flow (**1. Install** -> **2. Role Overrides** -> **3. Quick Start**) with immediate serialized saves, upstream `large`/`medium`/`small` preset previews, passthrough CLI visibility, and single-role primary + backup editing. Orca CLI validates the manifest, static checks, UI component tests, and release entry.
+The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`, `ui/prompts-panel.tsx`) exposes 10 panel handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, `prompts`, `targets`, `dispatch`, `open-guide`), three commands (`parkth1026-pstack.status`, `parkth1026-pstack.guide`, `parkth1026-pstack.prompts`), and one status bar item (`parkth1026-pstack`). `pstack setup` renders a bilingual (Chinese / English) single-page three-step flow (**1. Install** -> **2. Role Overrides** -> **3. Quick Start**) with Visual Guide launch; `pstack prompts` (`Mod+Alt+P`) provides an editable prompt workbench with live placeholder fill and active terminal/chat delivery. Orca CLI validates the manifest, static checks, UI component tests, and release entry.
 
 ## Sub-features
 
@@ -8,7 +8,7 @@ The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 6 panel
 - `plugin-check` runs static plugin compatibility and API checks on the repository.
 - `plugin-ui-test` executes the Orca UI component test harness against `./ui` (`ui/panel.tsx`).
 - `plugin-release-entry` verifies the release package entry metadata for distribution.
-- `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, async `detectAgents` / `listAgentModels` (with normalized `efforts` strings), `parkth1026-pstack.status`, and all 6 panel handlers via Node tests.
+- `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, async `detectAgents` / `listAgentModels` (with normalized `efforts` strings), commands, and all 10 panel handlers via Node tests.
 
 ## How to get to it (user POV)
 

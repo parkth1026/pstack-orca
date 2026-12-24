@@ -1,0 +1,1098 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>pstack Visual Guide — Orca</title>
+<link rel="icon" type="image/png" href="./generated/assets/logo.png" />
+<style>
+:root {
+  --bg: #0e1014;
+  --bg-elev: #151921;
+  --bg-card: #191e28;
+  --bg-code: #101319;
+  --border: #272e3d;
+  --border-strong: #374157;
+  --fg: #e9edf5;
+  --fg-muted: #9aa5b8;
+  --fg-subtle: #6f7c93;
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --green: #34d399;
+  --green-soft: rgba(52, 211, 153, 0.14);
+  --amber: #fbbf24;
+  --amber-soft: rgba(251, 191, 36, 0.14);
+  --red: #f87171;
+  --red-soft: rgba(248, 113, 113, 0.14);
+  --purple: #a78bfa;
+  --purple-soft: rgba(167, 139, 250, 0.14);
+  --radius: 10px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+html[data-theme="light"] {
+  --bg: #f6f8fb;
+  --bg-elev: #ffffff;
+  --bg-card: #ffffff;
+  --bg-code: #f0f3f8;
+  --border: #dce2ec;
+  --border-strong: #bcc6d6;
+  --fg: #141923;
+  --fg-muted: #4b5669;
+  --fg-subtle: #6b768a;
+  --accent: #0284c7;
+  --accent-soft: rgba(2, 132, 199, 0.1);
+  --green: #059669;
+  --green-soft: rgba(5, 150, 105, 0.1);
+  --amber: #d97706;
+  --amber-soft: rgba(217, 119, 6, 0.1);
+  --red: #dc2626;
+  --red-soft: rgba(220, 38, 38, 0.1);
+  --purple: #7c3aed;
+  --purple-soft: rgba(124, 58, 237, 0.1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: var(--font-sans); line-height: 1.6; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre { font-family: var(--font-mono); }
+
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 20px; background: var(--bg-elev); border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+.brand img { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border); }
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid transparent;
+}
+.pill.green { background: var(--green-soft); color: var(--green); }
+.pill.amber { background: var(--amber-soft); color: var(--amber); }
+.pill.purple { background: var(--purple-soft); color: var(--purple); }
+.pill.muted { background: var(--bg-code); color: var(--fg-muted); border-color: var(--border); }
+
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn, select, input[type="text"], textarea {
+  font: inherit; color: var(--fg); background: var(--bg-code);
+  border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 12px;
+}
+.btn { cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-weight: 500; transition: border-color .15s, background .15s; }
+.btn:hover { border-color: var(--border-strong); background: var(--bg-card); }
+.btn.primary { background: var(--accent); color: #06131c; border-color: transparent; font-weight: 600; }
+.btn.primary:hover { opacity: 0.92; }
+.btn.green { background: var(--green-soft); color: var(--green); border-color: rgba(52,211,153,0.35); }
+.btn.sm { padding: 3px 8px; font-size: 11.5px; }
+
+.layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); max-width: 1420px; margin: 0 auto; min-height: calc(100vh - 52px); }
+.sidebar {
+  position: sticky; top: 52px; align-self: start; height: calc(100vh - 52px); overflow-y: auto;
+  padding: 16px 12px; border-right: 1px solid var(--border); background: var(--bg-elev);
+}
+.nav-group { margin-bottom: 16px; }
+.nav-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--fg-subtle); padding: 0 8px 6px; }
+.nav-link {
+  display: block; padding: 6px 8px; border-radius: 7px; color: var(--fg-muted); font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.nav-link:hover, .nav-link.active { background: var(--accent-soft); color: var(--fg); text-decoration: none; }
+
+.main { padding: 28px 34px 72px; min-width: 0; }
+section { margin-bottom: 48px; scroll-margin-top: 68px; }
+h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; }
+h2 { margin: 0 0 10px; font-size: 21px; line-height: 1.3; display: flex; align-items: center; gap: 10px; }
+h3 { margin: 0 0 6px; font-size: 15.5px; }
+.lead { color: var(--fg-muted); font-size: 14.5px; margin: 0 0 18px; max-width: 860px; }
+
+.hero {
+  display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; align-items: center;
+  padding: 22px 24px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+.hero img.cover { width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; }
+.quote-box {
+  margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--amber);
+  background: var(--amber-soft); border-radius: 0 8px 8px 0; font-size: 13px;
+}
+
+.gate-card {
+  padding: 18px 20px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.gate-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.gate-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.gate-item {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--bg-code); cursor: pointer;
+}
+.gate-item.checked { border-color: rgba(52, 211, 153, 0.5); background: var(--green-soft); }
+.gate-item input { margin-top: 3px; accent-color: var(--green); }
+.gate-item strong { display: block; font-size: 13px; }
+.gate-item span { display: block; font-size: 12px; color: var(--fg-muted); }
+
+.ladder { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.stage-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px;
+  background: var(--bg-card); border: 1px solid var(--border);
+}
+.stage-card.highlight { border-color: rgba(56, 189, 248, 0.45); }
+.stage-desc { font-size: 12.5px; color: var(--fg-muted); margin: 0; }
+.code-snippet {
+  position: relative; background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 9px 11px; font-family: var(--font-mono); font-size: 11.8px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word; color: var(--fg);
+}
+.snippet-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+
+.compare-table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.compare-table th, .compare-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.compare-table th { background: var(--bg-code); font-size: 12px; color: var(--fg-muted); }
+.compare-table tr:last-child td { border-bottom: none; }
+.bad { color: var(--red); }
+.good { color: var(--green); }
+
+.scene-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+.scene-card {
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 12px;
+  background: var(--bg-card); border: 1px solid var(--border);
+}
+.scene-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; border-bottom: 1px solid var(--border); }
+.scene-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  font-family: var(--font-mono); font-size: 11px; padding: 2px 7px; border-radius: 6px;
+  background: var(--bg-code); border: 1px solid var(--border); color: var(--fg-muted); cursor: pointer;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+
+.diagram-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+.diagram-card {
+  padding: 18px 20px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border);
+}
+.diagram-wrap { overflow-x: auto; padding-top: 10px; }
+.diagram-wrap svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.toolbar input[type="text"] { min-width: 220px; flex: 1; max-width: 360px; }
+.tab-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-code); color: var(--fg-muted); cursor: pointer; font-size: 12px; }
+.tab-btn.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(56,189,248,0.45); font-weight: 600; }
+
+.prompt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+.prompt-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 11px;
+  background: var(--bg-card); border: 1px solid var(--border);
+}
+.prompt-card.pinned { border-color: rgba(251, 191, 36, 0.5); }
+.placeholder-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.placeholder-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--fg-muted); }
+
+.catalog-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.cat-item { padding: 11px 13px; border-radius: 9px; background: var(--bg-card); border: 1px solid var(--border); }
+.cat-item .name { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.cat-item .desc { font-size: 12.5px; color: var(--fg-muted); margin-top: 4px; }
+
+.chapter-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.md-box {
+  padding: 22px 26px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border);
+  font-size: 14px; line-height: 1.72;
+}
+.md-box img { max-width: 100%; border-radius: 10px; border: 1px solid var(--border); margin: 12px 0; display: block; }
+.md-box pre {
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; position: relative;
+}
+.md-box code:not(pre code) { background: var(--bg-code); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
+.md-box h1 { font-size: 22px; margin-top: 0; }
+.md-box h2 { font-size: 17px; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--border); }
+.md-box h3 { font-size: 15px; margin-top: 16px; }
+.md-box ul, .md-box ol { padding-left: 22px; }
+.md-box blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.code-block-bar { display: flex; justify-content: flex-end; gap: 6px; margin: -6px 0 12px; }
+
+.toast {
+  position: fixed; bottom: 20px; right: 24px; z-index: 60;
+  padding: 9px 14px; border-radius: 9px; background: var(--bg-card); border: 1px solid var(--green);
+  color: var(--fg); font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .18s, transform .18s;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar {
+    position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border);
+    padding: 8px 12px; display: flex; gap: 6px; overflow-x: auto; align-items: center;
+  }
+  .sidebar .nav-group { display: flex; gap: 6px; margin: 0; align-items: center; }
+  .sidebar .nav-group:last-child, .sidebar .nav-label { display: none; }
+  .sidebar .nav-link { padding: 4px 10px; font-size: 12px; background: var(--bg-code); border: 1px solid var(--border); flex-shrink: 0; }
+  .hero { grid-template-columns: 1fr; }
+  .main { padding: 18px 16px 56px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img src="./generated/assets/logo.png" alt="pstack logo" />
+    <span>pstack Visual Guide</span>
+    <span class="pill" id="versionPill">pstack</span>
+    <span class="pill muted" id="orcaPill">Offline</span>
+  </div>
+  <div class="controls">
+    <select id="targetSelect" style="display:none" aria-label="Target agent"></select>
+    <button class="btn sm" id="refreshTargetsBtn" style="display:none">↻</button>
+    <button class="btn sm" id="langBtn">English</button>
+    <button class="btn sm" id="themeBtn">☀ Light</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label" data-i18n="navCore">核心主线</div>
+      <a class="nav-link" href="#autonomy" data-i18n="navAutonomy">1. 如何做到放心挂机</a>
+      <a class="nav-link" href="#workflows" data-i18n="navWorkflows">2. 六大场景官方图解</a>
+      <a class="nav-link" href="#diagrams" data-i18n="navDiagrams">3. 三张核心流程图</a>
+      <a class="nav-link" href="#prompts" data-i18n="navPrompts">4. 快捷 Prompt 工作台</a>
+      <a class="nav-link" href="#catalog" data-i18n="navCatalog">5. 全量速查索引</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label" data-i18n="navChapters">上游官方 10 篇原文</div>
+      <div id="chapterNav"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <section id="autonomy">
+      <div class="hero">
+        <div>
+          <span class="pill purple" data-i18n="heroBadge">从零到放心过夜挂机 · 4 阶信任路线图</span>
+          <h1 data-i18n="heroTitle">为什么装完 pstack 还不能直接无脑挂机？</h1>
+          <p class="lead" data-i18n="heroLead">pstack 不是「装完就能挂一晚上」的魔法，而是一套先把验证门禁立稳、再逐级放权给 Agent 自治的工程系统。先让 Agent 拥有你自己用的验收工具，过夜循环才不会变成垃圾代码放大器。</p>
+          <div class="quote-box" data-i18n="heroQuote">Poteto 原话（07-overnight.md）：「一条你不信任的循环只会更快地产出未经检验的代码，每次迭代都在叠加烂摊子。真正让过夜挂机安全的不是祈祷，而是可判红绿的完成条件、独立 worktree，以及明早可审计的决策日志。」</div>
+        </div>
+        <img class="cover" src="./generated/assets/overnight.jpg" alt="pstack overnight loop illustration" />
+      </div>
+
+      <div class="gate-card">
+        <div class="gate-header">
+          <div>
+            <h3 data-i18n="gateTitle">放手过夜前：4 项硬门槛自检（全部勾满再开挂机）</h3>
+            <span style="font-size:12.5px;color:var(--fg-muted)" data-i18n="gateSub">缺任何一项就留在 L1/L2 盯屏跑，先补齐缺失项。</span>
+          </div>
+          <span class="pill amber" id="gateStatus">0 / 4</span>
+        </div>
+        <div class="gate-list" id="gateList"></div>
+      </div>
+
+      <h2 data-i18n="ladderTitle">4 阶通关路径：今天该跑哪一步，何时进入挂机</h2>
+      <div class="ladder" id="ladderGrid"></div>
+
+      <h3 style="margin-bottom:8px" data-i18n="pitfallTitle">挂机常见翻车 vs 正确过夜契约（含 Orca 环境映射）</h3>
+      <table class="compare-table" id="pitfallTable"></table>
+    </section>
+
+    <section id="workflows">
+      <h2 data-i18n="wfTitle">六大高频场景 · Poteto 官方插画全览</h2>
+      <p class="lead" data-i18n="wfLead">全部 6 张官方插画直接同步自上游 cursor/plugins/pstack。按当前手头的事对号入座，点卡片下方即可复制或直接填入当前终端。</p>
+      <div class="scene-grid" id="sceneGrid"></div>
+    </section>
+
+    <section id="diagrams">
+      <h2 data-i18n="diagTitle">三张官方核心流程图（离线自适应 SVG）</h2>
+      <p class="lead" data-i18n="diagLead">对应上游 02-poteto-mode、04-design、07-overnight 三处关键执行闭环。</p>
+      <div class="diagram-grid" id="diagramGrid"></div>
+    </section>
+
+    <section id="prompts">
+      <h2 data-i18n="promptTitle">可编辑快捷 Prompt 工作台</h2>
+      <p class="lead" data-i18n="promptLead">填写占位符即可实时拼出完整 Prompt；在 Orca 内打开时可直接填入当前终端输入框（不自动回车）或直发对话，并与右侧栏 pstack prompts 共享同一份 ~/.config/pstack-orca/prompts.json。</p>
+      <div class="toolbar">
+        <input type="text" id="promptSearch" placeholder="搜索场景、技能或关键词..." />
+        <div id="promptCats" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="prompt-grid" id="promptGrid"></div>
+    </section>
+
+    <section id="catalog">
+      <h2 data-i18n="catTitle">全量速查索引（直接解析自上游 README）</h2>
+      <div class="toolbar">
+        <button class="tab-btn active" data-cat="playbooks" id="tabPlaybooks">Playbooks</button>
+        <button class="tab-btn" data-cat="skills" id="tabSkills">Skills</button>
+        <button class="tab-btn" data-cat="principles" id="tabPrinciples">Principles</button>
+        <input type="text" id="catalogSearch" placeholder="过滤名称或说明..." />
+      </div>
+      <div class="catalog-list" id="catalogList"></div>
+    </section>
+
+    <section id="chapters">
+      <h2 data-i18n="chapTitle">上游官方 10 篇完整指南（原文 + 原图）</h2>
+      <p class="lead" data-i18n="chapLead">完整保留上游英文原文、官方插画与流程图，随 build-tree.mjs 自动同步零漂移。任意代码块可直接复制或填入终端。</p>
+      <div class="chapter-tabs" id="chapterTabs"></div>
+      <article class="md-box" id="chapterContent"></article>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="./generated/data.js"></script>
+<script>
+(() => {
+  const DATA = window.PSTACK_GUIDE_DATA || { version: '0.15.51', commit: '', playbooks: [], skills: [], principles: [], chapters: [], builtinPrompts: [] };
+  const API_TOKEN = window.__PSTACK_GUIDE_TOKEN__ || '';
+  const HAS_API = Boolean(API_TOKEN);
+
+  const hashParams = new URLSearchParams((location.hash || '').replace(/^#/, '').split('?')[1] || '');
+  const hashLang = hashParams.get('lang');
+  let lang = (hashLang === 'zh' || hashLang === 'en') ? hashLang : (localStorage.getItem('pstack.guide.lang') || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'));
+  let theme = localStorage.getItem('pstack.guide.theme') || 'dark';
+  let activePromptCat = 'all';
+  let promptQuery = '';
+  let activeCatalogTab = 'playbooks';
+  let catalogQuery = '';
+  let activeChapterId = (DATA.chapters[0] && DATA.chapters[0].id) || 'overview';
+  let livePrompts = null;
+  let targets = { terminals: [], chats: [], agents: [], workspace: null };
+  let selectedTarget = '';
+  const placeholderValues = {};
+
+  const I18N = {
+    zh: {
+      navCore: '核心主线',
+      navAutonomy: '1. 如何做到放心挂机',
+      navWorkflows: '2. 六大场景官方图解',
+      navDiagrams: '3. 三张核心流程图',
+      navPrompts: '4. 快捷 Prompt 工作台',
+      navCatalog: '5. 全量速查索引',
+      navChapters: '上游官方 10 篇原文',
+      heroBadge: '从零到放心过夜挂机 · 4 阶信任路线图',
+      heroTitle: '为什么装完 pstack 还不能直接无脑挂机？',
+      heroLead: 'pstack 不是「装完就能挂一晚上」的魔法，而是一套先把验证门禁立稳、再逐级放权给 Agent 自治的工程系统。先让 Agent 拥有你自己用的验收工具，过夜循环才不会变成垃圾代码放大器。',
+      heroQuote: 'Poteto 原话（07-overnight.md）：「一条你不信任的循环只会更快地产出未经检验的代码，每次迭代都在叠加烂摊子。真正让过夜挂机安全的不是祈祷，而是可判红绿的完成条件、独立 worktree，以及明早可审计的决策日志。」',
+      gateTitle: '放手过夜前：4 项硬门槛自检（全部勾满再开挂机）',
+      gateSub: '缺任何一项就先留在 L1/L2 盯屏跑，点击对应卡片可直接补齐。',
+      gateReady: '✓ 4/4 已就绪，可安全挂机',
+      ladderTitle: '4 阶通关路径：今天该跑哪一步，何时进入挂机',
+      pitfallTitle: '挂机常见翻车 vs 正确过夜契约（含 Orca 环境映射）',
+      wfTitle: '六大高频场景 · Poteto 官方插画全览',
+      wfLead: '全部 6 张官方插画直接同步自上游 cursor/plugins/pstack。按手头任务对号入座，一键复制或直接填入当前终端。',
+      diagTitle: '三张官方核心流程图（离线自适应 SVG）',
+      diagLead: '对应上游 02-poteto-mode、04-design、07-overnight 三处核心执行闭环。',
+      promptTitle: '可编辑快捷 Prompt 工作台',
+      promptLead: '填写占位符实时生成完整 Prompt；在 Orca 内打开时可直接填入当前终端输入框（不回车）或直发，并与右侧栏 pstack prompts 共享 ~/.config/pstack-orca/prompts.json。',
+      catTitle: '全量速查索引（直接解析自上游 README）',
+      chapTitle: '上游官方 10 篇完整指南（原文 + 原图）',
+      chapLead: '完整保留上游英文原文、官方插画与流程图，随 build-tree.mjs 自动同步零漂移。任意代码块可直接复制或填入终端。',
+      copy: '复制',
+      copied: '已复制到剪贴板',
+      fill: '填入终端',
+      send: '直接发送',
+      launch: '新开 Agent',
+      saveCustom: '存为我的模板',
+      openChap: '看对应章节',
+      searchPrompts: '搜索场景、技能或关键词...',
+      searchCatalog: '过滤名称或说明...',
+      all: '全部',
+      cats: { 'hands-off': '挂机与过夜', daily: '日常开发', understand: '理解代码', design: '设计与对抗', verify: '验收与交付', custom: '我的自定义' },
+      orcaConnected: '已连接 Orca',
+      orcaOffline: '离线浏览模式',
+      noTarget: '当前无活跃终端/对话（可复制或新开 Agent）',
+      langSwitch: 'English',
+      themeLight: '☀ 浅色',
+      themeDark: '☾ 深色',
+      gates: [
+        { id: 'g1', title: '1. 你亲手跑过或盯着跑过一次', desc: '先用 L1 盯屏跑完一两个真实任务，清楚「合格交付」长什么样。' },
+        { id: 'g2', title: '2. 仓库已建真实验证技能', desc: '运行过 /create-verification-skill，Agent 能跑真实启动/验收而非只看能编译。' },
+        { id: 'g3', title: '3. 写清过夜契约 4 要素', desc: '独立 worktree + 可判红绿 done means + don\'t ask before committing + 卡死逃生阀。' },
+        { id: 'g4', title: '4. 约定决策日志与唤醒', desc: '加 keep a decision log（decisions.tsv），明早用 /show-me-your-work 只审 Attention。' },
+      ],
+      stages: [
+        {
+          badge: 'L0 · 准备（只做一次）',
+          title: '装好 CLI + 建项目验证技能',
+          desc: '完成左侧 Step 1/2 后，第一时间在你的仓库跑 /create-verification-skill，让 Agent 拿到和你一样的验收脚本。没有这一步就不要挂机。',
+          prompt: '/create-verification-skill',
+          highlight: false,
+        },
+        {
+          badge: 'L1 · 盯屏建信任',
+          title: '日常任务交给 /poteto-mode',
+          desc: '只给「目标 + 可判红绿的验真条件 + 硬约束（如 repro first）」，不写冗长步骤。看它自动拉 playbook、先复现再修、拿真实输出交差。',
+          prompt: '/poteto-mode <Bug 现象>。repro first, then fix and verify，附上修复前后真实输出。',
+          highlight: false,
+        },
+        {
+          badge: 'L2 · 白天多路并行',
+          title: '难设计开 /arena，提 PR 用 babysit / ship',
+          desc: '跨边界先 /architect，关键分歧用 /arena 让多模型竞争并跨厂商裁判；大范围检查用 /swarm；提 PR 后交给 babysit 盯 CI 与评审。',
+          prompt: '/arena <关键设计或实现>，并发 3 路候选，跨厂商评审后嫁接最优方案并验证。',
+          highlight: false,
+        },
+        {
+          badge: 'L3 · 放心过夜与队列挂机',
+          title: '签好过夜契约再合盖，明早审日志',
+          desc: '单任务用 im going to bed + 独立 worktree + done means + decision log；多 PR 队列先用 autopilot-stack（明早自合），完全信任后再用 full autopilot。',
+          prompt: "/poteto-mode im going to bed. migrate <target> in a fresh worktree off main. done means <pass/fail checks>. keep a decision log. don't ask before committing. if stuck, stop and write up why.",
+          highlight: true,
+        },
+      ],
+      pitfalls: [
+        ['❌ 挂机反模式（必然翻车）', '✅ 正确过夜契约', 'Orca 宿主落地说明'],
+        ['"帮我优化 4 小时性能"', 'done means p95 < 120ms 且全量单测绿，每轮记 decisions.tsv', '时长不是验收条件；必须给可判红绿的检查命令'],
+        ['"直接在当前分支改完提交"', 'in a fresh worktree off main', 'Orca 原生支持隔离 worktree，不碰你手头未提交改动'],
+        ['"不行就继续试直到搞定"', 'if truly stuck after 3 tries, stop and write up why', '加逃生阀防 Agent 悄悄放宽测试或乱改需求'],
+        ['"睡醒翻 300 条对话找问题"', 'keep a decision log → 明早 /show-me-your-work 或 /ketchup', '跨模型先审 decisions.tsv，只看 Attention 风险清单'],
+        ['"以为所有 CLI 都有 /loop"', 'Claude 用 /loop；Antigravity 用日程；Codex/通用用 Orca Automations 或续跑提示', '遵循 adapter/orca.md 宿主映射，不生搬 Cursor 专属命令'],
+      ],
+      scenes: [
+        { img: 'router.jpg', stage: 'L1', chapter: '02-poteto-mode', title: '1. 一句目标自动路由 22 套 Playbook', when: '日常 90% 的开发入口：只说目标、红绿验收标准与硬约束，让 /poteto-mode 自动拉起对应剧本。', chips: ['/poteto-mode', '$poteto-mode', '/poteto-help'], prompt: '/poteto-mode add a --json flag to this command. text output stays byte-identical. verify both.' },
+        { img: 'understanding.jpg', stage: 'L1', chapter: '03-understand', title: '2. 改前先查清机制与历史约束', when: '接手陌生代码、需求模糊或怕踩隐蔽历史坑时，先只读查实再动刀。', chips: ['/how', '/why', '/teach', '/recall', '/in-your-own-words', '/blast-radius'], prompt: '/how do we cancel runs? do we have an n+1 when looking up runs? read-only first.' },
+        { img: 'design.jpg', stage: 'L2', chapter: '04-design', title: '3. 跨边界设计、多模型擂台与对抗挑刺', when: '架构一旦定错返工成本高时，先定边界、开多路竞争并由跨厂商裁判打分或对抗攻击。', chips: ['/architect', '/arena', '/swarm', '/interrogate'], prompt: '/interrogate review this branch. keep only findings proven by running code.' },
+        { img: 'verification.jpg', stage: 'L0/L2', chapter: '06-verify-and-ship', title: '4. 真实验证门禁与合栈交付', when: '杜绝「能编译就算好」：建项目级验真/形式化技能，测性能跑核验清单，PR 交给 babysit 与 shipping。', chips: ['/create-verification-skill', '/create-formal-verification-skill', '/benchmark-checklist', 'babysit', 'land the stack'], prompt: '/create-verification-skill' },
+        { img: 'overnight.jpg', stage: 'L3', chapter: '07-overnight', title: '5. 过夜自治循环与多 PR 队列', when: '满足 4 项硬门槛后离开电脑，让 Agent 在独立 worktree 按契约循环推进并记录 decisions.tsv。', chips: ['im going to bed', 'autopilot-stack', 'autopilot-full', '/show-me-your-work', '/ketchup', 'pause safely'], prompt: "/poteto-mode autopilot these changes, but don't merge. i'll review and land in the morning." },
+        { img: 'recipes.jpg', stage: 'L1-L3', chapter: '10-recipes-and-pitfalls', title: '6. 高频配方、去废话与自我进化', when: '提交前清理注释与 AI 腔，任务跑完把踩过的坑沉淀成技能、类型或 CI 门禁。', chips: ['/tdd', '/no-comments', '/unslop', '/reflect', '/correct', '/automate-me'], prompt: '/correct mine recent commits and review feedback for recurring mistakes and encode guardrails.' },
+      ],
+      diagrams: [
+        { id: 'router', title: '图 1 · /poteto-mode 路由决策流（02-poteto-mode.md）', desc: '你的提示词只需给目标与红绿标准，poteto-mode 先读原则索引，再自动匹配 22 套剧本之一并统一在终点真实验证。' },
+        { id: 'arena', title: '图 2 · /arena 多候选竞争 + 跨厂商裁判流（04-design.md）', desc: '多 CLI 并行各做一版 → 强制不同厂商的只读裁判打分（同厂商绝不自审）→ 选最佳基线并嫁接其他方案优点 → 实跑验真。' },
+        { id: 'overnight', title: '图 3 · 过夜挂机自治闭环（07-overnight.md）', desc: '每轮只做最小有依据的改动并立即实测：有进展就提交，无进展直接丢弃回滚，每步落一行 decisions.tsv 供明早审计。' },
+      ],
+    },
+    en: {
+      navCore: 'Core Path',
+      navAutonomy: '1. Path to Hands-Off Runs',
+      navWorkflows: '2. Six Official Visual Guides',
+      navDiagrams: '3. Three Core Flowcharts',
+      navPrompts: '4. Editable Prompt Workbench',
+      navCatalog: '5. Full Catalog Search',
+      navChapters: 'Upstream 10 Chapters',
+      heroBadge: 'Zero to Safe Overnight Autonomy · 4-Stage Trust Ladder',
+      heroTitle: 'Why installing pstack alone does not unlock blind overnight runs',
+      heroLead: 'pstack is not magic fire-and-forget. It is a trust ladder: give agents your real verification tools first, prove reliability while watching, then delegate overnight loops and PR queues with audit trails.',
+      heroQuote: 'From poteto (07-overnight.md): "A loop you don\'t trust just produces unchecked work faster, and the mess compounds with every iteration. What makes it safe isn\'t hope—it\'s a checkable finish condition, an isolated worktree, and a decision log you audit in the morning."',
+      gateTitle: 'Before stepping away: 4 hard prerequisites',
+      gateSub: 'If any box is unchecked, stay in L1/L2 supervised mode and close the gap first.',
+      gateReady: '✓ 4/4 Ready for Safe Hands-Off Runs',
+      ladderTitle: '4-Stage Progression: What to run today and when to step away',
+      pitfallTitle: 'Common Autonomous Pitfalls vs Working Overnight Contracts (Orca Mapping)',
+      wfTitle: 'Six Core Workflows · Official Poteto Illustrations',
+      wfLead: 'All 6 official illustrations synced directly from upstream cursor/plugins/pstack. Pick your situation and copy or fill into your active terminal.',
+      diagTitle: 'Three Core Flowcharts (Offline Theme-Aware SVG)',
+      diagLead: 'Faithfully rendered from upstream 02-poteto-mode, 04-design, and 07-overnight.',
+      promptTitle: 'Editable Prompt Workbench',
+      promptLead: 'Fill placeholders inline to assemble a complete prompt. When opened from Orca, fill directly into the active terminal input without pressing Enter, send to chat, or edit your ~/.config/pstack-orca/prompts.json library.',
+      catTitle: 'Searchable Catalog (Parsed from Upstream README)',
+      chapTitle: 'Full Upstream 10-Chapter Guide (Original Text + Art)',
+      chapLead: 'Original upstream prose, artwork, and flowcharts synced automatically by build-tree.mjs. Every code block can be copied or filled into your terminal.',
+      copy: 'Copy',
+      copied: 'Copied to clipboard',
+      fill: 'Fill terminal',
+      send: 'Send',
+      launch: 'Launch agent',
+      saveCustom: 'Save to my prompts',
+      openChap: 'Read chapter',
+      searchPrompts: 'Search scenarios, skills, keywords...',
+      searchCatalog: 'Filter name or description...',
+      all: 'All',
+      cats: { 'hands-off': 'Hands-off', daily: 'Daily Build', understand: 'Understand', design: 'Design & Panels', verify: 'Verify & Ship', custom: 'My Custom' },
+      orcaConnected: 'Connected to Orca',
+      orcaOffline: 'Offline view',
+      noTarget: 'No active terminal/chat (copy or launch new agent)',
+      langSwitch: '中文',
+      themeLight: '☀ Light',
+      themeDark: '☾ Dark',
+      gates: [
+        { id: 'g1', title: '1. You ran or watched the task once', desc: 'Complete 1–2 real tasks in L1 first so you know what a good result looks like.' },
+        { id: 'g2', title: '2. Repo has a real verification skill', desc: 'Run /create-verification-skill so agents check real behavior, not "it compiles".' },
+        { id: 'g3', title: '3. Overnight contract has all 4 parts', desc: 'Fresh worktree + pass/fail done means + commit permission + stuck escape hatch.' },
+        { id: 'g4', title: '4. Decision log & morning audit set', desc: 'Include keep a decision log (decisions.tsv); audit Attention items with /show-me-your-work.' },
+      ],
+      stages: [
+        {
+          badge: 'L0 · Setup (Once per repo)',
+          title: 'Install CLIs + Create Verify Skill',
+          desc: 'After Step 1/2 in pstack setup, run /create-verification-skill in your repo so every agent shares your real verification harness.',
+          prompt: '/create-verification-skill',
+          highlight: false,
+        },
+        {
+          badge: 'L1 · Supervised Trust',
+          title: 'Route Daily Work via /poteto-mode',
+          desc: 'State only goal + pass/fail check + real constraint (e.g. repro first). Watch it pick the right playbook and prove its fix against real output.',
+          prompt: '/poteto-mode <symptom>. repro first, then fix and verify with real before/after output.',
+          highlight: false,
+        },
+        {
+          badge: 'L2 · Parallel Leverage',
+          title: 'Design with /arena, Ship via babysit & shipping',
+          desc: 'Settle boundaries with /architect, run cross-vendor /arena bakeoffs for hard choices, sweep slices with /swarm, and let babysit drive PRs to green.',
+          prompt: '/arena <design or implementation>, 3 candidates. cross-judge, graft the best parts, and verify.',
+          highlight: false,
+        },
+        {
+          badge: 'L3 · Safe Overnight & Queues',
+          title: 'Hand off with a Contract, Audit in Morning',
+          desc: 'Single task: im going to bed + fresh worktree + done means + decision log. PR queue: start with autopilot-stack (review before merge), graduate to full autopilot.',
+          prompt: "/poteto-mode im going to bed. migrate <target> in a fresh worktree off main. done means <pass/fail checks>. keep a decision log. don't ask before committing. if stuck, stop and write up why.",
+          highlight: true,
+        },
+      ],
+      pitfalls: [
+        ['❌ Fails Overnight', '✅ Working Contract', 'Orca Runtime Mapping'],
+        ['"Work on perf for 4 hours"', 'done means p95 < 120ms and all tests pass, log decisions.tsv', 'Duration is not a check; require a pass/fail command'],
+        ['"Edit directly on current branch"', 'in a fresh worktree off main', 'Orca worktrees isolate overnight edits cleanly'],
+        ['"Keep trying until done"', 'if truly stuck after 3 tries, stop and write up why', 'Escape hatch prevents silently relaxing tests'],
+        ['"Read 300 chat turns tomorrow"', 'keep a decision log → /show-me-your-work or /ketchup', 'Cross-model review highlights Attention rows first'],
+        ['"Assume every CLI has /loop"', 'Claude: /loop · Antigravity: schedule · Others: Orca Automations or continuation prompt', 'Follows adapter/orca.md host mappings'],
+      ],
+      scenes: [
+        { img: 'router.jpg', stage: 'L1', chapter: '02-poteto-mode', title: '1. One Goal Routes 22 Playbooks', when: 'Default front door for 90% of work: describe goal, checkable done condition, and constraints.', chips: ['/poteto-mode', '$poteto-mode', '/poteto-help'], prompt: '/poteto-mode add a --json flag to this command. text output stays byte-identical. verify both.' },
+        { img: 'understanding.jpg', stage: 'L1', chapter: '03-understand', title: '2. Trace Mechanics & History First', when: 'Before editing unfamiliar or risky code, investigate read-only and verify commit history.', chips: ['/how', '/why', '/teach', '/recall', '/in-your-own-words', '/blast-radius'], prompt: '/how do we cancel runs? do we have an n+1 when looking up runs? read-only first.' },
+        { img: 'design.jpg', stage: 'L2', chapter: '04-design', title: '3. Design, Bakeoffs & Adversarial Review', when: 'When the first design could lock in mistakes, compare shapes, run /arena, or attack diffs with /interrogate.', chips: ['/architect', '/arena', '/swarm', '/interrogate'], prompt: '/interrogate review this branch. keep only findings proven by running code.' },
+        { img: 'verification.jpg', stage: 'L0/L2', chapter: '06-verify-and-ship', title: '4. Real Verification & Stack Shipping', when: 'Prove behavior against the real app, verify invariants formally, vet metrics, and ship cleanly.', chips: ['/create-verification-skill', '/create-formal-verification-skill', '/benchmark-checklist', 'babysit', 'land the stack'], prompt: '/create-verification-skill' },
+        { img: 'overnight.jpg', stage: 'L3', chapter: '07-overnight', title: '5. Overnight Loops & Autopilot Queues', when: 'Once the 4 trust gates hold, delegate long tasks or PR queues with a decision log.', chips: ['im going to bed', 'autopilot-stack', 'autopilot-full', '/show-me-your-work', '/ketchup', 'pause safely'], prompt: "/poteto-mode autopilot these changes, but don't merge. i'll review and land in the morning." },
+        { img: 'recipes.jpg', stage: 'L1-L3', chapter: '10-recipes-and-pitfalls', title: '6. Recipes, Cleanup & Self-Improvement', when: 'Strip slop before review and turn recurring agent mistakes into durable guardrails.', chips: ['/tdd', '/no-comments', '/unslop', '/reflect', '/correct', '/automate-me'], prompt: '/correct mine recent commits and review feedback for recurring mistakes and encode guardrails.' },
+      ],
+      diagrams: [
+        { id: 'router', title: 'Diagram 1 · /poteto-mode Playbook Router (02-poteto-mode.md)', desc: 'Reads the Principles index, routes your prompt to one of 22 playbooks, and converges on real verification.' },
+        { id: 'arena', title: 'Diagram 2 · /arena Cross-Vendor Panel (04-design.md)', desc: 'Parallel candidates across configured CLIs → read-only cross-vendor judge → pick base → graft best parts → verify.' },
+        { id: 'overnight', title: 'Diagram 3 · Overnight Autonomous Loop (07-overnight.md)', desc: 'Check finish condition → smallest justified change → verify real artifact → commit or discard → append decisions.tsv row.' },
+      ],
+    },
+  };
+
+  function svgDiagram(id) {
+    if (id === 'router') {
+      return `<svg viewBox="0 0 860 320" width="860" height="320" role="img" aria-label="poteto-mode router flowchart">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="var(--fg-subtle)"/></marker></defs>
+        <g font-family="var(--font-sans)" font-size="12" fill="var(--fg)" text-anchor="middle">
+          <rect x="330" y="12" width="200" height="34" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="430" y="33" font-weight="700">Your prompt (/poteto-mode)</text>
+          <line x1="430" y1="46" x2="430" y2="68" stroke="var(--fg-subtle)" marker-end="url(#arr)"/>
+          <rect x="295" y="70" width="270" height="34" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="430" y="91">Read Principles Index → Match Playbook</text>
+          <path d="M430,104 L430,126 M80,126 L780,126 M80,126 L80,148 M220,126 L220,148 M360,126 L360,148 M500,126 L500,148 M640,126 L640,148 M780,126 L780,148" fill="none" stroke="var(--fg-subtle)" marker-end="url(#arr)"/>
+          <rect x="18" y="150" width="124" height="44" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="80" y="170" font-weight="600">Investigation</text><text x="80" y="185" font-size="10.5" fill="var(--fg-muted)">Read-only</text>
+          <rect x="158" y="150" width="124" height="44" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="220" y="170" font-weight="600">Bug fix</text><text x="220" y="185" font-size="10.5" fill="var(--fg-muted)">Repro first</text>
+          <rect x="298" y="150" width="124" height="44" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="360" y="170" font-weight="600">Feature</text><text x="360" y="185" font-size="10.5" fill="var(--fg-muted)">Data shape first</text>
+          <rect x="438" y="150" width="124" height="44" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="500" y="170" font-weight="600">Refactoring</text><text x="500" y="185" font-size="10.5" fill="var(--fg-muted)">Pin baseline</text>
+          <rect x="578" y="150" width="124" height="44" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="640" y="170" font-weight="600">Perf / Hillclimb</text><text x="640" y="185" font-size="10.5" fill="var(--fg-muted)">Trace & vet</text>
+          <rect x="718" y="150" width="124" height="44" rx="8" fill="var(--purple-soft)" stroke="var(--purple)"/><text x="780" y="170" font-weight="600">/figure-it-out</text><text x="780" y="185" font-size="10.5" fill="var(--fg-muted)">Large / overnight</text>
+          <path d="M80,194 L80,228 M220,194 L220,228 M360,194 L360,228 M500,194 L500,228 M640,194 L640,228 M780,194 L780,228 M80,228 L780,228 M430,228 L430,256" fill="none" stroke="var(--fg-subtle)" marker-end="url(#arr)"/>
+          <rect x="275" y="258" width="310" height="42" rx="9" fill="var(--green-soft)" stroke="var(--green)"/><text x="430" y="284" font-weight="700" fill="var(--green)">Prove It Works → Verify Real Artifact & Report</text>
+        </g>
+      </svg>`;
+    }
+    if (id === 'arena') {
+      return `<svg viewBox="0 0 860 210" width="860" height="210" role="img" aria-label="arena cross-judge flowchart">
+        <defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="var(--fg-subtle)"/></marker></defs>
+        <g font-family="var(--font-sans)" font-size="12" fill="var(--fg)" text-anchor="middle">
+          <rect x="12" y="84" width="106" height="40" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="65" y="108" font-weight="700">One Brief</text>
+          <path d="M118,104 L148,104 M148,38 L148,170 M148,38 L178,38 M148,104 L178,104 M148,170 L178,170" fill="none" stroke="var(--fg-subtle)" marker-end="url(#arr2)"/>
+          <rect x="180" y="18" width="142" height="40" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="251" y="42">Candidate 1 (CLI A)</text>
+          <rect x="180" y="84" width="142" height="40" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="251" y="108">Candidate 2 (CLI B)</text>
+          <rect x="180" y="150" width="142" height="40" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="251" y="174">Candidate N (CLI C)</text>
+          <path d="M322,38 L354,38 L354,170 L322,170 M322,104 L388,104" fill="none" stroke="var(--fg-subtle)" marker-end="url(#arr2)"/>
+          <rect x="390" y="76" width="146" height="56" rx="8" fill="var(--purple-soft)" stroke="var(--purple)"/><text x="463" y="100" font-weight="700">Cross-Vendor Judge</text><text x="463" y="118" font-size="10.5" fill="var(--fg-muted)">Never same vendor</text>
+          <line x1="536" y1="104" x2="564" y2="104" stroke="var(--fg-subtle)" marker-end="url(#arr2)"/>
+          <rect x="566" y="76" width="136" height="56" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="634" y="100" font-weight="600">Pick Base + Graft</text><text x="634" y="118" font-size="10.5" fill="var(--fg-muted)">Best parts of losers</text>
+          <line x1="702" y1="104" x2="730" y2="104" stroke="var(--fg-subtle)" marker-end="url(#arr2)"/>
+          <rect x="732" y="80" width="114" height="48" rx="8" fill="var(--green-soft)" stroke="var(--green)"/><text x="789" y="108" font-weight="700" fill="var(--green)">Verify Live</text>
+        </g>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 860 220" width="860" height="220" role="img" aria-label="overnight loop flowchart">
+      <defs><marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="var(--fg-subtle)"/></marker></defs>
+      <g font-family="var(--font-sans)" font-size="12" fill="var(--fg)" text-anchor="middle">
+        <rect x="14" y="54" width="150" height="48" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="89" y="75" font-weight="700">1. Check Finish</text><text x="89" y="92" font-size="10.5" fill="var(--fg-muted)">Pass/fail predicate</text>
+        <line x1="164" y1="78" x2="194" y2="78" stroke="var(--fg-subtle)" marker-end="url(#arr3)"/>
+        <rect x="196" y="54" width="150" height="48" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="271" y="75" font-weight="600">2. Smallest Change</text><text x="271" y="92" font-size="10.5" fill="var(--fg-muted)">Isolated worktree</text>
+        <line x1="346" y1="78" x2="376" y2="78" stroke="var(--fg-subtle)" marker-end="url(#arr3)"/>
+        <rect x="378" y="54" width="146" height="48" rx="8" fill="var(--bg-code)" stroke="var(--border-strong)"/><text x="451" y="75" font-weight="600">3. Verify Real App</text><text x="451" y="92" font-size="10.5" fill="var(--fg-muted)">Project verify skill</text>
+        <path d="M524,78 L554,78 M554,36 L554,120 M554,36 L584,36 M554,120 L584,120" fill="none" stroke="var(--fg-subtle)" marker-end="url(#arr3)"/>
+        <rect x="586" y="16" width="110" height="40" rx="8" fill="var(--green-soft)" stroke="var(--green)"/><text x="641" y="40" font-weight="700" fill="var(--green)">Yes → Commit</text>
+        <rect x="586" y="100" width="110" height="40" rx="8" fill="var(--red-soft)" stroke="var(--red)"/><text x="641" y="124" font-weight="700" fill="var(--red)">No → Discard</text>
+        <path d="M696,36 L718,36 L718,120 L696,120 M718,78 L738,78" fill="none" stroke="var(--fg-subtle)" marker-end="url(#arr3)"/>
+        <rect x="740" y="50" width="108" height="56" rx="8" fill="var(--amber-soft)" stroke="var(--amber)"/><text x="794" y="74" font-weight="700" fill="var(--amber)">4. Log Row</text><text x="794" y="92" font-size="10.5" fill="var(--fg-muted)">decisions.tsv</text>
+        <path d="M794,106 L794,184 L89,184 L89,106" fill="none" stroke="var(--fg-subtle)" stroke-dasharray="5 4" marker-end="url(#arr3)"/>
+        <text x="442" y="176" font-size="11" fill="var(--fg-muted)">Loop until finish predicate passes or stuck escape hatch stops cleanly</text>
+      </g>
+    </svg>`;
+  }
+
+  function esc(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  async function api(path, body) {
+    const res = await fetch(path, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', 'X-Pstack-Token': API_TOKEN },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return res.json();
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(I18N[lang].copied);
+      return;
+    } catch {}
+    if (HAS_API) {
+      const r = await api('/api/dispatch', { mode: 'copy', text });
+      toast(r.ok ? I18N[lang].copied : (r.message || 'Copy failed'));
+      return;
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    toast(I18N[lang].copied);
+  }
+
+  async function sendToTarget(text, modeOverride) {
+    if (!HAS_API) return copyText(text);
+    const val = selectedTarget;
+    if (!val) {
+      await copyText(text);
+      return;
+    }
+    const [kind, id] = val.split('::');
+    const mode = modeOverride || (kind === 'terminal' ? 'fill-terminal' : kind === 'chat' ? 'send-chat' : 'launch-agent');
+    const payload = kind === 'agent' ? { mode: 'launch-agent', agent: id, text } : { mode, targetId: id, text };
+    const r = await api('/api/dispatch', payload);
+    toast(r.ok ? (r.detail || 'Done') : (r.message || 'Dispatch failed'));
+  }
+
+  async function saveAsCustomPrompt(title, template, when, skill) {
+    if (!HAS_API) {
+      await copyText(template);
+      return;
+    }
+    const r = await api('/api/prompts', {
+      action: 'save',
+      lang,
+      item: { title, category: 'custom', when: when || '', example: template, template, skill: skill || '/poteto-mode' },
+    });
+    if (r.ok) {
+      livePrompts = r.items;
+      renderPrompts();
+      toast(lang === 'zh' ? '已保存到 ~/.config/pstack-orca/prompts.json' : 'Saved to ~/.config/pstack-orca/prompts.json');
+    } else {
+      toast(r.message || 'Save failed');
+    }
+  }
+
+  function extractPlaceholders(tpl) {
+    const seen = new Set();
+    const out = [];
+    for (const m of String(tpl || '').matchAll(/<([^<>\r\n]{1,40})>/g)) {
+      const k = m[1].trim();
+      if (k && !seen.has(k)) { seen.add(k); out.push(k); }
+    }
+    return out;
+  }
+
+  function fillTemplate(tpl, vals) {
+    return String(tpl || '').replace(/<([^<>\r\n]{1,40})>/g, (full, k) => {
+      const v = vals?.[k.trim()];
+      return v && v.trim() ? v : full;
+    });
+  }
+
+  function renderActionButtons(text, meta = {}) {
+    const s = I18N[lang];
+    const [kind] = (selectedTarget || '').split('::');
+    const btns = [];
+    if (HAS_API && kind === 'terminal') {
+      btns.push(`<button class="btn primary sm" data-act="fill">${esc(s.fill)}</button>`);
+      btns.push(`<button class="btn green sm" data-act="send">${esc(s.send)}</button>`);
+    } else if (HAS_API && kind === 'chat') {
+      btns.push(`<button class="btn primary sm" data-act="send">${esc(s.send)}</button>`);
+    } else if (HAS_API && kind === 'agent') {
+      btns.push(`<button class="btn primary sm" data-act="launch">${esc(s.launch)}</button>`);
+    }
+    btns.push(`<button class="btn sm" data-act="copy">${esc(s.copy)}</button>`);
+    if (HAS_API && meta.allowSave) {
+      btns.push(`<button class="btn sm" data-act="save">${esc(s.saveCustom)}</button>`);
+    }
+    if (meta.chapter) {
+      btns.push(`<button class="btn sm" data-chap="${esc(meta.chapter)}">${esc(s.openChap)}</button>`);
+    }
+    return `<div class="snippet-actions" data-text="${esc(text)}" data-title="${esc(meta.title || '')}" data-when="${esc(meta.when || '')}" data-skill="${esc(meta.skill || '')}">${btns.join('')}</div>`;
+  }
+
+  function renderGates() {
+    const s = I18N[lang];
+    const saved = JSON.parse(localStorage.getItem('pstack.guide.gates') || '{}');
+    let count = 0;
+    const html = s.gates.map((g) => {
+      const checked = Boolean(saved[g.id]);
+      if (checked) count += 1;
+      return `<label class="gate-item ${checked ? 'checked' : ''}"><input type="checkbox" data-gate="${g.id}" ${checked ? 'checked' : ''}/><div><strong>${esc(g.title)}</strong><span>${esc(g.desc)}</span></div></label>`;
+    }).join('');
+    document.getElementById('gateList').innerHTML = html;
+    const badge = document.getElementById('gateStatus');
+    badge.textContent = count === 4 ? s.gateReady : `${count} / 4`;
+    badge.className = `pill ${count === 4 ? 'green' : 'amber'}`;
+  }
+
+  function renderLadder() {
+    const s = I18N[lang];
+    document.getElementById('ladderGrid').innerHTML = s.stages.map((st) => `
+      <div class="stage-card ${st.highlight ? 'highlight' : ''}">
+        <span class="pill ${st.highlight ? 'green' : ''}">${esc(st.badge)}</span>
+        <h3>${esc(st.title)}</h3>
+        <p class="stage-desc">${esc(st.desc)}</p>
+        <div class="code-snippet">${esc(st.prompt)}</div>
+        ${renderActionButtons(st.prompt, { allowSave: true, title: st.title, when: st.desc })}
+      </div>
+    `).join('');
+
+    const [head, ...rows] = s.pitfalls;
+    document.getElementById('pitfallTable').innerHTML = `
+      <thead><tr>${head.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([bad, good, map]) => `<tr><td class="bad">${esc(bad)}</td><td class="good">${esc(good)}</td><td>${esc(map)}</td></tr>`).join('')}</tbody>
+    `;
+  }
+
+  function renderScenes() {
+    const s = I18N[lang];
+    document.getElementById('sceneGrid').innerHTML = s.scenes.map((sc) => `
+      <article class="scene-card">
+        <img src="./generated/assets/${esc(sc.img)}" alt="${esc(sc.title)}" loading="lazy" />
+        <div class="scene-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <h3>${esc(sc.title)}</h3>
+            <span class="pill muted">${esc(sc.stage)}</span>
+          </div>
+          <p class="stage-desc">${esc(sc.when)}</p>
+          <div class="chips">${sc.chips.map((c) => `<span class="chip" data-filter-prompt="${esc(c)}">${esc(c)}</span>`).join('')}</div>
+          <div class="code-snippet">${esc(sc.prompt)}</div>
+          ${renderActionButtons(sc.prompt, { allowSave: true, title: sc.title, when: sc.when, chapter: sc.chapter })}
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function renderDiagrams() {
+    const s = I18N[lang];
+    document.getElementById('diagramGrid').innerHTML = s.diagrams.map((d) => `
+      <div class="diagram-card">
+        <h3>${esc(d.title)}</h3>
+        <p class="stage-desc">${esc(d.desc)}</p>
+        <div class="diagram-wrap">${svgDiagram(d.id)}</div>
+      </div>
+    `).join('');
+  }
+
+  function getPromptsList() {
+    if (Array.isArray(livePrompts)) return livePrompts;
+    return (DATA.builtinPrompts || []).map((p) => ({
+      id: p.id,
+      category: p.category,
+      stage: p.stage,
+      skill: p.skill,
+      ...p[lang],
+      builtin: true,
+      pinned: false,
+      placeholders: extractPlaceholders(p[lang]?.template || ''),
+    }));
+  }
+
+  function renderPrompts() {
+    const s = I18N[lang];
+    const cats = ['all', 'hands-off', 'daily', 'understand', 'design', 'verify', 'custom'];
+    document.getElementById('promptCats').innerHTML = cats.map((c) => `
+      <button class="tab-btn ${activePromptCat === c ? 'active' : ''}" data-pcat="${c}">${esc(c === 'all' ? s.all : s.cats[c])}</button>
+    `).join('');
+    document.getElementById('promptSearch').placeholder = s.searchPrompts;
+
+    const q = promptQuery.trim().toLowerCase();
+    const list = getPromptsList().filter((item) => {
+      if (activePromptCat !== 'all' && item.category !== activePromptCat) return false;
+      if (!q) return true;
+      return `${item.title} ${item.when} ${item.template} ${item.skill || ''}`.toLowerCase().includes(q);
+    });
+
+    document.getElementById('promptGrid').innerHTML = list.map((item) => {
+      const vals = placeholderValues[item.id] || {};
+      const filled = fillTemplate(item.template, vals);
+      const phs = item.placeholders || extractPlaceholders(item.template);
+      return `
+        <div class="prompt-card ${item.pinned ? 'pinned' : ''}" data-pid="${esc(item.id)}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div>
+              <h3>${item.pinned ? '★ ' : ''}${esc(item.title)}</h3>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:3px">
+                ${item.stage ? `<span class="pill ${item.stage === 'L3' ? 'green' : ''}">${esc(item.stage)}</span>` : ''}
+                ${item.skill ? `<span class="pill muted">${esc(item.skill)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <p class="stage-desc">${esc(item.when)}</p>
+          ${phs.length ? `<div class="placeholder-grid">${phs.map((ph) => `
+            <label>${esc(ph)}<input type="text" data-ph-id="${esc(item.id)}" data-ph-key="${esc(ph)}" value="${esc(vals[ph] || '')}" placeholder="<${esc(ph)}>"/></label>
+          `).join('')}</div>` : ''}
+          <div class="code-snippet" data-preview="${esc(item.id)}">${esc(filled)}</div>
+          ${renderActionButtons(filled, { title: item.title, when: item.when, skill: item.skill })}
+        </div>
+      `;
+    }).join('') || `<p class="stage-desc">${lang === 'zh' ? '没有匹配的 Prompt。' : 'No matching prompts.'}</p>`;
+  }
+
+  function renderCatalog() {
+    const s = I18N[lang];
+    document.getElementById('tabPlaybooks').textContent = `Playbooks (${DATA.playbooks.length})`;
+    document.getElementById('tabSkills').textContent = `Skills (${DATA.skills.length})`;
+    document.getElementById('tabPrinciples').textContent = `Principles (${DATA.principles.length})`;
+    document.getElementById('catalogSearch').placeholder = s.searchCatalog;
+    document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('active', b.dataset.cat === activeCatalogTab));
+
+    const q = catalogQuery.trim().toLowerCase();
+    const rows = (DATA[activeCatalogTab] || []).filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q));
+    document.getElementById('catalogList').innerHTML = rows.map((r) => {
+      const desc = r.description || r.when || r.rule || '';
+      const group = r.group ? `<span class="pill muted" style="margin-left:6px">${esc(r.group)}</span>` : '';
+      return `<div class="cat-item"><div class="name">${esc(r.name)}${group}</div><div class="desc">${esc(desc)}</div></div>`;
+    }).join('');
+  }
+
+  function inlineMd(text) {
+    let out = esc(text);
+    out = out.replace(/!\[([^\]]*)\]\(\.\/images\/([^)]+)\)/g, (_, alt, img) => `<img src="./generated/assets/${esc(img)}" alt="${alt}" loading="lazy"/>`);
+    out = out.replace(/\[([^\]]+)\]\(\.\/([^)#]+)\.md(?:#[^)]*)?\)/g, (_, label, slug) => `<a href="#chapters" data-chap="${esc(slug === 'README' ? 'overview' : slug)}">${label}</a>`);
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+    out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, '<code>$1</code>');
+    out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    return out;
+  }
+
+  function renderMarkdown(md) {
+    const lines = String(md || '').split('\n');
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (line.startsWith('```')) {
+        const fence = line.slice(3).trim().toLowerCase();
+        const block = [];
+        i += 1;
+        while (i < lines.length && !lines[i].startsWith('```')) { block.push(lines[i]); i += 1; }
+        i += 1;
+        const code = block.join('\n');
+        if (fence === 'mermaid') {
+          const kind = code.includes('Cross-judge') ? 'arena' : code.includes('decision row') ? 'overnight' : 'router';
+          out.push(`<div class="diagram-wrap">${svgDiagram(kind)}</div>`);
+        } else {
+          out.push(`<pre><code>${esc(code)}</code></pre><div class="code-block-bar">${renderActionButtons(code, { allowSave: true, title: activeChapterId })}</div>`);
+        }
+        continue;
+      }
+      const hm = line.match(/^(#{1,3})\s+(.+)$/);
+      if (hm) { out.push(`<h${hm[1].length}>${inlineMd(hm[2])}</h${hm[1].length}>`); i += 1; continue; }
+      if (/^!\[/.test(line.trim())) { out.push(inlineMd(line.trim())); i += 1; continue; }
+      if (/^[-*]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^[-*]\s+/.test(lines[i])) { items.push(`<li>${inlineMd(lines[i].replace(/^[-*]\s+/, ''))}</li>`); i += 1; }
+        out.push(`<ul>${items.join('')}</ul>`);
+        continue;
+      }
+      if (/^\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i])) { items.push(`<li>${inlineMd(lines[i].replace(/^\d+\.\s+/, ''))}</li>`); i += 1; }
+        out.push(`<ol>${items.join('')}</ol>`);
+        continue;
+      }
+      if (line.trim() === '') { i += 1; continue; }
+      const para = [];
+      while (i < lines.length && lines[i].trim() !== '' && !lines[i].startsWith('```') && !/^#{1,3}\s+/.test(lines[i]) && !/^[-*]\s+/.test(lines[i]) && !/^\d+\.\s+/.test(lines[i])) {
+        para.push(lines[i]);
+        i += 1;
+      }
+      out.push(`<p>${inlineMd(para.join(' '))}</p>`);
+    }
+    return out.join('\n');
+  }
+
+  function renderChapters() {
+    const cleanTitle = (t) => String(t || '').replace(/`/g, '');
+    document.getElementById('chapterNav').innerHTML = DATA.chapters.map((c) =>
+      `<a class="nav-link ${c.id === activeChapterId ? 'active' : ''}" href="#chapters" data-chap="${esc(c.id)}">${esc(c.number)} · ${esc(cleanTitle(c.title))}</a>`
+    ).join('');
+    document.getElementById('chapterTabs').innerHTML = DATA.chapters.map((c) =>
+      `<button class="tab-btn ${c.id === activeChapterId ? 'active' : ''}" data-chap="${esc(c.id)}">${esc(c.number)} ${esc(cleanTitle(c.title))}</button>`
+    ).join('');
+    const cur = DATA.chapters.find((c) => c.id === activeChapterId) || DATA.chapters[0];
+    document.getElementById('chapterContent').innerHTML = cur ? renderMarkdown(cur.markdown) : '';
+  }
+
+  function renderTargetSelect() {
+    const sel = document.getElementById('targetSelect');
+    const ref = document.getElementById('refreshTargetsBtn');
+    const pill = document.getElementById('orcaPill');
+    if (!HAS_API) {
+      sel.style.display = 'none';
+      ref.style.display = 'none';
+      pill.textContent = I18N[lang].orcaOffline;
+      pill.className = 'pill muted';
+      return;
+    }
+    sel.style.display = '';
+    ref.style.display = '';
+    pill.textContent = targets.workspace ? `${I18N[lang].orcaConnected} · ${targets.workspace.displayName || targets.workspace.branch || ''}` : I18N[lang].orcaConnected;
+    pill.className = 'pill green';
+
+    const opts = [];
+    for (const t of targets.terminals || []) opts.push({ value: `terminal::${t.id}`, label: `Terminal: ${t.title || t.agent || t.id}` });
+    for (const c of targets.chats || []) opts.push({ value: `chat::${c.id}`, label: `Chat: ${c.title || c.agent || c.id}` });
+    for (const a of targets.agents || []) opts.push({ value: `agent::${a.id}`, label: `New ${a.name || a.id}` });
+
+    if (opts.length === 0) {
+      sel.innerHTML = `<option value="">${esc(I18N[lang].noTarget)}</option>`;
+      selectedTarget = '';
+      return;
+    }
+    if (!opts.some((o) => o.value === selectedTarget)) selectedTarget = opts[0].value;
+    sel.innerHTML = opts.map((o) => `<option value="${esc(o.value)}" ${o.value === selectedTarget ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+  }
+
+  async function syncOrca() {
+    if (!HAS_API) return;
+    try {
+      const [tRes, pRes] = await Promise.all([api('/api/targets'), api(`/api/prompts?lang=${lang}`)]);
+      if (tRes?.ok) targets = tRes;
+      if (pRes?.ok) livePrompts = pRes.items;
+    } catch {}
+    renderTargetSelect();
+    renderLadder();
+    renderScenes();
+    renderPrompts();
+    renderChapters();
+  }
+
+  function applyStaticText() {
+    const s = I18N[lang];
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.documentElement.dataset.theme = theme;
+    document.getElementById('versionPill').textContent = `pstack v${DATA.version}`;
+    document.getElementById('langBtn').textContent = s.langSwitch;
+    document.getElementById('themeBtn').textContent = theme === 'dark' ? s.themeLight : s.themeDark;
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const k = el.dataset.i18n;
+      if (s[k]) el.textContent = s[k];
+    });
+  }
+
+  function renderAll() {
+    applyStaticText();
+    renderTargetSelect();
+    renderGates();
+    renderLadder();
+    renderScenes();
+    renderDiagrams();
+    renderPrompts();
+    renderCatalog();
+    renderChapters();
+  }
+
+  document.addEventListener('click', (e) => {
+    const chap = e.target.closest('[data-chap]');
+    if (chap) {
+      activeChapterId = chap.dataset.chap;
+      renderChapters();
+      document.getElementById('chapters').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    const chip = e.target.closest('[data-filter-prompt]');
+    if (chip) {
+      promptQuery = chip.dataset.filterPrompt;
+      activePromptCat = 'all';
+      document.getElementById('promptSearch').value = promptQuery;
+      renderPrompts();
+      document.getElementById('prompts').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    const pcat = e.target.closest('[data-pcat]');
+    if (pcat) { activePromptCat = pcat.dataset.pcat; renderPrompts(); return; }
+    const cat = e.target.closest('[data-cat]');
+    if (cat) { activeCatalogTab = cat.dataset.cat; renderCatalog(); return; }
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      const bar = act.closest('.snippet-actions');
+      const text = bar?.dataset.text || '';
+      const mode = act.dataset.act;
+      if (mode === 'copy') copyText(text);
+      else if (mode === 'fill') sendToTarget(text, 'fill-terminal');
+      else if (mode === 'send') sendToTarget(text);
+      else if (mode === 'launch') sendToTarget(text, 'launch-agent');
+      else if (mode === 'save') saveAsCustomPrompt(bar.dataset.title || 'Saved Prompt', text, bar.dataset.when, bar.dataset.skill);
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-gate]')) {
+      const saved = JSON.parse(localStorage.getItem('pstack.guide.gates') || '{}');
+      saved[e.target.dataset.gate] = e.target.checked;
+      localStorage.setItem('pstack.guide.gates', JSON.stringify(saved));
+      renderGates();
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target.matches('[data-ph-id]')) {
+      const id = e.target.dataset.phId;
+      const key = e.target.dataset.phKey;
+      placeholderValues[id] = placeholderValues[id] || {};
+      placeholderValues[id][key] = e.target.value;
+      const item = getPromptsList().find((x) => x.id === id);
+      if (item) {
+        const filled = fillTemplate(item.template, placeholderValues[id]);
+        const card = e.target.closest('.prompt-card');
+        const pre = card?.querySelector(`[data-preview="${CSS.escape(id)}"]`);
+        if (pre) pre.textContent = filled;
+        const bar = card?.querySelector('.snippet-actions');
+        if (bar) bar.dataset.text = filled;
+      }
+    }
+  });
+
+  document.getElementById('promptSearch').addEventListener('input', (e) => { promptQuery = e.target.value; renderPrompts(); });
+  document.getElementById('catalogSearch').addEventListener('input', (e) => { catalogQuery = e.target.value; renderCatalog(); });
+  document.getElementById('targetSelect').addEventListener('change', (e) => {
+    selectedTarget = e.target.value;
+    renderLadder(); renderScenes(); renderPrompts(); renderChapters();
+  });
+  document.getElementById('refreshTargetsBtn').addEventListener('click', () => syncOrca());
+  document.getElementById('langBtn').addEventListener('click', () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    localStorage.setItem('pstack.guide.lang', lang);
+    renderAll();
+    if (HAS_API) syncOrca();
+  });
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('pstack.guide.theme', theme);
+    applyStaticText();
+  });
+
+  renderAll();
+  if (HAS_API) syncOrca();
+})();
+</script>
+</body>
+</html>

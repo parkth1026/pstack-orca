@@ -39,7 +39,7 @@ const VERSION_FILES = [
 
 test('main.mjs registered panel handlers and exact count match all docs', () => {
   const handlers = [...readText('main.mjs').matchAll(/orca\.panels\.handle\(\s*'([^']+)'/g)].map((m) => m[1]).sort()
-  assert.equal(handlers.length, 6)
+  assert.equal(handlers.length, 10)
   const countRe = new RegExp(`(?:\\b${handlers.length}\\b|\\b${COUNT_WORDS[handlers.length]}\\b)\\s*(?:panel\\s+|个面板)?(?:handlers?|接口)`, 'i')
   for (const rel of HANDLER_DOCS) {
     const text = readText(rel)

@@ -50,7 +50,7 @@
 
 ## 插件接口
 
-提供 6 个面板接口：`status`、`agent-models`、`sync`、`remove`、`save-routing`、`cleanup-legacy`。错误码闭集：`legacy_detected`、`invalid_hosts`、`not_installed`、`invalid_config`、`confirmation_required`、`io_error`。
+提供 10 个面板接口：`status`、`agent-models`、`sync`、`remove`、`save-routing`、`cleanup-legacy`、`prompts`、`targets`、`dispatch`、`open-guide`。用户可编辑的预制 Prompt 库独立保存在 `~/.config/pstack-orca/prompts.json`。错误码闭集：`legacy_detected`、`invalid_hosts`、`not_installed`、`invalid_config`、`confirmation_required`、`io_error`。
 
 ## 文件保护规则
 

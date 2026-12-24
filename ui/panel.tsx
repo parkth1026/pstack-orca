@@ -36,6 +36,7 @@ declare module 'orca' {
     'save-routing': { input: { routing: Routing }, output: { ok: true, routing: Routing } | Failure }
     'cleanup-legacy': { input: { confirm: boolean }, output: { ok: true, removedPaths: string[], skipped?: Skip[] } | Failure }
     'agent-models': { input: { agent: string }, output: { ok: true, agent: string, models: Model[] } | Failure }
+    'open-guide': { input: { section?: string, lang?: Lang }, output: { ok: true, url: string, reused?: boolean } | Failure }
   }
 }
 
@@ -745,20 +746,47 @@ function Command({ code, body }: { code: string, body: string }) {
   )
 }
 
+async function openVisualGuide() {
+  if (read(busy)) return
+  set(busy, 'open-guide')
+  set(error, '')
+  set(notice, '')
+  try {
+    const res = await plugin.request('open-guide', { section: 'autonomy', lang: read(lang) })
+    if (!res.ok) set(error, res.message)
+  } catch (err) {
+    set(error, (err as Error).message)
+  } finally {
+    set(busy, '')
+  }
+}
+
 function QuickStartStep({ data }: { data: Status }) {
   const s = t()
   const on = (id: HostId) => data.firstClassHosts.some((h) => h.id === id && h.installed)
+  const guideCard = (
+    <Card>
+      <Stack gap="xs">
+        <Button size="sm" variant="solid" icon="book" disabled={read(busy) !== ''} onPress={() => void openVisualGuide()}>
+          {read(busy) === 'open-guide' ? s.openGuideOpening : s.openGuide}
+        </Button>
+        <Text size="xs" muted>{s.openGuideHint}</Text>
+      </Stack>
+    </Card>
+  )
   if (!data.firstClassHosts.some((h) => h.installed)) {
     return (
       <Stack gap="sm">
         <StepHeader title="3. Quick Start" />
         <Text size="sm" muted>{s.quickLocked}</Text>
+        {guideCard}
       </Stack>
     )
   }
   return (
     <Stack gap="sm">
       <StepHeader title="3. Quick Start" />
+      {guideCard}
       <Text size="sm" muted>{s.quickIntro}</Text>
       <Card title={s.spiritTitle}>
         <Stack gap="xs">

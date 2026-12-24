@@ -17,7 +17,9 @@ Requirements: **Orca 1.4.248+** and **Node.js 22+**.
 orca plugin install parkth1026/pstack-orca
 ```
 
-Open **pstack setup** in the Orca sidebar for the single-page three-step setup flow: **1. Install** (detect local CLIs and sync `codex`, `antigravity`, and/or `claude`, while listing other detected passthrough CLIs), **2. Role Overrides** (optional sparse overrides across `code`, `judgment`, `swarm`, `reviewers`, and `judge`, with primary + backup fallback for single roles and upstream `large` / `medium` / `small` presets, stored in `~/.config/pstack-orca/config.json`), and **3. Quick Start** (core spirit, copy-ready prompt recipes, and project verification skills).
+Open **pstack setup** in the Orca sidebar for the single-page three-step setup flow: **1. Install** (detect local CLIs and sync `codex`, `antigravity`, and/or `claude`, while listing other detected passthrough CLIs), **2. Role Overrides** (optional sparse overrides across `code`, `judgment`, `swarm`, `reviewers`, and `judge`, with primary + backup fallback for single roles and upstream `large` / `medium` / `small` presets, stored in `~/.config/pstack-orca/config.json`), and **3. Quick Start** (core spirit, copy-ready prompt recipes, project verification skills, and one-click launch of the built-in **pstack Visual Guide** web page with the 4-stage hands-off autonomy ladder, poteto's 6 official illustrations, 3 offline flowcharts, and all 10 guide chapters).
+
+Open **pstack prompts** (`Mod+Alt+P` in the right sidebar) for an editable prompt workbench persisted in `~/.config/pstack-orca/prompts.json`: browse when-to-use examples, fill `<placeholder>` forms, fill active CLI terminal inputs without submitting (`enter: false`), send to Orca Chat, or launch a fresh agent.
 
 Or run the direct installer CLI from a checkout:
 

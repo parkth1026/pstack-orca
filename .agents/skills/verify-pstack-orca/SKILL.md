@@ -5,7 +5,7 @@ description: Verify pstack-orca v1 CLI and Orca plugin behavior in this repo. Us
 
 # Verify pstack-orca
 
-This skill proves the user-facing behavior of pstack-orca v1. The primary CLI surface is `scripts/install.mjs` (`status`, `sync`, `remove`, `save-routing`, `cleanup-legacy`) backed by `scripts/routing.mjs`, automated tests (`node --test test/*.test.mjs`), and Orca CLI plugin checks (`orca plugin validate|check|test|release-entry`). The Orca plugin in `main.mjs` and `ui/panel.tsx` exposes the 6 panel handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), the `parkth1026-pstack.status` command, and the `parkth1026-pstack` status bar item; live sidebar rendering and clicks can only be verified inside Orca and must never be reported verified through the CLI alone.
+This skill proves the user-facing behavior of pstack-orca v1. The primary CLI surface is `scripts/install.mjs` (`status`, `sync`, `remove`, `save-routing`, `cleanup-legacy`) backed by `scripts/routing.mjs`, automated tests (`node --test test/*.test.mjs`), and Orca CLI plugin checks (`orca plugin validate|check|test|release-entry`). The Orca plugin in `main.mjs`, `ui/panel.tsx`, and `ui/prompts-panel.tsx` exposes the 10 panel handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, `prompts`, `targets`, `dispatch`, `open-guide`), commands (`parkth1026-pstack.status`, `parkth1026-pstack.guide`, `parkth1026-pstack.prompts`), and the `parkth1026-pstack` status bar item; live sidebar rendering and clicks can only be verified inside Orca and must never be reported verified through the CLI alone.
 
 ## Launch
 
