@@ -538,19 +538,22 @@ export function readPromptsStore({ home, explicitHome } = {}) {
     return { ok: false, code: 'invalid_config', message: 'prompts.json root must be an object' }
   }
   const store = emptyStore()
-  if (parsed.overrides && typeof parsed.overrides === 'object' && !Array.isArray(parsed.overrides)) {
-    for (const [id, patch] of Object.entries(parsed.overrides)) {
-      if (!BUILTIN_MAP.has(id)) continue
-      const checked = validatePromptInput(patch, { requireAll: false })
-      if (checked.ok && Object.keys(checked.value).length > 0) store.overrides[id] = checked.value
-    }
+  // Every mutation rewrites the whole file, so an entry skipped here would be erased by the next save.
+  const invalid = (where, message) => ({ ok: false, code: 'invalid_config', message: `prompts.json ${where}: ${message}` })
+  const { overrides = {}, custom = [] } = parsed
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) return invalid('overrides', 'must be an object')
+  if (!Array.isArray(custom)) return invalid('custom', 'must be an array')
+  for (const [id, patch] of Object.entries(overrides)) {
+    const checked = validatePromptInput(patch, { requireAll: false })
+    if (!checked.ok) return invalid(`overrides.${id}`, checked.message)
+    if (Object.keys(checked.value).length > 0) store.overrides[id] = checked.value
   }
-  if (Array.isArray(parsed.custom)) {
-    for (const raw of parsed.custom) {
-      if (!raw || typeof raw.id !== 'string' || !raw.id.trim() || BUILTIN_MAP.has(raw.id)) continue
-      const checked = validatePromptInput(raw, { requireAll: true })
-      if (checked.ok) store.custom.push({ id: raw.id.trim(), ...checked.value })
-    }
+  for (const [index, raw] of custom.entries()) {
+    const id = typeof raw?.id === 'string' ? raw.id.trim() : ''
+    if (!id || BUILTIN_MAP.has(id)) return invalid(`custom[${index}]`, 'id must be a non-empty string that is not a built-in id')
+    const checked = validatePromptInput(raw, { requireAll: true })
+    if (!checked.ok) return invalid(`custom[${index}] (${id})`, checked.message)
+    store.custom.push({ id, ...checked.value })
   }
   if (Array.isArray(parsed.deletedBuiltinIds)) {
     store.deletedBuiltinIds = [...new Set(parsed.deletedBuiltinIds.filter((id) => typeof id === 'string' && BUILTIN_MAP.has(id)))]

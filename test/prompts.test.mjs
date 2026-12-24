@@ -113,3 +113,28 @@ test('savePrompt rejects invalid payloads and readPromptsStore surfaces malforme
   assert.equal(broken.ok, false)
   assert.equal(broken.code, 'invalid_config')
 })
+
+test('an invalid hand-edited entry is reported and survives later mutations on disk', (t) => {
+  const home = makeTempHome(t)
+  assert.equal(savePrompt({ home, explicitHome: true, item: { title: 'ok', template: 'ok' } }).ok, true)
+  const path = resolvePromptsPath(home, true)
+  const invalidStores = [
+    { custom: [{ id: 'mine', title: 'mine', category: 'work', template: 'keep me' }] },
+    { custom: [{ title: 'no id', template: 'keep me' }] },
+    { custom: { mine: { title: 'mine', template: 'keep me' } } },
+    { overrides: { tdd: { template: 42 } } },
+  ]
+  for (const store of invalidStores) {
+    const raw = JSON.stringify({ version: 1, ...store })
+    writeFileSync(path, raw, 'utf8')
+    const listed = listPrompts({ home, explicitHome: true })
+    assert.equal(listed.code, 'invalid_config', raw)
+    assert.match(listed.message, /prompts\.json (custom|overrides)/)
+    assert.equal(togglePinPrompt({ home, explicitHome: true, id: 'tdd' }).code, 'invalid_config')
+    assert.equal(readFileSync(path, 'utf8'), raw)
+  }
+
+  writeFileSync(path, JSON.stringify({ version: 1, overrides: { 'retired-builtin': { template: 'keep me' } } }), 'utf8')
+  assert.equal(togglePinPrompt({ home, explicitHome: true, id: 'tdd' }).ok, true)
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).overrides['retired-builtin'].template, 'keep me')
+})
