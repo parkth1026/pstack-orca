@@ -9,6 +9,7 @@ The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`, `ui/prompts-pan
 - `plugin-ui-test` executes the Orca UI component test harness against `./ui` (`ui/panel.tsx`).
 - `plugin-release-entry` verifies the release package entry metadata for distribution.
 - `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, async `detectAgents` / `listAgentModels` (with normalized `efforts` strings), commands, and all 10 panel handlers via Node tests.
+- `guide-page-unit` runs `node --test test/guide-page.test.mjs`, which executes the real `guide/index.html` script against `startGuideServer` in the test DOM from `test/guide-dom.mjs`. It covers delivery modes, placeholders, copy, save, language, filters, the readiness gate, and escaping. It does not cover layout, CSS, or a real browser.
 
 ## How to get to it (user POV)
 
