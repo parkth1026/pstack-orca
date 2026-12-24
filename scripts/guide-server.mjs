@@ -57,6 +57,11 @@ export async function startGuideServer({
       const url = new URL(req.url || '/', `http://127.0.0.1:${port || 80}`)
       const path = url.pathname
 
+      // The page embeds the API token, so a DNS-rebound hostname must not be able to read it.
+      if (req.headers.host !== `127.0.0.1:${port}`) {
+        return sendJson(res, 403, { ok: false, code: 'forbidden', message: 'Unexpected Host header' })
+      }
+
       if (path.startsWith('/api/')) {
         const origin = req.headers.origin
         const expectedOrigin = `http://127.0.0.1:${port}`

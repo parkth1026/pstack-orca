@@ -252,3 +252,31 @@ test('collectTargets and dispatchPrompt fill terminal without Enter, send with E
   assert.equal((await dispatchPrompt(orca, { mode: 'send-chat', targetId: 'bad', text: 'hi' })).code, 'invalid_config')
   assert.equal((await dispatchPrompt(orca, { mode: 'launch-agent', agent: 'bad & cli', text: 'hi' })).code, 'invalid_config')
 })
+
+test('concurrent open-guide calls share one server and deactivate stops it', async (t) => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'pstack-worker-test-'))
+  const cli = join(fakeHome, process.platform === 'win32' ? 'orca.cmd' : 'orca.sh')
+  const reply = '{"ok":true,"result":{"tabs":[]}}'
+  writeFileSync(cli, process.platform === 'win32' ? `@echo ${reply}\r\n` : `#!/bin/sh\necho '${reply}'\n`, { mode: 0o755 })
+  const env = { HOME: fakeHome, USERPROFILE: fakeHome, XDG_CONFIG_HOME: join(fakeHome, '.config'), ORCA_CLI_COMMAND: cli }
+  const savedEnv = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]))
+  Object.assign(process.env, env)
+  t.after(async () => {
+    await deactivate()
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+    rmSync(fakeHome, { recursive: true, force: true, maxRetries: 4 })
+  })
+
+  const mock = makeMockOrca()
+  await activate(mock.orca)
+  const open = mock.handlers.get('open-guide')
+  const [a, b] = await Promise.all([open({}), open({})])
+  assert.equal(a.ok, true, a.message)
+  assert.equal(a.url, b.url)
+  assert.equal((await fetch(a.url)).status, 200)
+  await deactivate()
+  await assert.rejects(fetch(a.url))
+})

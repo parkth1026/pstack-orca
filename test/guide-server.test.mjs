@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { get } from 'node:http'
 import test from 'node:test'
 import { startGuideServer } from '../scripts/guide-server.mjs'
 
@@ -55,4 +56,22 @@ test('guide-server serves index with injected token, serves allowlisted assets, 
   })
   assert.equal(sendRes.status, 200)
   assert.equal(dispatches[0].text, '/poteto-mode fix bug')
+})
+
+test('guide-server refuses requests addressed to another host so DNS rebinding cannot read the token', async (t) => {
+  const srv = await startGuideServer()
+  t.after(() => srv.close())
+  const request = (path, host) => new Promise((resolve, reject) => {
+    get({ host: '127.0.0.1', port: srv.port, path, agent: false, headers: { Host: host, 'X-Pstack-Token': srv.token } }, (res) => {
+      let body = ''
+      res.on('data', (chunk) => { body += chunk })
+      res.on('end', () => resolve({ status: res.statusCode, body }))
+    }).on('error', reject)
+  })
+
+  assert.equal((await request('/', `127.0.0.1:${srv.port}`)).status, 200)
+  const page = await request('/', `evil.example:${srv.port}`)
+  assert.equal(page.status, 403)
+  assert.equal(page.body.includes(srv.token), false)
+  assert.equal((await request('/api/targets', `evil.example:${srv.port}`)).status, 403)
 })

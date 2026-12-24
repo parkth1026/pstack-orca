@@ -663,7 +663,7 @@ h3 { margin: 0 0 6px; font-size: 15.5px; }
     toast(I18N[lang].copied);
   }
 
-  async function sendToTarget(text, modeOverride) {
+  async function sendToTarget(text, terminalMode) {
     if (!HAS_API) return copyText(text);
     const val = selectedTarget;
     if (!val) {
@@ -671,8 +671,7 @@ h3 { margin: 0 0 6px; font-size: 15.5px; }
       return;
     }
     const [kind, id] = val.split('::');
-    const mode = modeOverride || (kind === 'terminal' ? 'fill-terminal' : kind === 'chat' ? 'send-chat' : 'launch-agent');
-    const payload = kind === 'agent' ? { mode: 'launch-agent', agent: id, text } : { mode, targetId: id, text };
+    const payload = kind === 'agent' ? { mode: 'launch-agent', agent: id, text } : { mode: kind === 'chat' ? 'send-chat' : terminalMode, targetId: id, text };
     const r = await api('/api/dispatch', payload);
     toast(r.ok ? (r.detail || 'Done') : (r.message || 'Dispatch failed'));
   }
@@ -1038,8 +1037,7 @@ h3 { margin: 0 0 6px; font-size: 15.5px; }
       const mode = act.dataset.act;
       if (mode === 'copy') copyText(text);
       else if (mode === 'fill') sendToTarget(text, 'fill-terminal');
-      else if (mode === 'send') sendToTarget(text);
-      else if (mode === 'launch') sendToTarget(text, 'launch-agent');
+      else if (mode === 'send' || mode === 'launch') sendToTarget(text, 'send-terminal');
       else if (mode === 'save') saveAsCustomPrompt(bar.dataset.title || 'Saved Prompt', text, bar.dataset.when, bar.dataset.skill);
     }
   });

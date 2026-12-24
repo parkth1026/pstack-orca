@@ -17,7 +17,7 @@ const UNSAFE_CMD_RE = /["%!&|<>^\r\n]/
 const SECTION_RE = /^[a-z0-9-]+$/i
 const AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', copilot: 'GitHub Copilot' }
 const execFileAsync = promisify(execFile)
-let activeGuideServer = null
+let guideServerPromise = null
 
 function resolveOrcaCommand(env = process.env, execPath = process.execPath, { platform = process.platform, pathExists = existsSync } = {}) {
   if (env.ORCA_CLI_COMMAND) return env.ORCA_CLI_COMMAND
@@ -250,14 +250,16 @@ export default async function activate(orca) {
   const runTargets = async () => collectTargets(orca, agentsCache)
   const runDispatch = async (input) => dispatchPrompt(orca, input)
 
-  const ensureGuideServer = async () => {
-    if (activeGuideServer) return activeGuideServer
-    activeGuideServer = await startGuideServer({
+  const ensureGuideServer = () => {
+    guideServerPromise ??= startGuideServer({
       onTargets: runTargets,
       onPrompts: async (input) => runPrompts(input),
       onDispatch: runDispatch,
+    }).catch((err) => {
+      guideServerPromise = null
+      throw err
     })
-    return activeGuideServer
+    return guideServerPromise
   }
 
   const runOpenGuide = async (input) => {
@@ -315,10 +317,10 @@ export default async function activate(orca) {
 }
 
 export async function deactivate() {
-  if (!activeGuideServer) return
-  const srv = activeGuideServer
-  activeGuideServer = null
-  await srv.close()
+  const pending = guideServerPromise
+  guideServerPromise = null
+  const srv = await pending?.catch(() => null)
+  await srv?.close()
 }
 
 function writeClipboard(text, platform = process.platform) {
