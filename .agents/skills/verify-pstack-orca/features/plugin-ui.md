@@ -1,6 +1,6 @@
 # Validate Orca plugin manifest, worker, and UI panel
 
-The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 6 panel handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), one command (`parkth1026-pstack.status`), and one status bar item (`parkth1026-pstack`). The panel renders bilingual (Chinese / English) **Routing** and **Install** tabs with immediate serialized saves. Orca CLI validates the manifest, static checks, UI component tests, and release entry.
+The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 6 panel handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`), one command (`parkth1026-pstack.status`), and one status bar item (`parkth1026-pstack`). The panel renders a bilingual (Chinese / English) single-page three-step flow (**1. Install** -> **2. Role Overrides** -> **3. Quick Start**) with immediate serialized saves, upstream `large`/`medium`/`small` preset previews, passthrough CLI visibility, and single-role primary + backup editing. Orca CLI validates the manifest, static checks, UI component tests, and release entry.
 
 ## Sub-features
 
@@ -14,7 +14,7 @@ The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`) exposes 6 panel
 
 - Run `orca plugin validate . --json`, `orca plugin check . --json`, `orca plugin test ./ui --json`, and `orca plugin release-entry . --json` from the repository root.
 - Run `node --test test/plugin-worker.test.mjs` for isolated worker unit tests.
-- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, **Routing** and **Install** tabs), click the `pstack` status bar item, or run `pstack: Show installed status`.
+- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, single-page **1. Install** / **2. Role Overrides** / **3. Quick Start** flow), click the `pstack` status bar item, or run `pstack: Show installed status`.
 
 ## Driving it with CLI
 

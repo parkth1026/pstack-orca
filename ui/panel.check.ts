@@ -4,19 +4,21 @@ const agents = [
   { id: 'claude', name: 'Claude' },
   { id: 'codex', name: 'Codex' },
   { id: 'antigravity', name: 'Antigravity' },
+  { id: 'opencode', name: 'OpenCode' },
 ]
 
 const catalogs: Record<string, { id: string, label: string, isDefault: boolean, efforts: string[] }[]> = {
   claude: [
     { id: 'opus', label: 'Opus', isDefault: true, efforts: ['low', 'medium', 'high', 'xhigh'] },
-    { id: 'fable', label: 'Fable', isDefault: false, efforts: ['high'] },
+    { id: 'fable', label: 'Fable', isDefault: false, efforts: ['low', 'medium', 'high', 'xhigh'] },
   ],
   codex: [
     { id: 'gpt-5.4', label: 'GPT-5.4', isDefault: true, efforts: ['low', 'medium', 'high', 'xhigh'] },
   ],
   antigravity: [
-    { id: 'gemini-4-neon', label: 'Gemini 4 Neon', isDefault: false, efforts: ['high', 'xhigh'] },
+    { id: 'gemini-4-neon', label: 'Gemini 4 Neon', isDefault: false, efforts: ['low', 'medium', 'high', 'xhigh'] },
   ],
+  opencode: [],
 }
 
 const agentModels = ({ agent }: { agent: string }) => ({
@@ -32,6 +34,19 @@ const baseHosts = (installed: Record<string, boolean>) => [
 ]
 
 export default defineCheck({
+  fresh: {
+    requests: {
+      status: () => ({
+        ok: true,
+        version: '0.7.0',
+        agents,
+        firstClassHosts: baseHosts({}),
+        routing: {},
+        legacy: { detected: false, paths: [] },
+      }),
+      'agent-models': agentModels,
+    },
+  },
   normal: {
     requests: {
       status: () => ({
@@ -40,7 +55,10 @@ export default defineCheck({
         agents,
         firstClassHosts: baseHosts({ codex: true, antigravity: true }),
         routing: {
-          code: { agent: 'codex', model: 'gpt-5.4', effort: 'high' },
+          code: [
+            { agent: 'claude', model: 'opus', effort: 'xhigh' },
+            { agent: 'codex', model: 'gpt-5.4', effort: 'high' },
+          ],
           reviewers: [{ agent: 'claude', model: 'opus' }, { agent: 'antigravity', model: 'gemini-4-neon' }],
         },
         legacy: { detected: false, paths: [] },

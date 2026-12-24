@@ -17,7 +17,7 @@
 orca plugin install parkth1026/pstack-orca
 ```
 
-打开侧边栏 **pstack setup**（在 **安装** 页同步 `codex`、`antigravity`、`claude`，在 **分工** 页按需覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge`，配置保存在 `~/.config/pstack-orca/config.json`）。
+打开侧边栏 **pstack setup**，按单页三段入职流程操作：**1. 安装**（展示本机检测态、一键同步 `codex` / `antigravity` / `claude`，并列出其余可透传的已检测 CLI）、**2. Role Overrides**（可选稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge`，单角色支持主备顺延，并提供上游 `large` / `medium` / `small` 三档推荐预览，配置保存在 `~/.config/pstack-orca/config.json`）、**3. Quick Start**（核心原则、可复制 Prompt 模板与项目验证技能入口）。
 
 也可以在仓库目录运行安装 CLI：
 

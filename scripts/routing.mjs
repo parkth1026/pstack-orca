@@ -36,6 +36,19 @@ function normalizeSeat(role, seat) {
   return { seat: normalized }
 }
 
+function normalizeSeatList(role, value) {
+  if (!Array.isArray(value) || value.length === 0) {
+    return { error: `${role} must be a non-empty list` }
+  }
+  const seats = []
+  for (const item of value) {
+    const checked = normalizeSeat(role, item)
+    if (checked.error) return checked
+    seats.push(checked.seat)
+  }
+  return { seats }
+}
+
 function fromLegacy(input) {
   for (const key of Object.keys(input)) {
     if (!LEGACY_KEYS.has(key)) {
@@ -80,20 +93,19 @@ export function validateRouting(input) {
   const normalized = {}
   for (const [role, value] of Object.entries(input)) {
     if (SINGLE_ROLES.includes(role)) {
-      const checked = normalizeSeat(role, value)
-      if (checked.error) return fail(checked.error)
-      normalized[role] = checked.seat
-    } else if (LIST_ROLES.includes(role)) {
-      if (!Array.isArray(value) || value.length === 0) {
-        return fail(`${role} must be a non-empty list`)
-      }
-      const seats = []
-      for (const item of value) {
-        const checked = normalizeSeat(role, item)
+      if (Array.isArray(value)) {
+        const checked = normalizeSeatList(role, value)
         if (checked.error) return fail(checked.error)
-        seats.push(checked.seat)
+        normalized[role] = checked.seats.length === 1 ? checked.seats[0] : checked.seats
+      } else {
+        const checked = normalizeSeat(role, value)
+        if (checked.error) return fail(checked.error)
+        normalized[role] = checked.seat
       }
-      normalized[role] = seats
+    } else if (LIST_ROLES.includes(role)) {
+      const checked = normalizeSeatList(role, value)
+      if (checked.error) return fail(checked.error)
+      normalized[role] = checked.seats
     } else {
       return fail(`Unsupported routing field: ${role}`)
     }
@@ -112,7 +124,8 @@ export function formatRoutingSummary(routing) {
     if (!value) continue
     if (Array.isArray(value)) {
       if (value.length === 0) continue
-      entries.push(`${role}=${value.map(formatSeat).join(',')}`)
+      const sep = SINGLE_ROLES.includes(role) ? '>' : ','
+      entries.push(`${role}=${value.map(formatSeat).join(sep)}`)
     } else {
       entries.push(`${role}=${formatSeat(value)}`)
     }
@@ -185,6 +198,7 @@ export function selectCrossVendorJudge({ leadVendor, judgeConfig, installedAgent
   }
 
   const failures = []
+  const checkedDefault = new Set()
   if (Array.isArray(judgeConfig) && judgeConfig.length > 0) {
     for (const seat of judgeConfig) {
       if (!seat || typeof seat.agent !== 'string') {
@@ -212,6 +226,7 @@ export function selectCrossVendorJudge({ leadVendor, judgeConfig, installedAgent
           mode: 'explicit-model',
         }
       }
+      checkedDefault.add(seat.agent)
       const resolved = resolveCatalogVendor(catalogs[seat.agent])
       if (!resolved.ok) {
         failures.push(`${seat.agent}: ${resolved.reason}`)
@@ -228,6 +243,7 @@ export function selectCrossVendorJudge({ leadVendor, judgeConfig, installedAgent
   const candidates = FIRST_CLASS_HOSTS.filter((id) => installedAgents.includes(id))
   const extra = installedAgents.filter((id) => !candidates.includes(id))
   for (const agent of [...candidates, ...extra]) {
+    if (checkedDefault.has(agent)) continue
     const resolved = resolveCatalogVendor(catalogs[agent])
     if (!resolved.ok) {
       failures.push(`${agent}: ${resolved.reason}`)

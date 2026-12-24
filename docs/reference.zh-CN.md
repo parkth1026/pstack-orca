@@ -35,7 +35,7 @@
 }
 ```
 
-- 单项职责（`code`、`judgment`、`swarm`）：`{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }`。设置 `effort` 时必须同时提供 `model`。
+- 单项职责（`code`、`judgment`、`swarm`）：单个席位 `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` 或非空有序主备数组 `[primary, backup, ...]`（仅 1 项的数组会规范化为单对象）。设置 `effort` 时必须同时提供 `model`。启动失败或第 1 轮未改文件前的模型/额度不可用会自动顺延下一备用席位，全部不可用再回退 Orca 默认。
 - `reviewers`：非空席位数组。缺省时取其余已安装一等宿主（`claude`、`codex`、`antigravity`）。支持同 CLI 多模型；同时最多 4 个 worker 并发，超出排队。
 - `judge`：有序非空席位数组。缺省时执行自动跨厂商校验。条目带 `model` 时先按 `resolvedModel || model` 判厂商，不带 `model` 时走两步目录检查；列表耗尽回退自动选择时同样不得落到同厂商默认。
 - 旧版三字段配置（`worker`、`reviewers`、`judge`）在读取时按严格规则（fail-closed）自动转换；混合新旧键或非法类型返回 `invalid_config`。

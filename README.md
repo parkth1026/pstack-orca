@@ -17,7 +17,7 @@ Requirements: **Orca 1.4.248+** and **Node.js 22+**.
 orca plugin install parkth1026/pstack-orca
 ```
 
-Open **pstack setup** in the Orca sidebar (**Install** tab to sync `codex`, `antigravity`, and/or `claude`; **Routing** tab for optional sparse overrides across `code`, `judgment`, `swarm`, `reviewers`, and `judge`, stored in `~/.config/pstack-orca/config.json`).
+Open **pstack setup** in the Orca sidebar for the single-page three-step setup flow: **1. Install** (detect local CLIs and sync `codex`, `antigravity`, and/or `claude`, while listing other detected passthrough CLIs), **2. Role Overrides** (optional sparse overrides across `code`, `judgment`, `swarm`, `reviewers`, and `judge`, with primary + backup fallback for single roles and upstream `large` / `medium` / `small` presets, stored in `~/.config/pstack-orca/config.json`), and **3. Quick Start** (core spirit, copy-ready prompt recipes, and project verification skills).
 
 Or run the direct installer CLI from a checkout:
 

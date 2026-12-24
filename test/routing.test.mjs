@@ -141,15 +141,39 @@ test('validateRouting rejects invalid sparse role values and seat fields', () =>
     { code: { agent: 'Bad_ID' } },
     { code: { agent: 'claude', budget: 'large' } },
     { verify: { agent: 'claude' } },
+    { code: [] },
+    { code: [{ agent: 'claude' }, { agent: 'codex', effort: 'high' }] },
     { reviewers: [] },
     { judge: [] },
-    { code: [{ agent: 'claude' }] },
     { judge: { agent: 'claude' } },
   ]) {
     const res = validateRouting(invalid)
     assert.equal(res.ok, false)
     assert.equal(res.code, 'invalid_config')
   }
+})
+
+test('validateRouting accepts ordered primary + backup lists for single roles and canonicalizes 1-seat arrays', () => {
+  const one = validateRouting({ code: [{ agent: 'claude', model: 'opus' }] })
+  assert.deepEqual(one, { ok: true, routing: { code: { agent: 'claude', model: 'opus' } } })
+
+  const chain = validateRouting({
+    code: [
+      { agent: 'claude', model: 'opus', effort: 'xhigh' },
+      { agent: 'codex', model: 'gpt-5.4', effort: 'high' },
+    ],
+    judgment: [{ agent: 'claude' }, { agent: 'antigravity' }],
+    swarm: [{ agent: 'claude', model: 'opus', effort: 'high' }, { agent: 'codex' }],
+  })
+  assert.equal(chain.ok, true)
+  assert.deepEqual(chain.routing.code, [
+    { agent: 'claude', model: 'opus', effort: 'xhigh' },
+    { agent: 'codex', model: 'gpt-5.4', effort: 'high' },
+  ])
+  assert.equal(
+    formatRoutingSummary(chain.routing),
+    'code=claude/opus/xhigh>codex/gpt-5.4/high | judgment=claude>antigravity | swarm=claude/opus/high>codex | others default'
+  )
 })
 
 test('formatRoutingSummary formats empty, partial, and complete 5-role overrides', () => {

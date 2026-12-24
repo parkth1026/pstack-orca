@@ -43,7 +43,7 @@ Orca 通过任务书交付角色指令。仅凭启动成功、模型名称或工
 
 跟踪 [Issue #21](https://github.com/parkth1026/pstack-orca/issues/21)。在保持"默认无需配置、直接沿用 Orca **Settings > Agents**"的前提下，修订 2026-12-22 "仅配三字段 CLI"的限制：
 
-- **五项稀疏覆盖**：`config.json` 的 `routing` 改为稀疏对象（默认 `{}`），仅记录用户主动覆盖的职责，支持按项恢复默认。五个键分别为 `code`、`judgment`、`swarm`（单项 `{ agent, model?, effort? }`，`effort` 依赖 `model`）与 `reviewers`、`judge`（有序非空数组 `[{ agent, model?, effort? }]`）。
+- **五项稀疏覆盖与单角色主备顺延**：`config.json` 的 `routing` 改为稀疏对象（默认 `{}`），仅记录用户主动覆盖的职责，支持按项恢复默认。五个键分别为 `code`、`judgment`、`swarm`（单对象或有序主备数组 `Seat | Seat[]`，`effort` 依赖 `model`，启动或首轮未改文件前的模型/配额失败按序顺延备用，见 [Issue #22](https://github.com/parkth1026/pstack-orca/issues/22)）与 `reviewers`、`judge`（有序非空数组 `[{ agent, model?, effort? }]`）。
 - **跨 CLI 职责拆分原因**：原三字段将所有执行职责合在单个 `worker` 中，导致写代码、判断/文案与验证/机械清理无法独立指定 CLI 或 effort；同时单模型列表无法在同一 CLI 上并行不同模型审查，单值 `judge` 在同厂商主会话下容易失效。拆分为 `code`、`judgment`、`swarm`（即便上游 `code` 与 `judgment` 默认模型相同，拆分仍支持跨 CLI 搭配）、多席位 `reviewers` 与有序列表 `judge` 后，既保留默认零配置体验，又能完整表达原版与跨 CLI 组合。
 - **保留 v1 架构，不恢复 v0 运行期路由引擎**：v1 删除 `models.mjs` 与 7 步控制面脚本的理由仍然成立。本次仍不重建 9 角色动态预算引擎或运行期调度器，不改写 Orca 设置，所有派工、跨厂商裁判校验与失败回退（`worker-stop` / `worker-release` 后发起全新 `worker-start`，禁用 `--retry-of`）全部由 `adapter/orca.md`（<= 120 行）和 `scripts/routing.mjs` 承载。
 - **兼容性与容错**：旧三字段配置与旧 CLI 参数在读取时按严格规则（fail-closed）自动转换；手工改坏的 `routing` 降级为 `{}` 运行并上报 `routingError`，在 `sync` / `remove` 时原样保留损坏内容直至用户重新保存。

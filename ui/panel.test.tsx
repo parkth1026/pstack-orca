@@ -7,6 +7,7 @@ const defaultAgents = [
   { id: 'claude', name: 'Claude' },
   { id: 'codex', name: 'Codex' },
   { id: 'antigravity', name: 'Antigravity' },
+  { id: 'opencode', name: 'OpenCode' },
 ]
 const catalogs: Record<string, { id: string, label: string, isDefault: boolean, efforts: string[] }[]> = {
   claude: [
@@ -19,6 +20,7 @@ const catalogs: Record<string, { id: string, label: string, isDefault: boolean, 
   antigravity: [
     { id: 'gemini-4-neon', label: 'Gemini 4 Neon', isDefault: false, efforts },
   ],
+  opencode: [],
 }
 
 const hostsState = (installed: Partial<Record<HostId, boolean>>) => [
@@ -27,27 +29,39 @@ const hostsState = (installed: Partial<Record<HostId, boolean>>) => [
   { id: 'claude' as const, installed: Boolean(installed.claude), skillsDir: '~/.claude/skills', agentsDir: '~/.claude/agents', fileCount: installed.claude ? 179 : 0, grokNotice: true },
 ]
 
-const ROLE_NAMES = ['code', 'judgment and prose', 'swarm workers', 'arena runners, interrogate reviewers', 'arena cross-judge']
+const ROLE_NAMES = [
+  'code',
+  'judgment and prose',
+  'swarm workers',
+  'arena runners, interrogate reviewers',
+  'arena cross-judge pool',
+]
 
-const hasCallout = (view: Awaited<ReturnType<typeof mount>>, title: string) =>
+const hasCallout = (view: { findAll(q: { type: string }): { props?: Record<string, unknown> }[] }, title: string) =>
   view.findAll({ type: 'Callout' }).some((node) => node.props?.title === title)
 
 type Setup = {
   locale?: string
+  agents?: { id: string, name: string }[]
+  modelCatalogs?: Record<string, { id: string, label: string, isDefault: boolean, efforts: string[] }[]>
   installed?: Partial<Record<HostId, boolean>>
   routing?: Routing
   routingError?: string
   legacyPaths?: string[]
   syncSkipped?: { path: string, reason: string }[]
+  onSave?: (routing: Routing, callIndex: number) => Promise<{ ok: true, routing: Routing } | { ok: false, code: string, message: string }> | { ok: true, routing: Routing } | { ok: false, code: string, message: string }
 }
 
 async function mountPanel({
   locale = 'en',
+  agents = defaultAgents,
+  modelCatalogs = catalogs,
   installed = { codex: true, antigravity: true, claude: false },
   routing = {},
   routingError,
   legacyPaths = [],
   syncSkipped = [],
+  onSave,
 }: Setup = {}) {
   const hostState: Partial<Record<HostId, boolean>> = { ...installed }
   let storedRouting: Routing = routing
@@ -61,7 +75,7 @@ async function mountPanel({
       status: () => ({
         ok: true as const,
         version: '0.7.0',
-        agents: defaultAgents,
+        agents,
         firstClassHosts: hostsState(hostState),
         routing: storedRouting,
         ...(currentRoutingError ? { routingError: currentRoutingError } : {}),
@@ -70,10 +84,19 @@ async function mountPanel({
       'agent-models': ({ agent }: { agent: string }) => ({
         ok: true as const,
         agent,
-        models: catalogs[agent] ?? [],
+        models: modelCatalogs[agent] ?? [],
       }),
-      'save-routing': ({ routing: next }: { routing: Routing }) => {
+      'save-routing': async ({ routing: next }: { routing: Routing }) => {
+        const idx = saves.length
         saves.push(next)
+        if (onSave) {
+          const custom = await onSave(next, idx)
+          if (custom.ok) {
+            storedRouting = custom.routing
+            currentRoutingError = undefined
+          }
+          return custom
+        }
         storedRouting = next
         currentRoutingError = undefined
         return { ok: true as const, routing: storedRouting }
@@ -106,111 +129,188 @@ async function mountPanel({
   return { view, saves, calls, cleanup }
 }
 
-test('renders two-tab bilingual panel and switches between English and Chinese', async () => {
+test('renders single-page 3-stage panel with passthrough CLIs and bilingual toggle', async () => {
   const { view, cleanup } = await mountPanel({ locale: 'en' })
+  assert.equal(view.findAll({ type: 'Tabs' }).length, 0)
   assert.ok(view.find({ text: 'v0.7.0' }))
-  assert.ok(view.find({ text: 'Roles' }))
-  assert.ok(view.find({ text: 'Install' }))
+  assert.ok(view.find({ text: '1. Install' }))
+  assert.ok(view.find({ text: '2. Role Overrides' }))
+  assert.ok(view.find({ text: '3. Quick Start' }))
+  assert.ok(view.find({ text: /OpenCode/ }))
+
+  await view.press({ text: 'Customize', type: 'Button' })
+  assert.ok(view.find({ label: 'Single roles' }))
+  assert.ok(view.find({ label: 'Panel roles' }))
   for (const name of ROLE_NAMES) assert.ok(view.find({ text: name }), `missing role: ${name}`)
 
-  await view.press({ text: '中文' })
-  assert.ok(view.find({ text: '分工' }))
-  assert.ok(view.find({ text: '安装' }))
-
-  await view.press({ text: 'English' })
-  assert.ok(view.find({ text: 'Roles' }))
-  assert.ok(view.find({ text: 'Install' }))
+  await view.press({ text: '中文', type: 'Button' })
+  assert.ok(view.find({ text: '1. 安装' }))
+  assert.ok(view.find({ label: 'Single roles' }))
+  assert.ok(view.find({ label: 'Panel roles' }))
+  for (const name of ROLE_NAMES) assert.ok(view.find({ text: name }), `missing zh role: ${name}`)
   await cleanup()
 })
 
-test('saves and resets sparse routing for single and list roles with optional effort', async () => {
-  const { view, saves, cleanup } = await mountPanel({ locale: 'en' })
+test('supports single-role primary + ordered backup fallback editing and canonicalization', async () => {
+  const { view, saves, cleanup } = await mountPanel({
+    locale: 'en',
+    routing: { code: { agent: 'claude', model: 'opus', effort: 'xhigh' } },
+  })
 
   await view.press(view.findAll({ text: 'Edit', type: 'Button' })[0])
-  await view.select({ label: 'CLI' }, 'claude')
-  assert.deepEqual(saves.at(-1), { code: { agent: 'claude' } })
+  await view.press({ text: 'Add backup', type: 'Button' })
+  assert.deepEqual(saves.at(-1)?.code, [
+    { agent: 'claude', model: 'opus', effort: 'xhigh' },
+    { agent: 'codex' },
+  ])
 
-  await view.select({ label: 'Model' }, 'opus')
-  assert.deepEqual(saves.at(-1), { code: { agent: 'claude', model: 'opus' } })
+  await view.press({ label: 'Move up', type: 'IconButton' })
+  assert.deepEqual(saves.at(-1)?.code, [
+    { agent: 'codex' },
+    { agent: 'claude', model: 'opus', effort: 'xhigh' },
+  ])
 
-  await view.select({ label: 'effort' }, 'xhigh')
-  assert.deepEqual(saves.at(-1), { code: { agent: 'claude', model: 'opus', effort: 'xhigh' } })
+  await view.press(view.findAll({ label: 'Remove', type: 'IconButton' })[0])
+  assert.deepEqual(saves.at(-1)?.code, { agent: 'claude', model: 'opus', effort: 'xhigh' })
 
-  await view.select({ label: 'effort' }, 'default')
-  assert.deepEqual(saves.at(-1), { code: { agent: 'claude', model: 'opus' } })
-
-  await view.press({ text: 'Reset to default' })
-  assert.deepEqual(saves.at(-1), {})
-  await view.press({ text: 'Done' })
-
-  await view.press(view.findAll({ text: 'Edit', type: 'Button' })[4])
-  await view.press({ text: 'Choose' })
-  assert.deepEqual(saves.at(-1), { judge: [{ agent: 'claude' }] })
-
-  await view.press({ text: 'Add' })
-  assert.deepEqual(saves.at(-1), { judge: [{ agent: 'claude' }, { agent: 'codex' }] })
-
-  await view.press(view.findAll({ label: 'Move up' })[0])
-  assert.deepEqual(saves.at(-1), { judge: [{ agent: 'codex' }, { agent: 'claude' }] })
-
-  await view.press({ text: 'Reset to default' })
+  await view.press({ text: 'Reset to default', type: 'Button' })
   assert.deepEqual(saves.at(-1), {})
   await cleanup()
 })
 
-test('displays routingError callout and clears it after saving valid routing', async () => {
+test('pstack presets preview large, medium, and small tiers before saving', async () => {
   const { view, saves, cleanup } = await mountPanel({
+    locale: 'en',
+    routing: { code: { agent: 'codex' } },
+  })
+
+  await view.press({ text: 'pstack presets', type: 'Button' })
+  assert.equal(saves.length, 0)
+
+  await view.press({ text: 'medium', type: 'Button' })
+  await view.press({ text: 'Apply medium', type: 'Button' })
+  assert.deepEqual(saves[0], {
+    code: { agent: 'claude', model: 'opus', effort: 'high' },
+    judgment: { agent: 'claude', model: 'opus', effort: 'high' },
+    swarm: { agent: 'claude', model: 'opus', effort: 'medium' },
+    reviewers: [
+      { agent: 'claude', model: 'fable', effort: 'medium' },
+      { agent: 'claude', model: 'opus', effort: 'medium' },
+      { agent: 'antigravity', model: 'gemini-4-neon', effort: 'high' },
+    ],
+    judge: [
+      { agent: 'claude', model: 'opus', effort: 'medium' },
+      { agent: 'antigravity', model: 'gemini-4-neon', effort: 'high' },
+    ],
+  })
+
+  await view.press({ text: 'pstack presets', type: 'Button' })
+  await view.press({ text: 'small', type: 'Button' })
+  await view.press({ text: 'Apply small', type: 'Button' })
+  assert.deepEqual(saves[1]?.code, { agent: 'claude', model: 'opus', effort: 'medium' })
+  assert.deepEqual(saves[1]?.swarm, { agent: 'claude', model: 'opus', effort: 'low' })
+  assert.deepEqual(saves[1]?.judge, [
+    { agent: 'claude', model: 'opus', effort: 'low' },
+    { agent: 'antigravity', model: 'gemini-4-neon', effort: 'medium' },
+  ])
+  await cleanup()
+})
+
+test('handles routingError auto-expand, legacy cleanup block, and batch install skipped callout', async () => {
+  const broken = await mountPanel({
     locale: 'en',
     routingError: 'Unsupported routing field: worker',
   })
+  assert.ok(hasCallout(broken.view, 'Invalid routing config. Defaults apply for now.'))
+  await broken.view.press(broken.view.findAll({ text: 'Edit', type: 'Button' })[0])
+  await broken.view.select({ label: 'CLI', type: 'Select' }, 'codex')
+  assert.equal(hasCallout(broken.view, 'Invalid routing config. Defaults apply for now.'), false)
+  await broken.cleanup()
 
-  assert.ok(hasCallout(view, 'Invalid routing config. Defaults apply for now.'))
-  assert.ok(view.find({ text: 'Unsupported routing field: worker' }))
-
-  await view.press(view.findAll({ text: 'Edit', type: 'Button' })[0])
-  await view.select({ label: 'CLI' }, 'codex')
-  assert.deepEqual(saves.at(-1), { code: { agent: 'codex' } })
-  assert.equal(hasCallout(view, 'Invalid routing config. Defaults apply for now.'), false)
-  assert.equal(view.find({ text: 'Unsupported routing field: worker' }), null)
-  await cleanup()
-})
-
-test('legacy state blocks install actions until cleanup-legacy runs', async () => {
-  const { view, calls, cleanup } = await mountPanel({
+  const legacy = await mountPanel({
     locale: 'en',
     installed: {},
-    legacyPaths: ['~/.parkth1026-pstack-orca', '~/.pstack-orca'],
-  })
-
-  assert.ok(hasCallout(view, 'Old pstack version found'))
-  assert.ok(view.find({ text: '~/.pstack-orca' }))
-
-  await view.select({ type: 'Tabs' }, 'install')
-  const blockedButtons = view.findAll({ text: 'Install', type: 'Button' })
-  assert.ok(blockedButtons.length >= 3)
-  assert.equal(blockedButtons[0].disabled, true)
-
-  await view.press({ text: 'Clean up old files' })
-  assert.deepEqual(calls, ['cleanup:true'])
-  assert.equal(hasCallout(view, 'Old pstack version found'), false)
-  assert.equal(view.findAll({ text: 'Install', type: 'Button' })[0].disabled, false)
-  await cleanup()
-})
-
-test('install tab syncs, removes hosts, and shows skipped unmanaged files', async () => {
-  const { view, calls, cleanup } = await mountPanel({
-    locale: 'en',
-    installed: { codex: true, antigravity: false, claude: false },
+    legacyPaths: ['~/.pstack-orca'],
     syncSkipped: [{ path: '~/.agents/skills/teach/SKILL.md', reason: 'existing_unmanaged_file' }],
   })
+  assert.ok(hasCallout(legacy.view, 'Old pstack version found'))
+  await legacy.view.press({ text: 'Clean up old files', type: 'Button' })
+  assert.deepEqual(legacy.calls, ['cleanup:true'])
+  await legacy.view.press({ text: 'Install detected CLIs', type: 'Button' })
+  assert.equal(legacy.calls[1], 'sync:codex,antigravity,claude')
+  assert.ok(hasCallout(legacy.view, '1 file was not overwritten'))
+  await legacy.cleanup()
+})
 
-  await view.select({ type: 'Tabs' }, 'install')
-  await view.press({ text: 'Update' })
-  assert.ok(hasCallout(view, '1 file was not overwritten'))
-  assert.ok(view.find({ text: '~/.agents/skills/teach/SKILL.md' }))
+test('edits model/effort, reorders judge seats, and drops dependent queued saves after an earlier save fails', async () => {
+  const { view, saves, cleanup } = await mountPanel({
+    locale: 'en',
+    routing: {
+      code: { agent: 'codex' },
+      judge: [{ agent: 'claude' }, { agent: 'antigravity' }],
+    },
+  })
 
-  await view.press({ text: 'Remove' })
-  assert.ok(view.find({ text: 'Removed from Codex. 59 files deleted.' }))
-  assert.deepEqual(calls, ['sync:codex', 'remove:codex'])
+  await view.press(view.findAll({ text: 'Edit', type: 'Button' })[0])
+  await view.select({ label: 'Model', type: 'Select' }, 'gpt-5.4')
+  await view.select({ label: 'effort', type: 'Select' }, 'high')
+  assert.deepEqual(saves.at(-1)?.code, { agent: 'codex', model: 'gpt-5.4', effort: 'high' })
+
+  await view.press(view.findAll({ text: 'Edit', type: 'Button' }).at(-1)!)
+  await view.press({ label: 'Move up', type: 'IconButton' })
+  assert.deepEqual(saves.at(-1)?.judge, [{ agent: 'antigravity' }, { agent: 'claude' }])
+  await cleanup()
+
+  const firstGate = Promise.withResolvers<void>()
+  const raced = await mountPanel({
+    locale: 'en',
+    routing: { code: [{ agent: 'claude' }, { agent: 'codex' }] },
+    onSave: async (next, idx) => {
+      if (idx === 0) {
+        await firstGate.promise
+        return { ok: false, code: 'io_error', message: 'disk full' }
+      }
+      return { ok: true, routing: next }
+    },
+  })
+
+  await raced.view.press(raced.view.findAll({ text: 'Edit', type: 'Button' })[0])
+  const movePromise = raced.view.press({ label: 'Move up', type: 'IconButton' })
+  const removePromise = raced.view.press(raced.view.findAll({ label: 'Remove', type: 'IconButton' })[1])
+  firstGate.resolve()
+  await Promise.all([movePromise, removePromise])
+
+  assert.equal(raced.saves.length, 1, 'dependent remove must not fire after moveUp fails')
+  assert.ok(hasCallout(raced.view, 'Something went wrong'))
+  await raced.cleanup()
+})
+
+test('preset preview skips missing catalog models and clamps unsupported efforts before applying', async () => {
+  const { view, saves, cleanup } = await mountPanel({
+    locale: 'en',
+    agents: [{ id: 'claude', name: 'Claude' }, { id: 'antigravity', name: 'Antigravity' }],
+    modelCatalogs: {
+      claude: [{ id: 'opus', label: 'Opus', isDefault: true, efforts: ['low', 'medium', 'high'] }],
+      antigravity: [{ id: 'gemini-4-neon', label: 'Gemini 4 Neon', isDefault: true, efforts: ['high'] }],
+    },
+    routing: { code: { agent: 'claude' } },
+  })
+
+  await view.press({ text: 'pstack presets', type: 'Button' })
+  assert.ok(view.find({ text: /Claude has no model fable/ }))
+  await view.press({ text: 'Apply large', type: 'Button' })
+  assert.deepEqual(saves[0], {
+    code: { agent: 'claude', model: 'opus', effort: 'high' },
+    judgment: { agent: 'claude', model: 'opus', effort: 'high' },
+    swarm: { agent: 'claude', model: 'opus', effort: 'high' },
+    reviewers: [
+      { agent: 'claude', model: 'opus', effort: 'high' },
+      { agent: 'antigravity', model: 'gemini-4-neon', effort: 'high' },
+    ],
+    judge: [
+      { agent: 'claude', model: 'opus', effort: 'high' },
+      { agent: 'antigravity', model: 'gemini-4-neon', effort: 'high' },
+    ],
+  })
   await cleanup()
 })
