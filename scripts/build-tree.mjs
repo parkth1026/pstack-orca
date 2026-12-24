@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildGuide, DEFAULT_GUIDE_GENERATED } from './build-guide.mjs'
+import { buildGuide, DEFAULT_GUIDE_GENERATED, renderGuide } from './build-guide.mjs'
 import { TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -514,6 +514,7 @@ export function buildTree({ source, outDir = DEFAULT_OUT, guideOutDir, adapterPa
     renderProblems: rendered.renderProblems,
     anchors,
   })
+  if (effectiveGuideOut) problems.push(...renderGuide({ source: resolvedSource }).problems)
   if (problems.length > 0) {
     return { ok: false, code: 'validation_failed', problems, version: rendered.version, commit: rendered.commit }
   }
@@ -550,8 +551,7 @@ export function buildTree({ source, outDir = DEFAULT_OUT, guideOutDir, adapterPa
         return {
           ok: false,
           code: guideCheck.code,
-          drifted: guideCheck.drifted?.map((k) => `guide/generated/${k}`),
-          problems: guideCheck.problems,
+          drifted: guideCheck.drifted.map((k) => `guide/generated/${k}`),
           version: rendered.version,
           commit: rendered.commit,
         }
@@ -566,12 +566,7 @@ export function buildTree({ source, outDir = DEFAULT_OUT, guideOutDir, adapterPa
     mkdirSync(dirname(dest), { recursive: true })
     writeFileSync(dest, bytes)
   }
-  if (effectiveGuideOut) {
-    const guideRes = buildGuide({ source: resolvedSource, outDir: effectiveGuideOut })
-    if (!guideRes.ok) {
-      return { ok: false, code: guideRes.code, problems: guideRes.problems, version: rendered.version, commit: rendered.commit }
-    }
-  }
+  if (effectiveGuideOut) buildGuide({ source: resolvedSource, outDir: effectiveGuideOut })
   return {
     ok: true,
     skillCount: rendered.skillCount,

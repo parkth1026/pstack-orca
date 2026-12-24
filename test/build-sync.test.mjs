@@ -36,7 +36,7 @@ function copyFiltered(src, dest) {
     recursive: true,
     filter: (p) => {
       const normalized = p.replaceAll('\\', '/')
-      return !normalized.includes('/docs/guide/images') && !normalized.includes('/skills/statechart/scripts/test')
+      return !normalized.includes('/skills/statechart/scripts/test')
     },
   })
 }
@@ -49,6 +49,8 @@ function createFixture() {
   if (localUpstream) {
     copyFiltered(join(localUpstream, 'pstack', 'plugin.json'), join(source, 'pstack', 'plugin.json'))
     copyFiltered(join(localUpstream, 'pstack', 'LICENSE'), join(source, 'pstack', 'LICENSE'))
+    copyFiltered(join(localUpstream, 'pstack', 'README.md'), join(source, 'pstack', 'README.md'))
+    copyFiltered(join(localUpstream, 'pstack', 'assets', 'logo.png'), join(source, 'pstack', 'assets', 'logo.png'))
     copyFiltered(join(localUpstream, 'pstack', 'agents'), join(source, 'pstack', 'agents'))
     copyFiltered(join(localUpstream, 'pstack', 'skills'), join(source, 'pstack', 'skills'))
     copyFiltered(join(localUpstream, 'pstack', 'docs', 'guide'), join(source, 'pstack', 'docs', 'guide'))
@@ -294,6 +296,26 @@ test('incomplete adapter fails closed on missing Cursor-term coverage and real a
       res.problems.some((p) => p.includes('Missing adapter/orca.md mapping') && p.includes('"control-ui-cli"')),
       `expected control-ui-cli coverage error, got: ${res.problems.join('\n')}`
     )
+  } finally {
+    rmSync(fixture.base, { recursive: true, force: true })
+  }
+})
+
+test('missing upstream guide image fails dry-run and leaves the existing tree untouched', () => {
+  const fixture = createFixture()
+  const outDir = join(fixture.base, 'tree-out')
+  const guideOutDir = join(fixture.base, 'guide-out')
+  try {
+    rmSync(join(fixture.source, 'pstack', 'docs', 'guide', 'images', 'router.jpg'), { force: true })
+    mkdirSync(outDir)
+    writeFileSync(join(outDir, 'existing.md'), 'keep')
+    for (const dryRun of [true, false]) {
+      const res = buildTree({ source: fixture.source, outDir, guideOutDir, dryRun, anchors: fixture.anchors })
+      assert.equal(res.ok, false)
+      assert.ok(res.problems.some((p) => p.includes('images/router.jpg')), res.problems.join('\n'))
+    }
+    assert.equal(readFileSync(join(outDir, 'existing.md'), 'utf8'), 'keep')
+    assert.equal(existsSync(guideOutDir), false)
   } finally {
     rmSync(fixture.base, { recursive: true, force: true })
   }
