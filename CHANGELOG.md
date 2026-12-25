@@ -25,6 +25,7 @@ All notable changes to `pstack-orca` are documented in this file.
 ### Fixed
 - `sync`, `remove`, and `save-routing` work when `XDG_CONFIG_HOME` lies outside home. Previously `sync` wrote the skills and then failed without recording ownership. Run `sync` again with the same plugin version to record those files.
 - `sync` and `remove` check that `config.json` is writable before they change any skill file.
+- `build-tree.mjs --check` lists stale `guide/generated/` files instead of crashing.
 
 ## [0.7.0] - 2026-12-16
 

@@ -551,7 +551,7 @@ export function buildTree({ source, outDir = DEFAULT_OUT, guideOutDir, adapterPa
         return {
           ok: false,
           code: guideCheck.code,
-          drifted: guideCheck.drifted.map((k) => `guide/generated/${k}`),
+          drifted: guideCheck.drifted,
           version: rendered.version,
           commit: rendered.commit,
         }
@@ -585,9 +585,10 @@ function runCli(argv) {
   if (!res.ok) {
     if (res.code === 'invalid_source') {
       console.error(res.problems[0])
-    } else if (res.code === 'tree_drifted') {
-      for (const key of res.drifted.slice(0, 20)) console.error(`tree/${key}`)
-      console.error('tree/ is out of date. Run scripts/build-tree.mjs and commit the result.')
+    } else if (res.drifted) {
+      const dir = res.code === 'tree_drifted' ? 'tree/' : 'guide/generated/'
+      for (const key of res.drifted.slice(0, 20)) console.error(`${dir}${key}`)
+      console.error(`${dir} is out of date. Run scripts/build-tree.mjs and commit the result.`)
     } else {
       for (const p of res.problems) console.error(`FAIL ${p}`)
     }

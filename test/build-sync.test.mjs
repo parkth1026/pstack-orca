@@ -320,3 +320,22 @@ test('missing upstream guide image fails dry-run and leaves the existing tree un
     rmSync(fixture.base, { recursive: true, force: true })
   }
 })
+
+test('the --check command lists stale guide files when tree/ is current', (t) => {
+  const fixture = createFixture()
+  t.after(() => rmSync(fixture.base, { recursive: true, force: true }))
+  if (!fixture.usesRealUpstream) return t.skip('the CLI pins the real upstream anchors')
+  const repo = join(fixture.base, 'repo')
+  for (const path of ['scripts', 'adapter', 'bundle-sources.mjs', 'orca-plugin.json', 'LICENSE', 'NOTICE.md']) {
+    cpSync(join(ROOT, path), join(repo, path), { recursive: true })
+  }
+  const script = join(repo, 'scripts', 'build-tree.mjs')
+  const built = runNode(script, [fixture.source])
+  assert.equal(built.status, 0, built.stderr)
+  assert.equal(runNode(script, [fixture.source, '--check']).status, 0)
+
+  writeFileSync(join(repo, 'guide', 'generated', 'data.js'), 'stale')
+  const checked = runNode(script, [fixture.source, '--check'])
+  assert.equal(checked.status, 1)
+  assert.equal(checked.stderr, 'guide/generated/data.js\nguide/generated/ is out of date. Run scripts/build-tree.mjs and commit the result.\n')
+})
