@@ -8,7 +8,7 @@ import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { orcaLaunch } from '../main.mjs'
 import { buildTree, readPinnedVersion } from './build-tree.mjs'
-import { resolveConfigPath, resolveHome } from './install.mjs'
+import { openConfigFile } from './config-store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const INSTALL_CLI = join(ROOT, 'scripts', 'install.mjs')
@@ -202,7 +202,7 @@ function main(argv) {
     return
   }
   const { opts } = parsed
-  const userConfigPath = resolveConfigPath(resolveHome())
+  const userConfigPath = openConfigFile('config.json').path
   const beforeHash = fileHash(userConfigPath)
   let changelogRes
   try {

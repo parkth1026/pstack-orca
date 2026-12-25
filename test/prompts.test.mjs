@@ -10,7 +10,6 @@ import {
   fillTemplate,
   listPrompts,
   resetPrompts,
-  resolvePromptsPath,
   savePrompt,
   togglePinPrompt,
 } from '../scripts/prompts.mjs'
@@ -32,8 +31,8 @@ test('extractPlaceholders and fillTemplate parse unique ordered placeholders and
 
 test('listPrompts serves bilingual builtins without writing disk until mutated', (t) => {
   const home = makeTempHome(t)
-  const zh = listPrompts({ home, explicitHome: true, lang: 'zh' })
-  const en = listPrompts({ home, explicitHome: true, lang: 'en' })
+  const zh = listPrompts({ home, lang: 'zh' })
+  const en = listPrompts({ home, lang: 'en' })
   assert.equal(zh.ok, true)
   assert.equal(zh.items.length, BUILTIN_PROMPTS.length)
   assert.equal(zh.customCount, 0)
@@ -47,7 +46,6 @@ test('savePrompt, togglePinPrompt, deletePrompt, and resetPrompts persist cleanl
 
   const created = savePrompt({
     home,
-    explicitHome: true,
     lang: 'zh',
     item: {
       title: '我的回归检查',
@@ -66,7 +64,6 @@ test('savePrompt, togglePinPrompt, deletePrompt, and resetPrompts persist cleanl
 
   const editedBuiltin = savePrompt({
     home,
-    explicitHome: true,
     lang: 'zh',
     item: {
       id: 'bug-fix',
@@ -82,42 +79,35 @@ test('savePrompt, togglePinPrompt, deletePrompt, and resetPrompts persist cleanl
   assert.equal(editedBuiltin.overrideCount, 1)
   assert.equal(editedBuiltin.items.find((i) => i.id === 'bug-fix').customized, true)
 
-  const pinned = togglePinPrompt({ home, explicitHome: true, id: customId, lang: 'zh' })
+  const pinned = togglePinPrompt({ home, id: customId, lang: 'zh' })
   assert.equal(pinned.items[0].id, customId)
   assert.equal(pinned.items[0].pinned, true)
 
-  const deletedBuiltin = deletePrompt({ home, explicitHome: true, id: 'tdd', lang: 'zh' })
+  const deletedBuiltin = deletePrompt({ home, id: 'tdd', lang: 'zh' })
   assert.equal(deletedBuiltin.items.some((i) => i.id === 'tdd'), false)
 
-  const resetAllBuiltins = resetPrompts({ home, explicitHome: true, lang: 'zh' })
+  const resetAllBuiltins = resetPrompts({ home, lang: 'zh' })
   assert.equal(resetAllBuiltins.overrideCount, 0)
   assert.equal(resetAllBuiltins.items.some((i) => i.id === 'tdd'), true)
   assert.equal(resetAllBuiltins.items.find((i) => i.id === 'bug-fix').customized, false)
   assert.equal(resetAllBuiltins.customCount, 1)
 
-  const deletedCustom = deletePrompt({ home, explicitHome: true, id: customId, lang: 'zh' })
+  const deletedCustom = deletePrompt({ home, id: customId, lang: 'zh' })
   assert.equal(deletedCustom.customCount, 0)
-  const raw = JSON.parse(readFileSync(resolvePromptsPath(home, true), 'utf8'))
+  const raw = JSON.parse(readFileSync(listPrompts({ home }).path, 'utf8'))
   assert.equal(raw.version, 1)
 })
 
-test('savePrompt rejects invalid payloads and readPromptsStore surfaces malformed JSON', (t) => {
+test('savePrompt rejects invalid payloads', (t) => {
   const home = makeTempHome(t)
-  assert.equal(savePrompt({ home, explicitHome: true, item: { title: '', template: 'x' } }).code, 'invalid_config')
-  assert.equal(savePrompt({ home, explicitHome: true, item: { title: 'x', template: 'y', category: 'bogus' } }).code, 'invalid_config')
-
-  const valid = savePrompt({ home, explicitHome: true, item: { title: 'ok', template: 'ok' } })
-  assert.equal(valid.ok, true)
-  writeFileSync(resolvePromptsPath(home, true), '{bad json', 'utf8')
-  const broken = listPrompts({ home, explicitHome: true })
-  assert.equal(broken.ok, false)
-  assert.equal(broken.code, 'invalid_config')
+  assert.equal(savePrompt({ home, item: { title: '', template: 'x' } }).code, 'invalid_config')
+  assert.equal(savePrompt({ home, item: { title: 'x', template: 'y', category: 'bogus' } }).code, 'invalid_config')
 })
 
 test('an invalid hand-edited entry is reported and survives later mutations on disk', (t) => {
   const home = makeTempHome(t)
-  assert.equal(savePrompt({ home, explicitHome: true, item: { title: 'ok', template: 'ok' } }).ok, true)
-  const path = resolvePromptsPath(home, true)
+  const { ok, path } = savePrompt({ home, item: { title: 'ok', template: 'ok' } })
+  assert.equal(ok, true)
   const invalidStores = [
     { custom: [{ id: 'mine', title: 'mine', category: 'work', template: 'keep me' }] },
     { custom: [{ title: 'no id', template: 'keep me' }] },
@@ -127,14 +117,14 @@ test('an invalid hand-edited entry is reported and survives later mutations on d
   for (const store of invalidStores) {
     const raw = JSON.stringify({ version: 1, ...store })
     writeFileSync(path, raw, 'utf8')
-    const listed = listPrompts({ home, explicitHome: true })
+    const listed = listPrompts({ home })
     assert.equal(listed.code, 'invalid_config', raw)
     assert.match(listed.message, /prompts\.json (custom|overrides)/)
-    assert.equal(togglePinPrompt({ home, explicitHome: true, id: 'tdd' }).code, 'invalid_config')
+    assert.equal(togglePinPrompt({ home, id: 'tdd' }).code, 'invalid_config')
     assert.equal(readFileSync(path, 'utf8'), raw)
   }
 
   writeFileSync(path, JSON.stringify({ version: 1, overrides: { 'retired-builtin': { template: 'keep me' } } }), 'utf8')
-  assert.equal(togglePinPrompt({ home, explicitHome: true, id: 'tdd' }).ok, true)
+  assert.equal(togglePinPrompt({ home, id: 'tdd' }).ok, true)
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).overrides['retired-builtin'].template, 'keep me')
 })

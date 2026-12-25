@@ -2,7 +2,7 @@
 
 ## Configuration
 
-Path: `~/.config/pstack-orca/config.json` (or `$XDG_CONFIG_HOME/pstack-orca/config.json` when `--home` is omitted and `XDG_CONFIG_HOME` is set).
+Path: `~/.config/pstack-orca/config.json` (or `$XDG_CONFIG_HOME/pstack-orca/config.json` when `--home` is omitted and `XDG_CONFIG_HOME` is set). `XDG_CONFIG_HOME` may lie outside home or be a symlink; a symlinked `pstack-orca` directory or config file inside it is refused. `sync` and `remove` change no skill file when `config.json` is not writable.
 
 Default configuration (all roles use Orca **Settings > Agents** defaults):
 

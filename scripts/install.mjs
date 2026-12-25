@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, unlinkSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { openConfigFile } from './config-store.mjs'
 import { DEFAULT_ROUTING, FIRST_CLASS_HOSTS, formatRoutingSummary, validateRouting } from './routing.mjs'
+import { hasSymlinkSegment, lstatOrNull, resolveHome, writeFileAtomic } from './user-files.mjs'
 
 export { FIRST_CLASS_HOSTS }
 export const LISTED_SKILLS = ['poteto-mode', 'interrogate', 'poteto-help']
@@ -23,19 +24,6 @@ const toPosix = (p) => p.replaceAll('\\', '/')
 const foldPath = (p, ci = CASE_INSENSITIVE) => (ci ? toPosix(resolve(p)).toLowerCase() : toPosix(resolve(p)))
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 
-export function resolveHome(explicitHome) {
-  if (explicitHome) return resolve(explicitHome)
-  if (process.platform === 'win32') return resolve(process.env.USERPROFILE || process.env.HOME || homedir())
-  return resolve(process.env.HOME || process.env.USERPROFILE || homedir())
-}
-
-export function resolveConfigPath(home, explicitHome) {
-  if (!explicitHome && process.env.XDG_CONFIG_HOME) {
-    return join(resolve(process.env.XDG_CONFIG_HOME), 'pstack-orca', 'config.json')
-  }
-  return join(resolveHome(home), '.config', 'pstack-orca', 'config.json')
-}
-
 export function hostPaths(hostId, home) {
   const root = resolveHome(home)
   if (hostId === 'codex') {
@@ -48,33 +36,6 @@ export function hostPaths(hostId, home) {
     return { skillsDir: join(root, '.claude', 'skills'), agentsDir: join(root, '.claude', 'agents'), grokNotice: true }
   }
   throw new Error(`Unknown first-class host: ${hostId}`)
-}
-
-function lstatOrNull(path) {
-  try {
-    return lstatSync(path)
-  } catch (err) {
-    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return null
-    throw err
-  }
-}
-
-export function hasSymlinkSegment(targetPath, stopRoot) {
-  const target = resolve(targetPath)
-  const root = resolve(stopRoot)
-  const rootStat = lstatOrNull(root)
-  if (rootStat?.isSymbolicLink()) return true
-  const rel = relative(root, target)
-  if (rel.startsWith('..') || isAbsolute(rel)) return true
-  let cur = root
-  if (!rel) return false
-  for (const part of rel.split(sep).filter(Boolean)) {
-    cur = join(cur, part)
-    const st = lstatOrNull(cur)
-    if (!st) break
-    if (st.isSymbolicLink()) return true
-  }
-  return false
 }
 
 export function sameEntry(pathA, pathB, { caseInsensitive = CASE_INSENSITIVE } = {}) {
@@ -107,26 +68,6 @@ export function findExistingCaseAlias(filePath, { stopRoot, caseInsensitive = CA
   return cur
 }
 
-export function writeFileAtomic(filePath, content, stopRoot = dirname(filePath)) {
-  const target = resolve(filePath)
-  if (hasSymlinkSegment(target, stopRoot)) {
-    throw new Error(`Refusing to write through symlink: ${target}`)
-  }
-  const parent = dirname(target)
-  mkdirSync(parent, { recursive: true })
-  if (hasSymlinkSegment(target, stopRoot)) {
-    throw new Error(`Refusing to write through symlink: ${target}`)
-  }
-  const tmp = join(parent, `.pstack-tmp-${process.pid}-${randomBytes(4).toString('hex')}`)
-  try {
-    writeFileSync(tmp, content)
-    renameSync(tmp, target)
-  } catch (err) {
-    try { unlinkSync(tmp) } catch {}
-    throw err
-  }
-}
-
 function emptyConfig() {
   return {
     version: 1,
@@ -139,21 +80,11 @@ function emptyConfig() {
   }
 }
 
-function readConfig(configPath) {
-  const st = lstatOrNull(configPath)
-  if (!st) return { ok: true, config: null }
-  if (!st.isFile()) {
-    return { ok: false, code: 'invalid_config', message: `Config path is not a regular file: ${toPosix(configPath)}` }
-  }
-  let parsed
-  try {
-    parsed = JSON.parse(readFileSync(configPath, 'utf8'))
-  } catch (err) {
-    return { ok: false, code: 'invalid_config', message: `Malformed config.json: ${err.message}` }
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, code: 'invalid_config', message: 'config.json root must be a JSON object' }
-  }
+function readConfig(file) {
+  const loaded = file.read()
+  if (!loaded.ok) return loaded
+  if (!loaded.value) return { ok: true, config: null }
+  const parsed = loaded.value
   const hasRouting = Object.prototype.hasOwnProperty.call(parsed, 'routing') && parsed.routing !== undefined
   const checked = hasRouting ? validateRouting(parsed.routing) : { ok: true, routing: { ...DEFAULT_ROUTING } }
   return {
@@ -170,14 +101,13 @@ function readConfig(configPath) {
   }
 }
 
-function writeConfig(configPath, home, config) {
-  const payload = {
+function writeConfig(file, config) {
+  file.write({
     version: 1,
     pluginVersion: config.pluginVersion,
     routing: config.hasBrokenRouting ? config.rawBrokenRouting : config.routing,
     installed: config.installed,
-  }
-  writeFileAtomic(configPath, JSON.stringify(payload, null, 2) + '\n', home)
+  })
 }
 
 function normalizeAgentEntry(entry) {
@@ -431,8 +361,8 @@ function buildKnownManifest(installed) {
 export function statusReport({ home: explicitHome, agents, availableAgents } = {}) {
   try {
     const home = resolveHome(explicitHome)
-    const configPath = resolveConfigPath(home, explicitHome)
-    const loaded = readConfig(configPath)
+    const configFile = openConfigFile('config.json', { home: explicitHome })
+    const loaded = readConfig(configFile)
     if (!loaded.ok) return loaded
     const config = loaded.config
     const legacy = detectLegacy(home)
@@ -477,10 +407,11 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
         paths: legacy.paths,
       }
     }
-    const configPath = resolveConfigPath(home, explicitHome)
-    const loaded = readConfig(configPath)
+    const configFile = openConfigFile('config.json', { home: explicitHome })
+    const loaded = readConfig(configFile)
     if (!loaded.ok) return loaded
     const config = loaded.config || emptyConfig()
+    configFile.assertWritable()
     const known = buildKnownManifest(config.installed)
     const writtenSet = new Set()
     const skipped = []
@@ -552,7 +483,7 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
 
     config.version = 1
     config.pluginVersion = PLUGIN_VERSION
-    writeConfig(configPath, home, config)
+    writeConfig(configFile, config)
     return { ok: true, synced: checked.hosts, writtenFiles: writtenSet.size, skipped }
   } catch (err) {
     return { ok: false, code: 'io_error', message: err.message }
@@ -578,8 +509,8 @@ export function removeHosts({ home: explicitHome, hosts } = {}) {
   if (!checked.ok) return checked
   try {
     const home = resolveHome(explicitHome)
-    const configPath = resolveConfigPath(home, explicitHome)
-    const loaded = readConfig(configPath)
+    const configFile = openConfigFile('config.json', { home: explicitHome })
+    const loaded = readConfig(configFile)
     if (!loaded.ok) return loaded
     const config = loaded.config
     if (!config) {
@@ -590,6 +521,8 @@ export function removeHosts({ home: explicitHome, hosts } = {}) {
         return { ok: false, code: 'not_installed', message: `Host is not installed: ${hostId}` }
       }
     }
+
+    configFile.assertWritable()
 
     const removing = new Set(checked.hosts)
     const remainingRefs = new Set()
@@ -634,7 +567,7 @@ export function removeHosts({ home: explicitHome, hosts } = {}) {
       delete config.installed[hostId]
     }
 
-    writeConfig(configPath, home, config)
+    writeConfig(configFile, config)
     return {
       ok: true,
       removed: checked.hosts,
@@ -659,16 +592,15 @@ export function saveRouting({ home: explicitHome, routing, worker, reviewers, ju
   const checked = validateRouting(candidate)
   if (!checked.ok) return checked
   try {
-    const home = resolveHome(explicitHome)
-    const configPath = resolveConfigPath(home, explicitHome)
-    const loaded = readConfig(configPath)
+    const configFile = openConfigFile('config.json', { home: explicitHome })
+    const loaded = readConfig(configFile)
     if (!loaded.ok) return loaded
     const config = loaded.config || emptyConfig()
     config.routing = checked.routing
     config.hasBrokenRouting = false
     config.rawBrokenRouting = undefined
     config.routingError = undefined
-    writeConfig(configPath, home, config)
+    writeConfig(configFile, config)
     return { ok: true, routing: checked.routing }
   } catch (err) {
     return { ok: false, code: 'io_error', message: err.message }
@@ -716,8 +648,8 @@ export function cleanupLegacy({ home: explicitHome, confirm } = {}) {
 export function autoResyncIfNeeded({ home: explicitHome } = {}) {
   try {
     const home = resolveHome(explicitHome)
-    const configPath = resolveConfigPath(home, explicitHome)
-    const loaded = readConfig(configPath)
+    const configFile = openConfigFile('config.json', { home: explicitHome })
+    const loaded = readConfig(configFile)
     if (!loaded.ok) return loaded
     const config = loaded.config
     if (!config) return { ok: true, synced: false, reason: 'not_installed' }

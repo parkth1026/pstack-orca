@@ -2,7 +2,7 @@
 
 ## 配置文件
 
-路径：`~/.config/pstack-orca/config.json`（未显式指定 `--home` 且存在 `XDG_CONFIG_HOME` 时，使用 `$XDG_CONFIG_HOME/pstack-orca/config.json`）。
+路径：`~/.config/pstack-orca/config.json`（未显式指定 `--home` 且存在 `XDG_CONFIG_HOME` 时，使用 `$XDG_CONFIG_HOME/pstack-orca/config.json`）。`XDG_CONFIG_HOME` 可以在 home 之外，也可以是 symlink；其中的 `pstack-orca` 目录或配置文件是 symlink 时拒绝写入。`config.json` 不可写时，`sync` 与 `remove` 不改动任何技能文件。
 
 默认配置（全部职责沿用 Orca **Settings > Agents** 默认值）：
 

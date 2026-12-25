@@ -1,7 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { hasSymlinkSegment, resolveConfigPath, resolveHome } from './install.mjs'
+import { openConfigFile } from './config-store.mjs'
 
 export const PROMPT_CATEGORIES = ['hands-off', 'daily', 'understand', 'design', 'verify', 'custom']
 const CATEGORY_SET = new Set(PROMPT_CATEGORIES)
@@ -428,10 +426,6 @@ export const BUILTIN_PROMPTS = [
 
 const BUILTIN_MAP = new Map(BUILTIN_PROMPTS.map((item) => [item.id, item]))
 
-export function resolvePromptsPath(home, explicitHome) {
-  return join(dirname(resolveConfigPath(home, explicitHome)), 'prompts.json')
-}
-
 export function extractPlaceholders(template) {
   if (typeof template !== 'string' || !template) return []
   const seen = new Set()
@@ -506,38 +500,13 @@ function validatePromptInput(input, { requireAll = true } = {}) {
   return { ok: true, value: out }
 }
 
-function writeAtomic(filePath, content, stopRoot) {
-  if (hasSymlinkSegment(filePath, stopRoot)) {
-    throw Object.assign(new Error(`Refusing to write through symlink: ${filePath}`), { code: 'EACCES' })
-  }
-  mkdirSync(dirname(filePath), { recursive: true })
-  const tmpPath = `${filePath}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
-  writeFileSync(tmpPath, content, 'utf8')
-  try {
-    renameSync(tmpPath, filePath)
-  } catch (err) {
-    try { unlinkSync(tmpPath) } catch {}
-    throw err
-  }
-}
-
-export function readPromptsStore({ home, explicitHome } = {}) {
-  const filePath = resolvePromptsPath(home, explicitHome)
-  if (!existsSync(filePath)) return { ok: true, path: filePath, store: emptyStore() }
-  const st = lstatSync(filePath)
-  if (st.isSymbolicLink()) {
-    return { ok: false, code: 'io_error', message: `Refusing to read symlinked prompts file: ${filePath}` }
-  }
-  let parsed
-  try {
-    parsed = JSON.parse(readFileSync(filePath, 'utf8'))
-  } catch (err) {
-    return { ok: false, code: 'invalid_config', message: `Malformed prompts.json: ${err.message}` }
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, code: 'invalid_config', message: 'prompts.json root must be an object' }
-  }
+export function readPromptsStore({ home } = {}) {
+  const file = openConfigFile('prompts.json', { home })
+  const loaded = file.read()
+  if (!loaded.ok) return loaded
   const store = emptyStore()
+  if (!loaded.value) return { ok: true, file, store }
+  const parsed = loaded.value
   // Every mutation rewrites the whole file, so an entry skipped here would be erased by the next save.
   const invalid = (where, message) => ({ ok: false, code: 'invalid_config', message: `prompts.json ${where}: ${message}` })
   const { overrides = {}, custom = [] } = parsed
@@ -561,21 +530,13 @@ export function readPromptsStore({ home, explicitHome } = {}) {
   if (Array.isArray(parsed.pinnedIds)) {
     store.pinnedIds = [...new Set(parsed.pinnedIds.filter((id) => typeof id === 'string' && id.trim().length > 0))]
   }
-  return { ok: true, path: filePath, store }
+  return { ok: true, file, store }
 }
 
-function writePromptsStore(store, { home, explicitHome } = {}) {
-  const root = resolveHome(home)
-  const filePath = resolvePromptsPath(home, explicitHome)
-  const stopRoot = !explicitHome && process.env.XDG_CONFIG_HOME ? dirname(filePath) : root
-  writeAtomic(filePath, `${JSON.stringify(store, null, 2)}\n`, stopRoot)
-  return filePath
-}
-
-export function listPrompts({ home, explicitHome, lang = 'zh' } = {}) {
-  const read = readPromptsStore({ home, explicitHome })
+export function listPrompts({ home, lang = 'zh' } = {}) {
+  const read = readPromptsStore({ home })
   if (!read.ok) return read
-  const { store, path } = read
+  const { store, file } = read
   const loc = lang === 'en' ? 'en' : 'zh'
   const deleted = new Set(store.deletedBuiltinIds)
   const pinned = new Set(store.pinnedIds)
@@ -615,17 +576,17 @@ export function listPrompts({ home, explicitHome, lang = 'zh' } = {}) {
 
   return {
     ok: true,
-    path,
+    path: file.path,
     items,
     customCount: store.custom.length,
     overrideCount: Object.keys(store.overrides).length + store.deletedBuiltinIds.length,
   }
 }
 
-export function savePrompt({ home, explicitHome, item, lang = 'zh' } = {}) {
-  const read = readPromptsStore({ home, explicitHome })
+export function savePrompt({ home, item, lang = 'zh' } = {}) {
+  const read = readPromptsStore({ home })
   if (!read.ok) return read
-  const { store } = read
+  const { store, file } = read
   const id = typeof item?.id === 'string' ? item.id.trim() : ''
 
   if (id && BUILTIN_MAP.has(id)) {
@@ -637,8 +598,8 @@ export function savePrompt({ home, explicitHome, item, lang = 'zh' } = {}) {
     }
     store.overrides[id] = patch
     store.deletedBuiltinIds = store.deletedBuiltinIds.filter((x) => x !== id)
-    writePromptsStore(store, { home, explicitHome })
-    return { ...listPrompts({ home, explicitHome, lang }), savedId: id }
+    file.write(store)
+    return { ...listPrompts({ home, lang }), savedId: id }
   }
 
   const checked = validatePromptInput(item, { requireAll: true })
@@ -648,17 +609,17 @@ export function savePrompt({ home, explicitHome, item, lang = 'zh' } = {}) {
   const entry = { id: nextId, ...checked.value }
   if (existingIdx >= 0) store.custom[existingIdx] = entry
   else store.custom.unshift(entry)
-  writePromptsStore(store, { home, explicitHome })
-  return { ...listPrompts({ home, explicitHome, lang }), savedId: nextId }
+  file.write(store)
+  return { ...listPrompts({ home, lang }), savedId: nextId }
 }
 
-export function deletePrompt({ home, explicitHome, id, lang = 'zh' } = {}) {
+export function deletePrompt({ home, id, lang = 'zh' } = {}) {
   if (typeof id !== 'string' || !id.trim()) {
     return { ok: false, code: 'invalid_config', message: 'Prompt id is required' }
   }
-  const read = readPromptsStore({ home, explicitHome })
+  const read = readPromptsStore({ home })
   if (!read.ok) return read
-  const { store } = read
+  const { store, file } = read
   const target = id.trim()
 
   if (BUILTIN_MAP.has(target)) {
@@ -668,31 +629,31 @@ export function deletePrompt({ home, explicitHome, id, lang = 'zh' } = {}) {
     store.custom = store.custom.filter((c) => c.id !== target)
   }
   store.pinnedIds = store.pinnedIds.filter((x) => x !== target)
-  writePromptsStore(store, { home, explicitHome })
-  return listPrompts({ home, explicitHome, lang })
+  file.write(store)
+  return listPrompts({ home, lang })
 }
 
-export function togglePinPrompt({ home, explicitHome, id, lang = 'zh' } = {}) {
+export function togglePinPrompt({ home, id, lang = 'zh' } = {}) {
   if (typeof id !== 'string' || !id.trim()) {
     return { ok: false, code: 'invalid_config', message: 'Prompt id is required' }
   }
-  const read = readPromptsStore({ home, explicitHome })
+  const read = readPromptsStore({ home })
   if (!read.ok) return read
-  const { store } = read
+  const { store, file } = read
   const target = id.trim()
   if (store.pinnedIds.includes(target)) {
     store.pinnedIds = store.pinnedIds.filter((x) => x !== target)
   } else {
     store.pinnedIds.unshift(target)
   }
-  writePromptsStore(store, { home, explicitHome })
-  return listPrompts({ home, explicitHome, lang })
+  file.write(store)
+  return listPrompts({ home, lang })
 }
 
-export function resetPrompts({ home, explicitHome, id, lang = 'zh' } = {}) {
-  const read = readPromptsStore({ home, explicitHome })
+export function resetPrompts({ home, id, lang = 'zh' } = {}) {
+  const read = readPromptsStore({ home })
   if (!read.ok) return read
-  const { store } = read
+  const { store, file } = read
 
   if (typeof id === 'string' && id.trim()) {
     const target = id.trim()
@@ -702,6 +663,6 @@ export function resetPrompts({ home, explicitHome, id, lang = 'zh' } = {}) {
     store.overrides = {}
     store.deletedBuiltinIds = []
   }
-  writePromptsStore(store, { home, explicitHome })
-  return listPrompts({ home, explicitHome, lang })
+  file.write(store)
+  return listPrompts({ home, lang })
 }

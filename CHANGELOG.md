@@ -22,6 +22,10 @@ All notable changes to `pstack-orca` are documented in this file.
 - Replaced `models.mjs` with a compact `adapter/orca.md` (`<= 120` lines), bundled upstream `docs/guide/*.md` into `poteto-help/references/guide/`, adapted `setup-pstack/SKILL.md` for Orca, injected `../poteto-mode/orca.md` pointers into Cursor-dependent skills, and stripped Cursor-only `model:` / `is_background:` fields from rendered roles.
 - Replaced GitHub Actions auto-sync with the local fail-closed `scripts/sync-upstream.mjs` workflow.
 
+### Fixed
+- `sync`, `remove`, and `save-routing` work when `XDG_CONFIG_HOME` lies outside home. Previously `sync` wrote the skills and then failed without recording ownership. Run `sync` again with the same plugin version to record those files.
+- `sync` and `remove` check that `config.json` is writable before they change any skill file.
+
 ## [0.7.0] - 2026-12-16
 
 ### Changed
