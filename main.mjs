@@ -279,8 +279,11 @@ export default async function activate(orca) {
         if (pageId) {
           await orcaJson(['tab', 'switch', '--page', String(pageId), '--focus', '--json'], { timeout: 4000 })
           reused = true
+          await orcaJson(['goto', '--url', targetUrl, '--page', String(pageId), '--json'], { timeout: 6000 })
         }
-      } catch {}
+      } catch (err) {
+        orca.log?.(`guide tab reuse failed: ${err?.message || err}`)
+      }
 
       if (!reused) {
         await orcaJson(['tab', 'create', '--url', targetUrl, '--focus', '--json'], { timeout: 6000 })

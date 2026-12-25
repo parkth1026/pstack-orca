@@ -132,13 +132,17 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
       await nextTick()
     } while (pending.size > 0)
   }
+  const location = { hash }
+  const windowListeners = []
   const context = vm.createContext({
     document,
     URLSearchParams,
     clearTimeout,
     setTimeout: (fn, ms) => setTimeout(fn, ms).unref(),
     CSS: { escape: String },
-    location: { hash },
+    location,
+    history: { replaceState: (_state, _title, url) => { location.hash = url } },
+    addEventListener: (type, fn) => windowListeners.push({ type, fn }),
     localStorage: { getItem: (key) => storage[key] ?? null, setItem: (key, value) => { storage[key] = String(value) } },
     navigator: {
       language,
@@ -171,6 +175,13 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
     byId,
     clipboard,
     storage,
+    // Like a browser, an unchanged hash fires nothing.
+    navigate: async (next) => {
+      if (next === location.hash) return
+      location.hash = next
+      for (const l of windowListeners) if (l.type === 'hashchange') l.fn()
+      await settle()
+    },
     click: async (el) => { el.fire('click'); await settle() },
     type: async (el, value) => { el.value = value; el.fire('input'); await settle() },
     check: async (el, checked) => { el.checked = checked; el.fire('change'); await settle() },

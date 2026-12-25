@@ -280,3 +280,48 @@ test('concurrent open-guide calls share one server and deactivate stops it', asy
   await deactivate()
   await assert.rejects(fetch(a.url))
 })
+
+test('open-guide navigates an already open guide tab to the requested language', async (t) => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'pstack-worker-test-'))
+  const calls = join(fakeHome, 'calls.jsonl')
+  const script = join(fakeHome, 'orca.mjs')
+  writeFileSync(script, `
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
+const args = process.argv.slice(2)
+const seen = existsSync(${JSON.stringify(calls)}) ? readFileSync(${JSON.stringify(calls)}, 'utf8').trim().split('\\n').map((l) => JSON.parse(l)) : []
+appendFileSync(${JSON.stringify(calls)}, JSON.stringify(args) + '\\n')
+if (args[0] === 'goto' && existsSync(${JSON.stringify(join(fakeHome, 'fail-goto'))})) process.exit(1)
+const tabs = seen.filter((a) => a[0] === 'tab' && a[1] === 'create').map((a) => ({ browserPageId: 'page-1', url: a[a.indexOf('--url') + 1] }))
+console.log(JSON.stringify({ ok: true, result: { tabs } }))
+`)
+  const cli = join(fakeHome, process.platform === 'win32' ? 'orca.cmd' : 'orca.sh')
+  writeFileSync(cli, process.platform === 'win32' ? `@"${process.execPath}" "${script}" %*\r\n` : `#!/bin/sh\nexec '${process.execPath}' '${script}' "$@"\n`, { mode: 0o755 })
+  const env = { HOME: fakeHome, USERPROFILE: fakeHome, XDG_CONFIG_HOME: join(fakeHome, '.config'), ORCA_CLI_COMMAND: cli }
+  const savedEnv = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]))
+  Object.assign(process.env, env)
+  t.after(async () => {
+    await deactivate()
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+    rmSync(fakeHome, { recursive: true, force: true, maxRetries: 4 })
+  })
+
+  const mock = makeMockOrca()
+  await activate(mock.orca)
+  const open = mock.handlers.get('open-guide')
+  assert.equal((await open({ lang: 'zh' })).reused, false)
+  const second = await open({ lang: 'en' })
+  assert.equal(second.reused, true)
+  assert.match(second.url, /lang=en$/)
+  const sent = readFileSync(calls, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(sent.at(-1), ['goto', '--url', second.url, '--page', 'page-1', '--json'])
+  assert.equal(sent.filter((a) => a[1] === 'create').length, 1)
+
+  writeFileSync(join(fakeHome, 'fail-goto'), '')
+  assert.equal((await open({ lang: 'zh' })).reused, true)
+  const after = readFileSync(calls, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.equal(after.filter((a) => a[1] === 'create').length, 1)
+  assert.match(mock.logs.at(-1), /guide tab reuse failed/)
+})

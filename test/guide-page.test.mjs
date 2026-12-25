@@ -158,6 +158,24 @@ test('language comes from the URL first, and switching it reloads prompts and is
   assert.equal(page.storage['pstack.guide.lang'], 'en')
 })
 
+test('reopening the guide applies the language in the new URL, even after the language button was used', async (t) => {
+  const { server } = await serve(t)
+  const page = await openGuidePage({ server, hash: '#autonomy?lang=zh' })
+  const label = () => button(page.byId('promptGrid'), 'send').textContent
+  const zh = label()
+  await page.navigate('#autonomy?lang=en')
+  const en = label()
+  assert.notEqual(en, zh)
+  await page.navigate('#prompts')
+  assert.equal(label(), en)
+
+  await page.navigate('#autonomy?lang=zh')
+  await page.click(page.byId('langBtn'))
+  assert.equal(label(), en)
+  await page.navigate('#autonomy?lang=zh')
+  assert.equal(label(), zh)
+})
+
 test('prompt search, category tabs, scene chips, and catalog tabs filter what is listed', async (t) => {
   const { server } = await serve(t)
   const page = await openGuidePage({ server })
