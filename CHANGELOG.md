@@ -4,6 +4,8 @@ All notable changes to `pstack-orca` are documented in this file.
 
 ## Unreleased
 
+## [0.7.1] - 2026-12-26
+
 ### Added
 - Sparse 5-role routing overrides (`code`, `judgment`, `swarm`, `reviewers`, `judge`) in `~/.config/pstack-orca/config.json` with optional per-seat `model` and `effort` (`effort` requires `model`), defaulting to `{}` (Orca **Settings > Agents** defaults).
 - Fail-closed migration from legacy 3-field (`worker`, `reviewers`, `judge`) configs and CLI flags, plus `routingError` reporting that preserves manually corrupted `routing` across `sync` and `remove`.

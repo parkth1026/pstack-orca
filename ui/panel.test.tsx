@@ -74,7 +74,7 @@ async function mountPanel({
     requests: {
       status: () => ({
         ok: true as const,
-        version: '0.7.0',
+        version: '0.7.1',
         agents,
         firstClassHosts: hostsState(hostState),
         routing: storedRouting,
@@ -132,7 +132,7 @@ async function mountPanel({
 test('renders single-page 3-stage panel with passthrough CLIs and bilingual toggle', async () => {
   const { view, cleanup } = await mountPanel({ locale: 'en' })
   assert.equal(view.findAll({ type: 'Tabs' }).length, 0)
-  assert.ok(view.find({ text: 'v0.7.0' }))
+  assert.ok(view.find({ text: 'v0.7.1' }))
   assert.ok(view.find({ text: '1. Install' }))
   assert.ok(view.find({ text: '2. Role Overrides' }))
   assert.ok(view.find({ text: '3. Quick Start' }))
