@@ -25,10 +25,10 @@ Read `~/.config/pstack-orca/config.json` (read only the top `routing` block and 
 The lead session owns planning, delegation, review, and verification. Keep read-only lookups on your native subagent tool (using roles under `~/.codex/agents/`, `~/.gemini/config/agents/`, or `~/.claude/agents/` when installed). Delegate implementation edits in `feature`, `refactoring`, `bug-fix`, and multi-file `autonomous-run` tasks to `poteto-agent`. Use Orca workers for overridden roles, cross-CLI work, edits, reviews, and Arena candidates:
 
 ```sh
-orca orchestration worker-start --environment local --agent <cli> [--model <id>] [--effort <level>] --worktree <current|new-child> --task-title "<slug>" --spec-file <abs-path> --json
+orca orchestration worker-start --environment local --agent <cli> [--model '<id>'] [--effort <level>] --worktree <current|new-child> --task-title '<slug>' --spec-file '<abs-path>' --json
 ```
 
-Use `--worktree current` for single-owner serial edits or narrow reads; `--worktree new-child` for parallel writers, Arena candidates, or isolated verification; never `--worktree new-top-level`. OpenCode `--model` requires an existing worktree (`new-child` falls back to default).
+Use `--worktree current` for single-owner serial edits or narrow reads; `--worktree new-child` for parallel writers, Arena candidates, or isolated verification; never `--worktree new-top-level`. OpenCode `--model` requires an existing worktree (`new-child` falls back to default). Single-quote path, selector, branch, ID, and free-text arguments across PowerShell 5.1, `pwsh`, and POSIX `sh`, and use `--body-file '<abs-path>'` (or `--spec-file '<abs-path>'`) for complex or multi-line text.
 
 Write `<abs-path>` with this unified template (line 1 is mandatory):
 
@@ -40,7 +40,7 @@ Goal: <goal and concrete acceptance check>
 Scope: <absolute paths to files or directory>
 ```
 
-- `Playbook-Owner` (dispatched by a coordinator/Bot to own a full task): `Role: Playbook-Owner (not a poteto-agent delegate). Read <skillsDir>/poteto-mode/orca.md and <skillsDir>/poteto-mode/SKILL.md in full, match one playbook (or figure-it-out), and run it end-to-end within the kickoff boundaries. You are authorized to start Orca helper workers (e.g. for overridden roles) within the kickoff's helper quota without passing --item. Keep constraint comments and list them instead of deleting unattended; /arena is OFF unless enabled in the kickoff. Report: actual branch, full 40-char SHA, touched files, risk surfaces, and real-surface evidence.`
+- `Playbook-Owner` (dispatched by a coordinator/Bot to own a full task): `Role: Playbook-Owner (not a poteto-agent delegate). Read <skillsDir>/poteto-mode/orca.md and <skillsDir>/poteto-mode/SKILL.md in full, match one playbook (or figure-it-out), and run it end-to-end within the kickoff boundaries up to a local verified frozen commit, skipping PR/MR creation, push, merge, publish, and other external writes even if the matched playbook includes them unless the kickoff explicitly authorizes them. You are authorized to start Orca helper workers (e.g. for overridden roles) within the kickoff's helper quota without passing --item. Keep constraint comments and list them instead of deleting unattended; /arena is OFF unless enabled in the kickoff. Report: actual branch, full 40-char SHA, touched files, risk surfaces, and real-surface evidence.`
 - `poteto-agent` (coding, fixes, refactors, prose): `Role: poteto-agent. Read <skillsDir>/poteto-mode/poteto-agent.md, <skillsDir>/poteto-mode/orca.md, and <skillsDir>/poteto-mode/SKILL.md in full (including its Principles index) before editing. Read leaf principle-* skills only when applied.`
 - `comment-sicko` (`no-comments`): inline the body of `<skillsDir>/poteto-mode/comment-sicko.md` (frontmatter stripped) once, plus the explicit file scope. Never edit application code.
 - `generalPurpose` (`swarm`, `interrogate`, `arena`): goal, absolute grounding paths, and read-only rules when applicable.
@@ -65,8 +65,8 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` -> Anthropic; 
 
 1. **Manual skills in Claude Code**: Never call Claude Code's built-in `Skill` tool for manual (`disable-model-invocation: true`) pstack skills; read `<skillsDir>/<name>/SKILL.md` directly. In user replies, write `$name` for Codex and `/name` elsewhere.
 2. **Read-only reviewers and judges**: Orca workers are not sandboxed read-only. State `Do not edit, create, or delete files.` in `--spec-file` and run `git status` after `worker_done`. Report unexpected edits. `/arena` candidates and `/interrogate` adversaries write in their own `new-child` worktree.
-3. **Multi-worker fan-out**: Call `orca orchestration run-create --environment local --objective "<goal>"` first, launch up to 4 independent workers, and end your turn (never poll or sleep). Queue extras and start the next as one finishes. Inspect output with `orca orchestration worker-read --dispatch <dispatchId> --source auto`.
-4. **Worktree cleanup**: Remove child worktrees with `orca worktree rm --worktree "id:<repoId>::<path>" --delete-branch`.
+3. **Multi-worker fan-out**: Call `orca orchestration run-create --environment local --objective '<goal>'` first, launch up to 4 independent workers, and end your turn (never poll or sleep). Queue extras and start the next as one finishes. Inspect output with `orca orchestration worker-read --dispatch '<dispatchId>' --source auto`.
+4. **Worktree cleanup**: Remove child worktrees with `orca worktree rm --worktree 'id:<repoId>::<path>' --delete-branch`.
 5. **Pre-commit and reply gates**: Before `git commit` or final review, run `deslop` and spawn `comment-sicko` on the diff. Name each leaf `principle-*` skill you read that changed a decision.
 
 ## Tool and Non-Dispatch Mappings
@@ -79,8 +79,8 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` -> Anthropic; 
 | `control-ui` / `control-cli` | Project `verify-*` skill (`.agents/skills/` or `.claude/skills/`) first; else `orca-cli` or `orca-computer-use` |
 | Project skills (`.cursor/skills/`) | Write canonical skills to `.agents/skills/<name>/SKILL.md`; add `.claude/skills/<name>/SKILL.md` pointer/mirror for Claude Code |
 | Transcripts (`agent-transcripts/`) | Current workspace only: `orca orchestration worker-read --source auto`, `orca worktree ps --json` + `orca agent read`, or local logs. Never scan other projects |
-| `environment: "cloud"` / `cloud_base_branch` | `--worktree new-child --name <slug> --base-branch <ref>` (Git worktrees only; omit for folder workspaces) |
-| `resume` / `file_attachments` | `orca orchestration send --to dispatch:<id> --subject "<topic>" --body "<msg>"`; list absolute paths in `--spec-file` |
+| `environment: "cloud"` / `cloud_base_branch` | `--worktree new-child --name '<slug>' --base-branch '<ref>'` (Git worktrees only; omit for folder workspaces) |
+| `resume` / `file_attachments` | `orca orchestration send --to 'dispatch:<id>' --subject '<topic>' --body '<msg>'` (use `--body-file '<abs-path>'` for complex/multi-line bodies); list absolute paths in `--spec-file` |
 | `worktree-cleanup` | `orca worktree list --json`, `orca worktree ps --json`, `orca worktree rm`. Never `git worktree remove --force` or `worktree-audit.sh` |
 | `create-skill` / `/deslop` | Draft `SKILL.md` directly per `authoring-a-skill.md`; read `<skillsDir>/deslop/SKILL.md` |
 | `/loop` | Host native loop (Claude `/loop`, Antigravity `schedule`); otherwise finish one turn with continuation prompt |

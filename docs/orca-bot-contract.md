@@ -49,10 +49,10 @@
    - 模糊/跨模块/高风险：缺仓库事实先派只读 Worker 摸底，再以 2-3 个简明问题向主人锁清目标、边界与验收，按风险判定或询问是否扩为多 Agent 审查/验收，锁清后推进。
 3. 自主默认门禁：禁用主观百分比阈值；仅当「可逆 + 授权内 + 一手实测 + 零红线」全满足时自主默认推进，否则 `needs-you` 拍板。
 4. 职责分离（作者 ≠ 审验者）：仅纯文档/文案/注释/只读可豁免；凡涉及代码、配置或行为改动，无论是否已有先红后绿证据，一律直派不同 `--agent` 的独立审验者（强制 `--base-branch '<作者实际分支>'`，隐藏作者结论但继承用户目标与硬边界）。同批关联改动集成后合验一次；仓库自带 `verify-*` 时双方均须执行，缺则实测真实入口并披露。
-5. 真实裁决与 Countersign：绝不以 Orca `outcome: succeeded` 替代 `VERDICT: PASS` / `PASS+NOTES`；审验者首步必跑 `git rev-parse HEAD` 与 `git status --porcelain`，任一不符或必测非零即非 PASS；只为新引入问题阻断，基线老问题单行上报；任何 `GATE_RELAXATION` 非 `none` 时须独立验真，先在 Item comment 记明 40 位 SHA、放宽细则与原因，经主人 `needs-you` 显式授权（Countersign）后方可继续。
+5. 真实裁决与 Countersign：绝不以 Orca `outcome: succeeded` 替代 `VERDICT: PASS` / `PASS+NOTES`；审验者首步必跑 `git rev-parse HEAD` 与 `git status --porcelain`，任一不符即非 PASS；必测非零默认非 PASS，仅当在基线 ref 上复现同一失败且证明与本次 diff 无关时记入 `CHECKS` 并判 `PASS+NOTES` 单行上报（无法证实时按 `FAIL`/`INCONCLUSIVE` fail-closed）；任何 `GATE_RELAXATION` 非 `none` 时须独立验真，总管先在 Item comment 记明 40 位 SHA、放宽细则与原因（Countersign 记录）并经 `needs-you` 呈报，仅在主人显式授权后方可继续（总管记录本身不构成最终批准）。
 6. `INCONCLUSIVE` 与 `FAIL` 分流及固化：`INCONCLUSIVE`（HEAD 不符、工作树脏、`--base-branch` 错配、缺失环境/工具）绝不派修复 Worker、不计入 2 败冻结、不当作 PASS，仅修校验目标/环境后重派独立审验者（同一候选 SHA 最多重验 2 次，耗尽即冻结该审验支路并带证据升级主人）；代码 `FAIL` 首败默认派全新修复 Worker（`--base-branch '<作者分支>'`；仅回执/`worker-read` 表明留有未提交状态或运行态时用 `send --to 'dispatch:<id>' --type handoff --item <n>` 续用，禁 `--type status`），重验仅查失败及受影响路径；同因第 2 次 `FAIL` 冻结该单支路（不连坐他项），先派只读 Worker 跑 `Attack the Premise` 实测证伪再升级主人；同类错复发 2 次提议派 Worker 跑 `/correct` 入仓。
 7. 跨会话应答与 fail-closed 边界：被跨会话问题唤醒且需派 Worker 时，Turn 1 立即 `orchestration reply --id '<msg>'` 发简短受理回执，完成后用同一 `<msg>` 回传终态；绝不混用 `--item` 与 `--on`，绝不对 `--on` 用 `--worktree current` 或假设远端技能路径存在（未核实即中止派工，禁止内联替代）；无 GitHub/`gh` 时跳过 PR 自动化，以有界重验 + 本地冻结 40 位 SHA 验真为主门禁。
-8. 并发上限与收口：全部活跃 Playbook-Owner 与 helper 合计 ≤4，派工时按剩余名额为每个 Playbook-Owner 指定 `0..2` helper 配额；仅 4 类节点打断主人（不可逆/外部写、澄清权衡、同因 2 连败或重验耗尽、冻结 SHA 待合并）；有 Item 时完整证据先写 `bot item comment`（无 Item 只读问答直接回传），主屏/卡片严格 `/ketchup` ≤100 词；已验真冻结 SHA 等合并必须保持 `needs-you --ask`（严禁提前 `done`），仅全闭环才 `done`；绝不擅自合并、推送或开 PR/MR。
+8. 并发上限与收口：全部活跃 Worker（Playbook-Owner、helper、只读 Investigator、独立审验者）合计 ≤4；含必跑 helper（如受路由覆盖的 `comment-sicko`）的 Playbook-Owner 至少预留 1 个 helper 名额（`remainingSlots >= 2` 才派工，配额 `1..2`，不足则排队；仅确认无需 Orca helper 时可给 `0`，运行中遇必跑覆盖则提交前挂起申请名额再 `handoff` 续跑）；仅 4 类节点打断主人（不可逆/外部写、澄清权衡、同因 2 连败或重验耗尽、冻结 SHA 待合并）；有 Item 时完整证据先写 `bot item comment`（无 Item 只读问答直接回传），主屏/卡片严格 `/ketchup` ≤100 词；已验真冻结 SHA 等合并必须保持 `needs-you --ask`（严禁提前 `done`），仅全闭环才 `done`；绝不擅自合并、推送或开 PR/MR。
 ```
 
 ## 3. 可移植技能根目录与 Orca CLI 操作规范
@@ -74,8 +74,8 @@
 **跨壳安全引号规则（PowerShell 5.1 / PowerShell 7 / POSIX `sh`）**：
 
 - 所有路径、选择器、分支名、ID 与自由文本参数（`--spec-file`、`--file`、`--repo`、`--base-branch`、`--task-title`、`--body`、`--subject`、`--text`、`--comment`、`--ask`、`--option`、`--note`、`--title`、`--done-means`）一律使用**单引号 `'...'`**，确保含空格路径不拆分，且 `$()`、反引号与 `$var` 保持字面值不被展开。
-- 单引号内的撇号转义：PowerShell 写双撇号（`'I''m ready'`），POSIX `sh`/`bash`/`zsh` 写 `'\''`。
-- 任何多行文本、含双引号/复杂引号或末尾反斜杠的文本（尤其在 Windows PowerShell 5.1 下传递原生参数，或在 `cmd.exe` 下含 `%`/`!` 时），**必须**改用文件传参（`--spec-file '<path>'`、`--body-file '<path>'`、`--comment-file '<path>'`、`--note-file '<path>'`、`--text-file '<path>'`、`--done-means-file '<path>'`）。
+- 单引号内的撇号转义：PowerShell 须将 ASCII 单引号与弯单引号（`‘`、`’`）均双写（如 `'I''m ready'`、`'I’’m ready'`），POSIX `sh`/`bash`/`zsh` 将 ASCII 单引号写为 `'\''`。
+- 任何多行文本、含双引号/复杂引号或末尾反斜杠的文本（尤其在 Windows PowerShell 5.1 下传递原生参数，或在 `cmd.exe` 下含 `%`/`!` 时），**必须**改用文件传参（`--spec-file '<path>'`、`--body-file '<path>'`、`--comment-file '<path>'`、`--note-file '<path>'`、`--text-file '<path>'`、`--done-means-file '<path>'`）；无对应 `--*-file` 参数的 `--ask`、`--option`、`--title` 严禁内嵌双引号（`"`）或换行。
 
 所有本地派工必须显式传入 `--agent`（绝不省略），通过 `--spec-file` 传递任务书：
 
@@ -85,6 +85,7 @@ orca orchestration worker-start --environment local --agent <cli> --worktree new
 
 - 纯只读问答未建 Item 时省略 `--item <n>`；凡有对应 Item 的所有 Worker（含调研、实现、独立审验者）均须传 `--item <n>`。
 - 独立审验者、首败后全新修复 Worker、以及对失败分支做 `Attack the Premise` 调查的只读 Worker，**必须**传 `--base-branch '<目标实际分支>'`（`new-child` 默认从仓库默认分支切出，不继承上游分支）。
+- **全局并发账本（合计 `≤ 4`）与防死锁名额预留**：所有活跃 Worker（`Playbook-Owner`、helper、只读 Investigator、独立审验者）共用同一全局并发上限 `≤ 4`。派发含必跑 helper 步骤（如提交前 `/no-comments` / `comment-sicko` 或 `config.json` 路由覆盖禁止原生子代理替代）的 `Playbook-Owner` 时，**禁止**以 `helper quota = 0` 派工：必须预留至少 1 个 helper 名额（`remainingSlots >= 2` 才派工，配额 `1..2`，不足则排队）。仅当确认无需强制 Orca helper 时可给 `0`；若 `Playbook-Owner` 运行中因路由覆盖发现必须启动 Orca helper 而配额不足，须在提交前暂停并向总管申请名额，待槽位释放后由总管用 `--type handoff` 授权续跑（严禁跳过 `comment-sicko`、严禁以原生子代理替代覆盖角色、严禁突破全局 `≤ 4`）。
 - 仅当原 Worker 回执或 `orca orchestration worker-read` 表明原工作树留有未提交改动或昂贵运行态时（Bot 绝不亲自跑 `git status`），才续用原 Worker，且必须用 `--type handoff`（`--type status` 永不唤醒；复杂正文改用 `--body-file '<path>'`）：
 
 ```sh
@@ -155,12 +156,12 @@ Done means: <可观察的完成判据>
 Hard boundaries: <不可触碰模块、公开契约、禁开 PR/MR、禁合并禁推送、禁改全局用户配置等>
 
 Execution rules:
-- Helper quota for this kickoff: <0 | 1 | 2> (assigned by supervisor from remaining global slots so all live Playbook-Owners + helpers stay <= 4). Start at most that many Orca helper workers when needed (e.g. overridden routing roles) without passing --item.
+- Helper quota for this kickoff: <1 | 2> (or 0 ONLY when no mandatory Orca helper step applies). The supervisor budgets ALL live workers (Playbook-Owners, helpers, read-only investigators, and independent reviewers) under one global cap <= 4, reserving at least 1 helper slot (queueing kickoff until remainingSlots >= 2) whenever a mandatory step such as /no-comments (comment-sicko) or an overridden config.json role requires an Orca worker (native substitutes are disallowed). Start at most your quota of Orca helper workers without passing --item. If you hold quota 0 or hit an unexpected routing override requiring an Orca helper beyond your quota, pause before committing, ask the supervisor for a helper slot, and resume via handoff once granted. Never skip comment-sicko, never substitute a native subagent for an overridden role, and never exceed the global cap.
 - Cap execution to a local verified frozen commit on your working branch only: even if the matched playbook includes Opening a PR, skip opening PR/MR, pushing, merging, publishing, and any other external write unless explicitly authorized in this kickoff. When a platform capability is absent (e.g. GitLab or no gh CLI), skip that step and disclose it.
 - If the repo ships project verify-* skills (.agents/skills/verify-*/ or .claude/skills/verify-*/), invoke and check them; if absent, prove the change via real CLI/UI/test entry points and disclose any unverified surface.
 - /arena is OFF unless explicitly enabled here.
 - Run /deslop and /no-comments (comment-sicko) before committing. Keep constraint comments and list them instead of deleting unattended.
-- Do not relax tests or gates silently; any gate relaxation requires explicit disclosure for independent verification and supervisor Countersign.
+- Do not relax tests or gates silently; any gate relaxation requires explicit disclosure for independent verification, supervisor Countersign recording (40-char SHA, exact relaxation, and reason in an Item comment), and explicit owner approval via needs-you before proceeding.
 - An independent reviewer/verifier may audit your frozen SHA after you report. Do not start your own final verifier.
 - Report: actual branch name, full 40-char SHA, git status --porcelain output, touched files, risk surfaces touched, exact verification commands with exit codes, and any pre-existing baseline issues in one line.
 ```
@@ -189,28 +190,28 @@ Step 2 (Independent real-surface verification):
 - If the repo ships verify-* skills (.agents/skills/verify-*/ or .claude/skills/verify-*/), execute the applicable checks (disclose any unmet external precondition; never fake pass).
 - Independently design and run checks against the real CLI/UI/test surface from the original goal; do not rely on a single proxy check.
 - Verify no tests or gates were silently relaxed and all hard boundaries held.
-- Block only for issues newly introduced by this change (user-facing bug, failed required check, broken contract/doc). Report pre-existing baseline issues in one line without blocking.
+- Block only for issues newly introduced by this change (user-facing bug, newly failing required check, broken contract/doc). If a required check fails solely due to a proven pre-existing baseline issue (reproduced identically on the base ref and unrelated to this diff), record the exact command, exit code, and baseline reproduction in CHECKS, report it in one line, and return PASS+NOTES (not a code-fix FAIL); if baseline causation cannot be proven, fail-closed (FAIL or INCONCLUSIVE).
 
 Required 6-line header at the top of your reply:
 VERDICT: PASS | PASS+NOTES | FAIL | INCONCLUSIVE
 CHECKED_BRANCH: <actual-branch>
 CHECKED_SHA: <actual-40-char-sha>
 TREE_CLEAN: true | false
-CHECKS: <each required check command + real exit code; all required checks MUST exit 0 for PASS/PASS+NOTES; never mark unrun checks as exit 0>
-GATE_RELAXATION: none | <details requiring supervisor Countersign>
+CHECKS: <each required check command + real exit code; all required checks MUST exit 0 for PASS (and for PASS+NOTES except a nonzero check proven on base ref to be an identical pre-existing baseline failure unrelated to the diff, recorded here explicitly); never mark unrun checks as exit 0; unproved nonzero fails closed as FAIL or INCONCLUSIVE>
+GATE_RELAXATION: none | <details requiring supervisor Countersign recording in an Item comment and explicit owner approval via needs-you>
 ```
 
 ### 裁决路由、重验上限与 Countersign 记录
 
-- **`PASS` / `PASS+NOTES`**：可进入收口或 `needs-you` 待合并拍板；若 `GATE_RELAXATION` 非 `none`，须先完成下方 Countersign 流程。
+- **`PASS` / `PASS+NOTES`**：可进入收口或 `needs-you` 待合并拍板（若必测非零但已于基线 ref 同因复现并证实与本次 diff 无关，须显式记入 `CHECKS` 并返回 `PASS+NOTES`，不触发修复 Worker；无法证实基线归因时一律按 `FAIL` 或 `INCONCLUSIVE` fail-closed）；若 `GATE_RELAXATION` 非 `none`，须先完成下方 Countersign 记录与主人显式授权流程。
 - **`INCONCLUSIVE`**（HEAD 不符、工作树脏、`--base-branch` 错配、缺失必用环境/工具）：
   - **禁止**触发代码修复 Worker，**禁止**计入作者同因 2 败冻结计数，**禁止**当作 `PASS`。
   - 总管修正校验 ref/目标/环境后重派全新独立审验者，**同一候选 SHA 最多重验 2 次**。
   - 重验上限耗尽（第 2 次重验仍 `INCONCLUSIVE`）时，立即冻结该审验支路，带实测证据经 `needs-you` 升级主人。
-- **`FAIL`**（新引入代码/行为/契约缺陷或必测非零）：
+- **`FAIL`**（新引入代码/行为/契约缺陷，或未能证实为基线老问题的必测非零）：
   - 首败默认派全新修复 Worker（`--base-branch '<作者实际分支>'`），重验仅查失败及受影响路径。
   - 同因第 2 次 `FAIL` 立即冻结该单支路（不连坐同批他项），先派只读 Worker 跑 `Attack the Premise` 写明共享前提并实测证伪，再带证据升级主人。
-- **`GATE_RELAXATION` Countersign 记录**：当 `GATE_RELAXATION` 非 `none` 时，总管在将 Item 设为 `needs-you` 前，必须先调用 `orca bot item comment` 记录该候选的**完整 40 位冻结 SHA**、**确切放宽内容**与**放宽原因**；仅在主人于该 Item 明确授权后方可放行，未获显式授权一律阻断。
+- **`GATE_RELAXATION` Countersign 记录与主人终审**：当 `GATE_RELAXATION` 非 `none` 时，总管在将 Item 设为 `needs-you` 前，必须先调用 `orca bot item comment` 记录该候选的**完整 40 位冻结 SHA**、**确切放宽内容**与**放宽原因**（Countersign 记录），再经 `needs-you` 呈报主人拍板；总管记录本身绝不构成最终批准，仅在主人于该 Item 显式授权后方可放行，未获显式授权一律阻断。
 
 ## 5. 生产边界、多 Bot 防漂移与演进原则
 
@@ -229,7 +230,7 @@ GATE_RELAXATION: none | <details requiring supervisor Countersign>
 
 - **严禁混用 `--item` 与 `--on`**：Orca CLI 明确拒绝该组合。需要把远端 Worker 关联到本机 Item 时，先用 `--on '<server>'` 启动，拿到 `dispatch:<ctx_id>` 后用 `orca bot item link <id> 'dispatch:<ctx_id>'` 挂接（若受限则记入 `orca bot item comment`）。
 - **严禁对 `--on` 传 `--worktree current`**：远端无 `current` 概念，必须传远端精确 worktree 选择器，或 `--worktree new-child --repo '<remote-repo-selector>'`。
-- **严禁假设本机绝对路径存在于远端（纯 fail-closed）**：不可将本机 `<HOME>/.agents/skills/...` 或 Windows 盘符路径写入远端 Worker 任务书，也**禁止**用「内联精简条款」绕过模板 A/B/C 第 1 行必读 `worker.md` / `orca.md` / `SKILL.md` 的要求。`--spec-file` 本身由本机 CLI 读取后传输，但其中引用的技能文件必须存在于目标远端宿主机并经核实可读；若远端所需技能根目录未确认或目标文件缺失，立即中止派工并上报缺口，禁止猜测或降级内联。
+- **严禁假设本机绝对路径存在于远端（纯 fail-closed）**：不可将本机 `<HOME>/.agents/skills/...` 或 Windows 盘符路径写入远端 Worker 任务书，也**禁止**用「内联精简条款」绕过模板 A/B/C 第 1 行必读 `worker.md` / `orca.md` / `SKILL.md` 的要求。`--spec-file` 本身由本机 CLI 读取后传输，但其中引用的技能文件必须先通过在配对远端宿主机上执行显式只读探查（或查验已核实的既有远端清单）确认存在且可读；若未核实或不可读，一律 fail-closed 中止派工并上报缺口，禁止猜测路径或降级内联。
 - **跨机消息与派工只用 `--on '<server>'`**：在 Agent 会话中勿用 `--environment` 替代 `--on`（`--environment` 不会把回执投递回当前 Run 邮箱）。
 
 ### 5.4 多 Bot 防漂移与零脚本基线
