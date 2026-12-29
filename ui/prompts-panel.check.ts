@@ -54,4 +54,10 @@ export default defineCheck({
       targets: () => ({ ok: true, workspace: null, terminals: [], chats: [], agents: [] }),
     },
   },
+  targetsFailed: {
+    requests: {
+      prompts: () => ({ ok: true, items: sampleItems, customCount: 0, overrideCount: 0 }),
+      targets: () => ({ ok: false, code: 'io_error', message: 'agents.list unavailable: Orca is down' }),
+    },
+  },
 })

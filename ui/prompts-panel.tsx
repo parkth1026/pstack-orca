@@ -58,6 +58,8 @@ const COPY = {
     targetLabel: '投递目标',
     refresh: '刷新目标',
     noTarget: '当前无活跃终端/对话（可复制）',
+    targetsFailed: '目标探测失败',
+    targetsFailedHelp: '填入与发送已停用，复制仍可使用。',
     chatHint: 'Orca 原生 Chat 不支持仅填草稿，可填完直接发送或一键复制。',
     searchPlaceholder: '搜索场景、技能或关键词…',
     catLabel: '场景分类',
@@ -113,6 +115,8 @@ const COPY = {
     targetLabel: 'Delivery target',
     refresh: 'Refresh targets',
     noTarget: 'No active terminal/chat (copy available)',
+    targetsFailed: 'Could not load delivery targets',
+    targetsFailedHelp: 'Fill and send are off. Copy still works.',
     chatHint: 'Orca native Chat has no draft-fill API; send directly after filling or copy to paste.',
     searchPlaceholder: 'Search scenario, skill, or keyword...',
     catLabel: 'Category',
@@ -176,7 +180,7 @@ const langChoice = atom<Lang | ''>('prompts.lang', '', { persist: 'plugin' })
 const lang = derived<Lang>(() => read(langChoice) || (env.locale.toLowerCase().startsWith('zh') ? 'zh' : 'en'))
 const items = atom<PromptItem[] | null>(null)
 const overrideCount = atom(0)
-const targets = atom<Targets | null>(null)
+const targets = atom<Targets | Failure | null>(null)
 const selectedTarget = atom('')
 const search = atom('')
 const category = atom<'all' | PromptCategory>('all')
@@ -199,9 +203,9 @@ function fillTemplate(template: string, values: Record<string, string> = {}) {
   })
 }
 
-function targetOptions(t: Targets | null) {
+function targetOptions(t: Targets | Failure | null) {
   const c = s()
-  if (!t) return []
+  if (!t?.ok) return []
   const opts: { value: string; label: string }[] = []
   for (const term of t.terminals) {
     opts.push({ value: `terminal::${term.id}`, label: `${c.terminalPrefix}: ${term.title}` })
@@ -215,7 +219,7 @@ function targetOptions(t: Targets | null) {
   return opts
 }
 
-function syncSelectedTarget(t: Targets | null) {
+function syncSelectedTarget(t: Targets | Failure) {
   const opts = targetOptions(t)
   const cur = read(selectedTarget)
   if (opts.length === 0) {
@@ -246,13 +250,15 @@ async function loadPrompts() {
 
 async function loadTargets() {
   const gen = mountGen
+  let next: Targets | Failure
   try {
-    const res = await plugin.request('targets', undefined)
-    if (gen !== mountGen) return
-    const next = res.ok ? res : null
-    set(targets, next)
-    syncSelectedTarget(next)
-  } catch {}
+    next = await plugin.request('targets', undefined)
+  } catch (err) {
+    next = { ok: false, code: 'io_error', message: (err as Error).message }
+  }
+  if (gen !== mountGen) return
+  set(targets, next)
+  syncSelectedTarget(next)
 }
 
 async function mutatePrompt(input: Parameters<typeof plugin.request<'prompts'>>[1]) {
@@ -544,19 +550,31 @@ export default function PromptsPanel() {
 
       <Card>
         <Stack gap="xs">
-          <Row gap="xs" align="end" justify="between">
-            {opts.length > 0 ? (
-              <Select
-                label={c.targetLabel}
-                value={read(selectedTarget)}
-                options={opts}
-                onChange={(v) => set(selectedTarget, v)}
-              />
-            ) : (
-              <Text size="xs" muted>{c.noTarget}</Text>
-            )}
-            <IconButton size="sm" variant="ghost" icon="refresh" label={c.refresh} onPress={() => void loadTargets()} />
-          </Row>
+          {tgt?.ok === false ? (
+            <Callout tone="danger" title={c.targetsFailed}>
+              <Stack gap="xs">
+                <Text size="xs">{tgt.message}</Text>
+                <Text size="xs">{c.targetsFailedHelp}</Text>
+                <Row>
+                  <Button size="xs" variant="outline" icon="refresh" onPress={() => void loadTargets()}>{c.retry}</Button>
+                </Row>
+              </Stack>
+            </Callout>
+          ) : (
+            <Row gap="xs" align="end" justify="between">
+              {opts.length > 0 ? (
+                <Select
+                  label={c.targetLabel}
+                  value={read(selectedTarget)}
+                  options={opts}
+                  onChange={(v) => set(selectedTarget, v)}
+                />
+              ) : (
+                <Text size="xs" muted>{c.noTarget}</Text>
+              )}
+              <IconButton size="sm" variant="ghost" icon="refresh" label={c.refresh} onPress={() => void loadTargets()} />
+            </Row>
+          )}
           {targetKind === 'chat' && <Text size="xs" muted>{c.chatHint}</Text>}
         </Stack>
       </Card>
