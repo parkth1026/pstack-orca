@@ -472,7 +472,12 @@ describe("context and stack discovery", () => {
   it("requests and parses fork identity from gh before stack discovery", () => {
     const directory = mkdtempSync(join(tmpdir(), "watch-pr-fork-"));
     try {
-      writeFileSync(join(directory, "gh"), `#!/bin/sh
+      if (process.platform === "win32") {
+        writeFileSync(join(directory, "gh.cmd"), `@echo off
+echo %* | findstr /L "number,headRefName,baseRefName,isCrossRepository" >nul || exit /b 2
+echo [{"number":42,"headRefName":"feature","baseRefName":"main","isCrossRepository":true}]
+`);
+      } else writeFileSync(join(directory, "gh"), `#!/bin/sh
 case "$*" in
   *number,headRefName,baseRefName,isCrossRepository*) ;;
   *) exit 2 ;;
@@ -483,7 +488,7 @@ printf '%s\\n' '[{"number":42,"headRefName":"feature","baseRefName":"main","isCr
         console.log(JSON.stringify(await new GhGitHubReader().openPullRequests({ owner: "owner", repo: "repo" })));`;
       const child = spawnSync(process.execPath, ["-e", program], {
         encoding: "utf8", timeout: 2000,
-        env: { ...process.env, PATH: directory + ":" + process.env.PATH },
+        env: { ...process.env, PATH: directory + (process.platform === "win32" ? ";" : ":") + process.env.PATH },
       });
       expect(child.error).toBeUndefined();
       expect(child.status).toBe(0);

@@ -188,10 +188,16 @@ function runNode(script, args) {
 test('clean build + --check + sync-upstream dry-run pass against isolated fixture', () => {
   const fixture = createFixture()
   const outDir = join(fixture.base, 'tree-out')
+  const watch = 'skills/poteto-mode/scripts/watch-pr'
+  const source = join(fixture.source, 'pstack', watch)
   try {
+    mkdirSync(source, { recursive: true })
+    writeFileSync(join(source, 'sample.test.ts'), 'import "bun:test"\n')
     const built = buildTree({ source: fixture.source, outDir, anchors: fixture.anchors })
     assert.equal(built.ok, true, built.problems?.join('\n'))
     assert.equal(existsSync(join(outDir, 'VERSION')), true)
+    assert.equal(existsSync(join(outDir, watch, 'sample.test.ts')), false)
+    assert.equal(readFileSync(join(outDir, watch, 'sample.spec.ts'), 'utf8'), 'import "bun:test"\n')
 
     const checked = buildTree({ source: fixture.source, outDir, check: true, anchors: fixture.anchors })
     assert.equal(checked.ok, true)

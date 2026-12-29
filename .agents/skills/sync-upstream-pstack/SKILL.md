@@ -57,8 +57,9 @@ node scripts/build-tree.mjs <source> --check
 node --test test/*.test.mjs
 node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
 orca plugin validate . --json
+orca plugin inspect . --json
 orca plugin check . --json
-orca plugin test ./ui --json
+orca plugin test . --json
 ```
 
 ## 4. Sync local hosts (only after green checks)

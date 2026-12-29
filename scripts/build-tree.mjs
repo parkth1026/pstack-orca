@@ -303,7 +303,22 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
     if (OMITTED_PREFIXES.some((prefix) => relPath.startsWith(prefix))) continue
     let bytes = readNormalizedBytes(full)
     if (full.endsWith('.md')) upstreamSkillChunks.push(bytes.toString('utf8'))
-    if (relPath === 'skills/setup-pstack/SKILL.md') {
+    if (relPath === 'skills/poteto-mode/scripts/watch-pr/github.test.ts') {
+      const mock = 'writeFileSync(join(directory, "gh"),'
+      const path = 'directory + ":" + process.env.PATH'
+      const test = bytes.toString('utf8')
+      if (!test.includes(mock) || !test.includes(path)) renderProblems.push('Review the watch-pr gh test fixture for Windows')
+      bytes = Buffer.from(test
+        .replace(path, 'directory + (process.platform === "win32" ? ";" : ":") + process.env.PATH')
+        .replace(mock, [
+          'if (process.platform === "win32") {',
+          '        writeFileSync(join(directory, "gh.cmd"), `@echo off',
+          'echo %* | findstr /L "number,headRefName,baseRefName,isCrossRepository" >nul || exit /b 2',
+          'echo [{"number":42,"headRefName":"feature","baseRefName":"main","isCrossRepository":true}]',
+          '`);',
+          `      } else ${mock}`,
+        ].join('\n')))
+    } else if (relPath === 'skills/setup-pstack/SKILL.md') {
       bytes = Buffer.from(buildSetupPstackSkill())
     } else if (relPath === 'skills/poteto-help/SKILL.md') {
       bytes = Buffer.from(injectOrcaPointer(rewritePotetoHelp(bytes.toString('utf8'), renderProblems)))
@@ -313,7 +328,9 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
         bytes = Buffer.from(injectOrcaPointer(bytes.toString('utf8')))
       }
     }
-    files.set(relPath, bytes)
+    const target = relPath.replace(/^(skills\/poteto-mode\/scripts\/watch-pr\/[^/]+)\.test\.ts$/, '$1.spec.ts')
+    if (files.has(target)) renderProblems.push(`Duplicate skill file: ${target}`)
+    files.set(target, bytes)
   }
 
   for (const name of TEAM_KIT_SKILLS) {

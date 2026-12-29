@@ -5,11 +5,13 @@
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**聚焦 Orca 原生多 Agent CLI（代理命令行工具）编排与纯 Markdown 薄角色注入的 [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 插件。**
+**在 Orca 中使用多个 Agent CLI（代理命令行工具）的 [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 插件。**
 
-插件直接将 61 个纯 Markdown 技能与 2 个原生角色写入全局目录。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。不配置时（`routing: {}`）全部职责沿用 Orca **Settings > Agents** 默认值；需要时可按职责稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge` 的 CLI、模型与 effort，并可单项恢复默认。
+插件向三个直装宿主同步 61 个 Markdown 技能入口、配套脚本和 2 个原生角色（`poteto-agent`、`comment-sicko`）。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。不配置时（`routing: {}`）全部职责沿用 Orca **Settings > Agents** 默认值；需要时可按职责稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge` 的 CLI、模型与 effort，并可单项恢复默认。
 
 ## 安装
+
+[Open in Orca](https://orca.dev/plugins/parkth1026.parkth1026-pstack-orca?catalog=community)
 
 需要 **Orca 1.4.248+** 与 **Node.js 22+**。
 
@@ -24,8 +26,6 @@ orca plugin install parkth1026/pstack-orca
 3. **Quick Start（快速入门）** 可一键复制常用命令和起手式。Codex 选 `$name`，Claude Code 和 Antigravity 选 `/name`。日常从 `/poteto-mode` 开始，写清目标、验收条件和想看的证据。
 
 点击 **打开可视化指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 23 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
-
-插件的 trusted worker（受信任工作进程）使用当前用户账户运行，清单不申请额外的 Orca 权限。
 
 也可以在仓库目录运行安装 CLI：
 
@@ -46,6 +46,27 @@ node scripts/install.mjs remove --hosts codex
 | Claude Code | `~/.claude/skills/`（同机 Grok 可见） | `~/.claude/agents/*.md` |
 
 其余已安装 Orca CLI 仍可作为 `routing` 中的透传目标。
+
+## 权限与本机文件
+
+`trusted-worker`（受信任工作进程）拥有当前用户账户的本机访问权限。`capabilities: []` 表示无需额外授权 Orca API。插件不发送遥测数据。
+
+- 激活时，若版本或已跟踪的内容发生变化，`main.mjs` 可自动同步此前安装过的宿主。自动和手动同步都会写入上表所列目录。路由和文件哈希保存在 `~/.config/pstack-orca/config.json`。设置了 `XDG_CONFIG_HOME` 时改用 `$XDG_CONFIG_HOME/pstack-orca/config.json`。
+- 工作进程调用 `statusBar.update` 更新状态栏，通过 `orca` CLI 查询已安装的代理和模型、打开或复用指南标签页。复制命令会启动剪贴板子进程（PowerShell、`pbcopy`、`wl-copy` 或 `xclip`）。
+- 打开离线指南时，只读服务在 `127.0.0.1` 上监听临时端口，校验 HTTP `Host` 请求头，仅接受 GET 和 HEAD 请求。
+- 调用 `watch-pr` 时，脚本可能在 `poteto-mode/scripts/` 内运行 `bun install --frozen-lockfile`，联网下载依赖到 `node_modules/`，并通过 `gh` 查询 GitHub。
+
+## 从 v0.7.1 升级
+
+当前代码已移除 `pstack prompts`、快捷键 `Mod+Alt+P` 和四项授权（`workspace:read`、`agent:read`、`terminal:send`、`agent:launch`）。可在 **快速入门** 复制提示词。
+
+可以直接升级。三个 `watch-pr` 测试在仓库中使用 `.spec.ts`，安装时沿用 v0.7.1 的 `.test.ts` 文件名。同步会保留文件归属记录，移除最后一个宿主时会删除未修改的副本，不会留下重复测试文件。
+
+## 卸载
+
+1. 在 **pstack setup** 中点击 **管理** 展开 **1. 安装**，对每个已安装的宿主分别点击 **移除**。
+2. 核对共享技能、用户修改的文件、可选的 Bun 依赖和 `config.json`。Codex 与 Antigravity 共用的技能会保留到最后一个宿主移除。保留需要的设置和修改。
+3. 执行 `orca plugin uninstall parkth1026.parkth1026-pstack-orca` 卸载 Orca 插件。外部目录仍可能保留文件。
 
 ## 试跑样例
 

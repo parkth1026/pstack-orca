@@ -5,11 +5,13 @@ English · [简体中文](./README.zh-CN.md)
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**Minimal Orca-native multi-CLI orchestration and pure Markdown skill sync for [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack).**
+**Coordinate multiple CLIs in Orca with [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack).**
 
-One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults; optional sparse overrides let you customize per-role CLI, model, and effort (`code`, `judgment`, `swarm`, `reviewers`, `judge`) and reset any role back to default.
+Sync 61 Markdown skill entries with companion scripts and 2 native roles (`poteto-agent` and `comment-sicko`) to three first-class hosts. One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults; optional sparse overrides let you customize per-role CLI, model, and effort (`code`, `judgment`, `swarm`, `reviewers`, `judge`) and reset any role back to default.
 
 ## Install
+
+[Open in Orca](https://orca.dev/plugins/parkth1026.parkth1026-pstack-orca?catalog=community)
 
 Requirements: **Orca 1.4.248+** and **Node.js 22+**.
 
@@ -24,8 +26,6 @@ Open **pstack setup**, the only sidebar panel.
 3. **Quick Start** lets you copy commands and starter prompts. Choose `$name` for Codex or `/name` for Claude Code and Antigravity. Start with `/poteto-mode` and describe the goal, the checks and the evidence you want.
 
 Select **Open Visual Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 23 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
-
-The trusted worker runs under your user account. The manifest requests no additional Orca capabilities.
 
 Or run the direct installer CLI from a checkout:
 
@@ -46,6 +46,27 @@ If a legacy `~/.parkth1026-pstack-orca` or `~/.pstack-orca` directory exists, `s
 | Claude Code | `~/.claude/skills/` (also visible to Grok) | `~/.claude/agents/*.md` |
 
 Other installed Orca CLIs can still be used as passthrough targets in `routing` (`code`, `judgment`, `swarm`, `reviewers`, `judge`).
+
+## Permissions and local files
+
+The `trusted-worker` runs with your account's access to this machine. `capabilities: []` means no additional Orca API grants require consent. The plugin sends no telemetry.
+
+- On activation, `main.mjs` can automatically sync previously installed hosts when the version or tracked content changes. Manual and automatic sync write to the host directories above. Routing and file hashes live in `~/.config/pstack-orca/config.json` or `$XDG_CONFIG_HOME/pstack-orca/config.json` when set.
+- The worker calls `statusBar.update` and runs the `orca` CLI to list installed agents and models and open or reuse a guide tab. Copying a command starts a clipboard subprocess (PowerShell, `pbcopy`, `wl-copy` or `xclip`).
+- Opening the offline guide starts a read-only server on `127.0.0.1` with a temporary port. It checks the HTTP `Host` header and serves only GET and HEAD requests.
+- If you invoke `watch-pr`, it can run `bun install --frozen-lockfile` under `poteto-mode/scripts/`, download dependencies into `node_modules/` and query GitHub through `gh`.
+
+## Upgrade from v0.7.1
+
+This checkout removes `pstack prompts`, `Mod+Alt+P` and four grants (`workspace:read`, `agent:read`, `terminal:send`, `agent:launch`). Copy starter prompts from **Quick Start**.
+
+Update in place. The three `watch-pr` tests use `.spec.ts` in the repository and keep their v0.7.1 `.test.ts` names when installed. Sync retains ownership, so removing the last host removes unmodified copies without leaving duplicate tests.
+
+## Uninstall
+
+1. In **pstack setup**, expand **1. Install** with **Manage**. Click **Remove** for each installed host.
+2. Review shared skills, user-modified files, optional Bun dependencies and `config.json`. Codex and Antigravity share skills until the last owner is removed. Keep any settings or edits you need.
+3. Run `orca plugin uninstall parkth1026.parkth1026-pstack-orca`. This removes the Orca plugin. External files can remain.
 
 ## Try it
 

@@ -105,6 +105,23 @@ test('clean sync writes 57 openai.yaml files, listed entry frontmatter, poteto-h
   }
 })
 
+test('watch-pr keeps v0.7.1 test paths across sync and removes them with the last host', (t) => {
+  const home = makeTempHome(t)
+  const hosts = ['claude', 'codex', 'antigravity']
+  const installed = () => walkFiles(home).filter((file) => /\.(test|spec)\.ts$/.test(file)).sort()
+  const expected = (dir) => ['cli', 'github', 'policy'].map((name) =>
+    join(home, dir, 'skills', 'poteto-mode', 'scripts', 'watch-pr', `${name}.test.ts`))
+  const shared = expected('.agents')
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
+    assert.deepEqual(installed(), [...shared, ...expected('.claude')])
+  }
+  for (const host of hosts) {
+    assert.deepEqual(removeHosts({ home, hosts: [host] }).keptModified, [])
+    assert.deepEqual(installed(), host === 'antigravity' ? [] : shared)
+  }
+})
+
 test('symlink/junction refusal keeps external target untouched and counts 56 remaining openai.yaml files', (t) => {
   const home = makeTempHome(t)
   const extDir = join(home, 'external-why')

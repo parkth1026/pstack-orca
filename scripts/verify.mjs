@@ -15,7 +15,7 @@ const INSTALL_CLI = join(ROOT, 'scripts', 'install.mjs')
 const PLUGIN_VERSION = JSON.parse(readFileSync(join(ROOT, 'orca-plugin.json'), 'utf8')).version
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/
 const UNSAFE_CMD_RE = /["%!&|<>^\r\n]/
-const ORCA_CHECKS = [['plugin', 'validate', '.', '--json'], ['plugin', 'check', '.', '--json'], ['plugin', 'test', './ui', '--json'], ['plugin', 'release-entry', '.', '--json']]
+const ORCA_CHECKS = ['validate', 'inspect', 'check', 'test', 'release-entry']
 const VALUE_FLAGS = new Set(['--upstream', '--release'])
 
 const step = (id, status, exitCode, summary) => ({ id, status, exitCode, summary })
@@ -81,7 +81,7 @@ function parseTrailingJson(stdout) {
   try { return idx !== -1 ? JSON.parse(s.slice(idx + 1)) : null } catch { return null }
 }
 
-function stepUnitTests() {
+export function stepUnitTests() {
   const files = readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.mjs')).sort().map((f) => join(ROOT, 'test', f))
   const res = run(process.execPath, ['--test', ...files])
   const ok = res.status === 0
@@ -118,16 +118,30 @@ export function stepBuildTreeCheck(upstreamFlag) {
   } finally { rmSync(tmp, { recursive: true, force: true, maxRetries: 4 }) }
 }
 
+export function runOrcaChecks() {
+  const { command, env } = orcaLaunch()
+  const checks = {}
+  for (const name of ORCA_CHECKS) {
+    const args = ['plugin', name, '.', '--json']
+    let res = runOrca(command, args, env)
+    if (res.error?.code === 'ENOENT' && command === 'orca-ide' && !env.ORCA_CLI_COMMAND) {
+      res = runOrca('orca', args, env)
+    }
+    if (name === 'validate' && res.error?.code === 'ENOENT') return null
+    const data = parseTrailingJson(res.stdout)
+    checks[name] = { ok: res.status === 0 && data?.ok === true, exitCode: res.status, result: data?.result }
+  }
+  return checks
+}
+
 function stepOrcaPlugin(skip) {
   if (skip) return step('orca-plugin', 'skipped', null, 'skipped via --skip-orca')
-  const { command, env } = orcaLaunch()
-  const probe = runOrca(command, ['--version'], env)
-  if (probe.error || probe.status !== 0) return step('orca-plugin', 'skipped', null, 'Orca CLI unavailable')
-  for (const args of ORCA_CHECKS) {
-    const res = runOrca(command, args, env)
-    if (res.status !== 0 || parseTrailingJson(res.stdout)?.ok !== true) return step('orca-plugin', 'fail', res.status || 1, `orca ${args.slice(0, 2).join(' ')} failed`)
+  const checks = runOrcaChecks()
+  if (!checks) return step('orca-plugin', 'skipped', null, 'Orca CLI unavailable')
+  for (const [name, check] of Object.entries(checks)) {
+    if (!check.ok) return step('orca-plugin', 'fail', check.exitCode || 1, `orca plugin ${name} failed`)
   }
-  return step('orca-plugin', 'pass', 0, `validate, check, test, release-entry ok (orca ${(probe.stdout || '').trim()})`)
+  return step('orca-plugin', 'pass', 0, `${ORCA_CHECKS.join(', ')} ok`)
 }
 
 function stepIsolatedE2e(skip) {

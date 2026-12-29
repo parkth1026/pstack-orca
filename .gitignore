@@ -5,3 +5,7 @@ decisions.tsv
 .pstack-orca/runs/
 /artifacts/workflow-interview/
 .aes-workflow/
+*.zip
+/shots/
+/store-assets-preview.html
+node_modules/

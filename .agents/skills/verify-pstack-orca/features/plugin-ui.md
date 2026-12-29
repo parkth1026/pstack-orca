@@ -6,7 +6,7 @@ The only panel, `pstack setup`, offers Install, Role Overrides and Quick Start. 
 
 - `plugin-validate` checks `orca-plugin.json` schema, manifest version, command IDs, panel entry, and status bar item declaration.
 - `plugin-check` runs static plugin compatibility and API checks on the repository.
-- `plugin-ui-test` executes the Orca UI component test harness against `./ui` (`ui/panel.tsx`), including prefix selection, copying, failure feedback, language and the guide callback.
+- `plugin-ui-test` runs the repository and UI component tests from the plugin root (`ui/panel.tsx`), including prefix selection, copying, failure feedback, language and the guide callback.
 - `plugin-release-entry` verifies the release package entry metadata for distribution.
 - `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, async `detectAgents` / `listAgentModels` (with normalized `efforts` strings), commands, and all seven panel handlers via Node tests.
 - `guide-page-unit` runs `node --test test/guide-page.test.mjs`, which executes the real `guide/index.html` script against `startGuideServer` in the test DOM from `test/guide-dom.mjs`. It covers placeholder previews, copy and its fallbacks, URL language and section changes, offline mode, corrupted storage, tabs, chapter rendering, filters, cross-category search hints, scene marks, chapter guides above the complete chapter text in Chinese and English, the in-chapter language switch, links to sections of other chapters in both languages, the readiness gate, and escaping. It does not cover layout, CSS, or a real browser.
@@ -14,7 +14,7 @@ The only panel, `pstack setup`, offers Install, Role Overrides and Quick Start. 
 
 ## How to get to it (user POV)
 
-- Run `orca plugin validate . --json`, `orca plugin check . --json`, `orca plugin test ./ui --json`, and `orca plugin release-entry . --json` from the repository root.
+- Run `orca plugin validate . --json`, `orca plugin inspect . --json`, `orca plugin check . --json`, `orca plugin test . --json`, and `orca plugin release-entry . --json` from the repository root.
 - Run `node --test test/plugin-worker.test.mjs` for isolated worker unit tests.
 - In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, single-page **1. Install** / **2. Role Overrides** / **3. Quick Start** flow), click the `pstack` status bar item, or run `pstack: Show installed status`.
 
@@ -30,7 +30,7 @@ Preconditions:
 
 - **Validate plugin manifest.** Run `orca plugin validate . --json > "$EVIDENCE/plugin-validate.json" 2> "$EVIDENCE/plugin-validate.err"; echo "exit=$?" > "$EVIDENCE/plugin-validate.exit"`. Exit code is `0` and JSON reports a valid manifest (`id: "parkth1026-pstack-orca"`, `version: "0.7.1"`).
 - **Run plugin static checks.** Run `orca plugin check . --json > "$EVIDENCE/plugin-check.json" 2> "$EVIDENCE/plugin-check.err"; echo "exit=$?" > "$EVIDENCE/plugin-check.exit"`. Exit code is `0` with no errors.
-- **Run UI panel tests.** Run `orca plugin test ./ui --json > "$EVIDENCE/plugin-ui-test.json" 2> "$EVIDENCE/plugin-ui-test.err"; echo "exit=$?" > "$EVIDENCE/plugin-ui-test.exit"`. Exit code is `0`; `ui/panel.tsx` compiles and passes Orca's UI check.
+- **Run UI panel tests.** Run `orca plugin test . --json > "$EVIDENCE/plugin-ui-test.json" 2> "$EVIDENCE/plugin-ui-test.err"; echo "exit=$?" > "$EVIDENCE/plugin-ui-test.exit"`. Exit code is `0`; `ui/panel.tsx` compiles and passes Orca's UI check.
 - **Verify release entry.** Run `orca plugin release-entry . --json > "$EVIDENCE/plugin-release-entry.json" 2> "$EVIDENCE/plugin-release-entry.err"; echo "exit=$?" > "$EVIDENCE/plugin-release-entry.exit"`. Exit code is `0` with valid release metadata.
 - **Run plugin worker unit tests.** Run `node --test test/plugin-worker.test.mjs > "$EVIDENCE/plugin-worker.txt" 2>&1; echo "exit=$?" > "$EVIDENCE/plugin-worker.exit"`. Exit code is `0`; all worker activation, `orcaLaunch`, async `agent-models`, status bar, and handler tests pass.
 - **Run the guide in a real browser.** Run `node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs --out "$EVIDENCE/guide" > "$EVIDENCE/guide-browser.txt" 2>&1; echo "exit=$?" > "$EVIDENCE/guide-browser.exit"`. Exit code is `0` and the final count shows that all checks passed. Exit code `2` means the check did not run. The script replaces the page clipboard, so a real system clipboard write stays unverified.

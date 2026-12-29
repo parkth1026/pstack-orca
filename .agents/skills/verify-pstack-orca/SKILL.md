@@ -47,8 +47,9 @@ When `orca` is available, also run the repo plugin checks from `CONTRIBUTING.md`
 ```bash
 node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
 orca plugin validate . --json
+orca plugin inspect . --json
 orca plugin check . --json
-orca plugin test ./ui --json
+orca plugin test . --json
 orca plugin release-entry . --json
 ```
 

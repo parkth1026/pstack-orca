@@ -2,21 +2,35 @@
 
 ## Verify a change
 
-Run from the repository root with Node.js 22+ and Orca CLI:
+Use Node.js 22+, Python 3 with Pillow for image decoding, and the Orca CLI. Run from the repository root.
 
 ```sh
+python -m pip install Pillow==12.3.0
 node scripts/verify.mjs
 node scripts/verify.mjs --json
+node scripts/verify-store-readiness.mjs --strict-orca --json
 ```
 
-Or run the individual checks directly:
+Run the strict store check on a clean commit. It checks the tracked files, store images, docs, Node tests and all five Orca commands. Without `--strict-orca`, an absent CLI is reported as skipped. See the [release checklist](docs/release-checklist.md).
+
+Run individual checks directly to diagnose failures.
 
 ```sh
 node --test test/*.test.mjs
 orca plugin validate . --json
+orca plugin inspect . --json
 orca plugin check . --json
-orca plugin test ./ui --json
+orca plugin test . --json
 orca plugin release-entry . --json
+```
+
+Test the bundled Bun tools in a separate checkout so installed dependencies stay out of the release tree. The builder uses `.spec.ts` for Bun discovery outside Orca's Node suite. Verify that all three files run.
+
+```sh
+cd tree/skills/poteto-mode/scripts
+bun install --frozen-lockfile
+bun run typecheck
+bun test watch-pr
 ```
 
 ## Regenerate the store images

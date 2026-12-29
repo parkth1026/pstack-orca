@@ -90,8 +90,8 @@ test('plugin worker registers seven handlers, updates statusBar, and auto-resync
 })
 
 test('orcaLaunch resolves Windows Electron worker CLI binary and strips ELECTRON_RUN_AS_NODE', () => {
-  const winExec = 'C:\\Users\\parking\\AppData\\Local\\Programs\\orca\\orca.exe'
-  const expectedCli = 'C:\\Users\\parking\\AppData\\Local\\Programs\\orca\\resources\\bin\\orca.exe'
+  const winExec = 'C:\\Users\\example-user\\AppData\\Local\\Programs\\orca\\orca.exe'
+  const expectedCli = 'C:\\Users\\example-user\\AppData\\Local\\Programs\\orca\\resources\\bin\\orca.exe'
   const winEnv = { PATH: 'C:\\Windows', ELECTRON_RUN_AS_NODE: '1' }
   const winLaunch = orcaLaunch(winEnv, winExec, {
     platform: 'win32',
@@ -124,8 +124,8 @@ test('orcaLaunch resolves Windows Electron worker CLI binary and strips ELECTRON
 })
 
 test('detectAgents passes sanitized launch command and env, and returns no agents on error', async () => {
-  const winExec = 'C:\\Users\\parking\\AppData\\Local\\Programs\\orca\\orca.exe'
-  const expectedCli = 'C:\\Users\\parking\\AppData\\Local\\Programs\\orca\\resources\\bin\\orca.exe'
+  const winExec = 'C:\\Users\\example-user\\AppData\\Local\\Programs\\orca\\orca.exe'
+  const expectedCli = 'C:\\Users\\example-user\\AppData\\Local\\Programs\\orca\\resources\\bin\\orca.exe'
   const calls = []
   const agents = await detectAgents(makeMockOrca().orca, {
     platform: 'win32',

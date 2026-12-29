@@ -303,6 +303,7 @@ function buildDesiredFiles(hostId, home) {
 
   for (const src of walkTreeFiles(srcSkills)) {
     const rel = toPosix(relative(srcSkills, src))
+      .replace(/^(poteto-mode\/scripts\/watch-pr\/(?:cli|github|policy))\.spec\.ts$/, '$1.test.ts')
     const skillName = rel.split('/')[0]
     let bytes = readFileSync(src)
     if (rel === 'poteto-help/SKILL.md') {
