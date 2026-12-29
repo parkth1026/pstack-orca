@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildGuide, DEFAULT_GUIDE_OUT, renderGuide } from './build-guide.mjs'
+import { buildGuide, DEFAULT_GUIDE_OUT, renderGuide, sha256Normalized } from './build-guide.mjs'
 import { TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -134,9 +133,7 @@ function toPosix(p) {
   return p.split('\\').join('/')
 }
 
-export function sha256Normalized(text) {
-  return createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex')
-}
+export { sha256Normalized }
 
 function readNormalizedBytes(filePath) {
   const raw = readFileSync(filePath)

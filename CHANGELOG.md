@@ -4,6 +4,9 @@ All notable changes to `pstack-orca` are documented in this file.
 
 ## Unreleased
 
+### Added
+- Full Chinese translation of the upstream guide (overview and 10 chapters) in the Visual Guide. Chapters follow the page language, and a button in each chapter swaps the original and the translation. Links to a section land on the same heading in both languages. `guide/chapters-zh/` holds the translations, and the build fails when one is missing, incomplete, or older than its upstream chapter.
+
 ## [0.7.1] - 2026-12-26
 
 ### Added

@@ -46,7 +46,7 @@ const zh = {
   quickIntro: '这里汇总了 pstack 全部常用与进阶技巧，按「什么时候 → 干什么」组织，照抄改占位符即可。',
   openGuide: '打开可视化指南（挂机路线 + 流程图）',
   openGuideOpening: '正在打开可视化指南…',
-  openGuideHint: '在 Orca 内置浏览器大屏查看 4 阶放心挂机路线、六大高频场景、3 张流程图，以及上游指南总览与 10 个章节；日常快捷填空发 Prompt 请用右侧栏 pstack prompts 面板（Mod+Alt+P）。',
+  openGuideHint: '在 Orca 内置浏览器大屏查看 4 阶放心挂机路线、六大高频场景、3 张流程图，以及上游指南总览与 10 个章节的中英双语全文；日常快捷填空发 Prompt 请用右侧栏 pstack prompts 面板（Mod+Alt+P）。',
   spiritTitle: 'poteto 核心心法（写好一条 Prompt）',
   spiritLines: [
     '1. 只给目标、完成判据和要看的证据：不要手写步骤、不要串技能名，也别先抛自己的根因猜测。',
@@ -246,7 +246,7 @@ const en: typeof zh = {
   quickIntro: 'Complete pstack cheat sheet organized by when to use each skill or prompt. Copy and swap placeholders.',
   openGuide: 'Open Visual Guide (Hands-Off Map & Flowcharts)',
   openGuideOpening: 'Opening visual guide...',
-  openGuideHint: 'Opens in Orca built-in browser with the 4-stage hands-off ladder, six core workflows, 3 flowcharts, and the upstream overview and 10 chapters. Use the pstack prompts sidebar (Mod+Alt+P) for editable quick-fill prompts.',
+  openGuideHint: 'Opens in Orca built-in browser with the 4-stage hands-off ladder, six core workflows, 3 flowcharts, and the full upstream guide (overview and 10 chapters) in Chinese and English. Use the pstack prompts sidebar (Mod+Alt+P) for editable quick-fill prompts.',
   spiritTitle: 'Core pstack rules (how to prompt well)',
   spiritLines: [
     '1. State goal, pass/fail check, and proof wanted: skip step lists, skill chains, and premature cause guesses.',

@@ -420,30 +420,36 @@ test('tabs expose their state and follow the arrow, Home, and End keys', async (
 })
 
 test('every chapter renders its text without lost characters, images, or unmapped diagrams', async () => {
-  const page = await openGuidePage({ language: 'zh-CN' })
-  const content = page.byId('chapterContent')
-  assert.equal(content.attrs.lang, 'en')
-  const diagrams = {}
-  const tabs = page.byId('chapterTabs').querySelectorAll('[role="tab"]').map((tab) => tab.id)
-  assert.equal(tabs.length, 11)
-  for (const id of tabs) {
-    await page.click(page.byId(id))
-    assert.ok(content.querySelector('h3'), id)
-    assert.equal(page.document.querySelector('img'), null)
-    assert.doesNotMatch(content.textContent, /[\uE000-\uF8FF]|undefined/, id)
-    const drawn = content.querySelectorAll('svg').filter((svg) => svg.attrs.role === 'img').map((svg) => svg.attrs['aria-label'])
-    if (drawn.length) diagrams[id] = drawn
+  const expected = {
+    'zh-CN': ['/poteto-mode 如何选择 playbook', '/arena 多候选竞争与跨厂商裁判', '过夜自治循环'],
+    en: ['How /poteto-mode picks a playbook', '/arena candidates and the cross-vendor judge', 'The overnight loop'],
   }
-  assert.deepEqual(diagrams, {
-    'chapterTabs-02-poteto-mode': ['How /poteto-mode picks a playbook'],
-    'chapterTabs-04-design': ['/arena candidates and the cross-vendor judge'],
-    'chapterTabs-07-overnight': ['The overnight loop'],
-  })
-  await page.click(page.byId('chapterTabs-09-make-it-yours'))
-  const codes = content.querySelectorAll('code').map((el) => el.textContent)
-  assert.ok(codes.includes('.cursor/rules/**') && codes.includes('.cursor/skills/**'))
-  await page.click(page.byId('chapterTabs-08-principles'))
-  assert.ok(content.querySelector('a').attrs.href.startsWith('https://github.com/cursor/plugins/blob/'))
+  for (const [language, titles] of Object.entries(expected)) {
+    const page = await openGuidePage({ language })
+    const content = page.byId('chapterContent')
+    assert.equal(content.attrs.lang, language)
+    const diagrams = {}
+    const tabs = page.byId('chapterTabs').querySelectorAll('[role="tab"]').map((tab) => tab.id)
+    assert.equal(tabs.length, 11)
+    for (const id of tabs) {
+      await page.click(page.byId(id))
+      assert.ok(content.querySelector('h3'), id)
+      assert.equal(page.document.querySelector('img'), null)
+      assert.doesNotMatch(content.textContent, /[\uE000-\uF8FF]|undefined/, id)
+      const drawn = content.querySelectorAll('svg').filter((svg) => svg.attrs.role === 'img').map((svg) => svg.attrs['aria-label'])
+      if (drawn.length) diagrams[id] = drawn
+    }
+    assert.deepEqual(diagrams, {
+      'chapterTabs-02-poteto-mode': [titles[0]],
+      'chapterTabs-04-design': [titles[1]],
+      'chapterTabs-07-overnight': [titles[2]],
+    })
+    await page.click(page.byId('chapterTabs-09-make-it-yours'))
+    const codes = content.querySelectorAll('code').map((el) => el.textContent)
+    assert.ok(codes.includes('.cursor/rules/**') && codes.includes('.cursor/skills/**'))
+    await page.click(page.byId('chapterTabs-08-principles'))
+    assert.ok(content.querySelector('a').attrs.href.startsWith('https://github.com/cursor/plugins/blob/'))
+  }
 })
 
 test('every scene chip finds at least one built-in prompt in both languages', async () => {
@@ -512,29 +518,30 @@ test('each of the six scenes shares one numbered mark with the chapter it opens'
   assert.equal(page.byId('chapterGuide').querySelector('[data-scene-mark]'), null)
 })
 
-test('all 11 chapters open with a guide in the page language above the unchanged upstream English', async () => {
+test('all 11 chapters open with a guide above the complete text, both in the page language', async () => {
   const pages = { 'zh-CN': await openGuidePage({ language: 'zh-CN' }), en: await openGuidePage({ language: 'en-US' }) }
   const { chapters } = JSON.parse(pages.en.byId('pstack-guide-data').textContent)
   assert.equal(chapters.length, 11)
   const letters = (text) => text.replace(/[\s`*]/g, '')
   const shown = (el) => (el.classList.contains('snippet-actions') || el.classList.contains('diagram') ? '' : el.children.map((c) => (typeof c === 'string' ? c : shown(c))).join(' '))
   const guides = new Set()
-  for (const { id, markdown } of chapters) {
-    const upstream = markdown
-      .replace(/^```mermaid\n[\s\S]*?^```$/gm, '')
-      .replace(/^```.*$/gm, '')
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-      .replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1')
-      .replace(/^(#{1,3}|[-*]|\d+\.)\s+/gm, '')
+  const plain = (markdown) => letters(markdown
+    .replace(/^```mermaid\n[\s\S]*?^```$/gm, '')
+    .replace(/^```.*$/gm, '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1')
+    .replace(/^(#{1,3}|[-*]|\d+\.)\s+/gm, ''))
+  for (const { id, markdown, markdownZh } of chapters) {
+    assert.ok(markdownZh.match(/[\u4e00-\u9fff]/g).length > markdown.match(/[a-z']+/gi).length, `${id} is shorter than its source`)
     for (const [lang, page] of Object.entries(pages)) {
       await page.click(page.byId(`chapterTabs-${id}`))
-      const [guide, text] = page.byId('chapterContent').children.filter((c) => typeof c !== 'string')
-      assert.deepEqual([guide.id, guide.attrs.lang, text.id, text.attrs.lang], ['chapterGuide', lang, 'chapterText', 'en'])
+      const [guide, , text] = page.byId('chapterContent').children.filter((c) => typeof c !== 'string')
+      assert.deepEqual([guide.id, guide.attrs.lang, text.id, text.attrs.lang], ['chapterGuide', lang, 'chapterText', lang])
       const points = guide.querySelectorAll('dd').map((el) => el.textContent)
       assert.equal(points.length, 3, id)
       assert.ok(points.every((point) => point.length > 15 && /[\u4e00-\u9fff]/.test(point) === (lang === 'zh-CN')), `${lang} ${id}`)
       guides.add(points.join())
-      assert.equal(letters(shown(text)), letters(upstream), `${lang} ${id}`)
+      assert.equal(letters(shown(text)), plain(lang === 'zh-CN' ? markdownZh : markdown), `${lang} ${id}`)
     }
   }
   assert.equal(guides.size, 22)
@@ -550,6 +557,64 @@ test('the design background is collapsed at first and names a source for every t
     for (const item of items) assert.match(item.querySelectorAll('p').at(-1).textContent, /^(依据|Sources) \S/)
     const link = origins.querySelector('[data-open-chapter="09-make-it-yours"]')
     await page.click(link)
-    assert.equal(page.byId('chapterText').querySelector('h3').textContent, 'Make it yours')
+    assert.equal(page.byId('chapterText').querySelector('h3').textContent, language === 'zh-CN' ? '改成你自己的风格' : 'Make it yours')
   }
+})
+
+test('a chapter switches between Chinese and English in place, and a new page language resets the choice', async () => {
+  const page = await openGuidePage({ language: 'zh-CN' })
+  const shown = () => ({
+    label: page.byId('chapterLangBtn').textContent,
+    title: page.byId('chapterText').querySelector('h3').textContent,
+    langs: [page.byId('chapterContent').attrs.lang, page.byId('chapterText').attrs.lang],
+    tab: page.byId('chapterTabs-03-understand').textContent,
+  })
+  await page.click(page.byId('chapterTabs-03-understand'))
+  const zh = { title: '先理解代码，再动手修改', langs: ['zh-CN', 'zh-CN'] }
+  const en = { title: 'Understand the code before changing it', langs: ['en', 'en'] }
+  const tabs = { zh: `03 ${zh.title}`, en: `03 ${en.title}` }
+  assert.deepEqual(shown(), { ...zh, label: '查看英文原文', tab: tabs.zh })
+  page.byId('chapterLangBtn').focus()
+  await page.click(page.byId('chapterLangBtn'))
+  assert.deepEqual(shown(), { ...en, label: '切回中文译文', tab: tabs.zh })
+  assert.equal(page.document.activeElement, page.byId('chapterLangBtn'))
+  await page.click(page.byId('chapterLangBtn'))
+  assert.deepEqual(shown(), { ...zh, label: '查看英文原文', tab: tabs.zh })
+
+  await page.click(page.byId('langBtn'))
+  assert.deepEqual(shown(), { ...en, label: '阅读中文译文', tab: tabs.en })
+  await page.click(page.byId('chapterLangBtn'))
+  assert.deepEqual(shown(), { ...zh, label: 'Back to English original', tab: tabs.en })
+  await page.click(page.byId('langBtn'))
+  assert.deepEqual(shown(), { ...zh, label: '查看英文原文', tab: tabs.zh })
+})
+
+test('every link to a section of another chapter lands on the same heading in both languages', async () => {
+  const landed = {}
+  for (const language of ['zh-CN', 'en']) {
+    const page = await openGuidePage({ language })
+    const text = () => page.byId('chapterText')
+    const headings = () => ['h3', 'h4', 'h5'].flatMap((tag) => text().querySelectorAll(tag))
+    landed[language] = {}
+    for (const tab of page.byId('chapterTabs').querySelectorAll('[role="tab"]').map((el) => el.id)) {
+      await page.click(page.byId(tab))
+      assert.ok(headings().every((el) => /[\u4e00-\u9fff]/.test(el.textContent) === (language === 'zh-CN')), tab)
+      const count = text().querySelectorAll('[data-anchor]').length
+      for (let i = 0; i < count; i += 1) {
+        const link = text().querySelectorAll('[data-anchor]')[i]
+        const { openChapter, anchor } = link.dataset
+        if (!anchor) continue
+        await page.click(link)
+        const heading = page.document.activeElement
+        assert.equal(heading.id, `chapter-${anchor}`)
+        assert.equal(page.document.scrolledTo, heading)
+        landed[language][`${openChapter}#${anchor}`] = [headings().indexOf(heading), heading.textContent]
+        await page.click(page.byId(tab))
+      }
+    }
+  }
+  assert.ok(Object.keys(landed.en).length >= 6)
+  assert.equal(landed['zh-CN']['07-overnight#run-many-projects-in-parallel'][1], '同时并行多个项目')
+  const positions = (byLink) => Object.fromEntries(Object.entries(byLink).map(([link, [index]]) => [link, index]))
+  assert.deepEqual(positions(landed['zh-CN']), positions(landed.en))
 })

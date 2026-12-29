@@ -206,25 +206,59 @@ const checks = {
     }
   },
 
-  'chapters: all 11 render in English with literal asterisks and three diagrams': async () => {
+  'chapters: all 11 render in the page language with literal asterisks, three diagrams, and exact section links': async () => {
+    const router = { zh: '/poteto-mode 如何选择 playbook', en: 'How /poteto-mode picks a playbook' }
+    const target = { zh: '同时并行多个项目', en: 'Run many projects in parallel' }
+    await Promise.all([['zh', 'zh-CN'], ['en', 'en']].map(async ([lang, htmlLang]) => {
+      const page = await open(`${FILE_URL}#chapters?lang=${lang}`)
+      const tabs = await page.locator('#chapterTabs [role=tab]').all()
+      assert.equal(tabs.length, 11)
+      const diagrams = []
+      for (const tab of tabs) {
+        await tab.click()
+        const name = `${lang} ${await tab.textContent()}`
+        assert.deepEqual([await page.getAttribute('#chapterContent', 'lang'), await page.getAttribute('#chapterText', 'lang')], [htmlLang, htmlLang], name)
+        const prose = await page.locator('#chapterText > :is(p, h3, h4, h5), #chapterText li').allInnerTexts()
+        assert.ok(prose.length > 10, name)
+        const chinese = prose.filter((text) => /[\u4e00-\u9fff]/.test(text)).length
+        assert.equal(chinese, lang === 'zh' ? prose.length : 0, name)
+        diagrams.push(...await page.locator('#chapterText .diagram svg').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))))
+      }
+      assert.equal(diagrams.length, 3)
+      assert.equal(diagrams[0], router[lang])
+      await page.click('#chapterTabs-09-make-it-yours')
+      const codes = await page.locator('#chapterContent code').allTextContents()
+      assert.ok(codes.includes('.cursor/rules/**') && codes.includes('.cursor/skills/**'))
+      await page.locator('#chapterContent a[data-anchor="run-many-projects-in-parallel"]').first().click()
+      assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.activeElement.textContent]), ['chapter-run-many-projects-in-parallel', target[lang]])
+      const top = await sectionTop(page, 'chapter-run-many-projects-in-parallel')
+      assert.ok(top >= 0 && top < 300, `anchor is at ${top}`)
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }))
+  },
+
+  'chapters: the original and the translation swap in place with the keyboard, and the page language resets them': async () => {
     const page = await open(`${FILE_URL}#chapters?lang=zh`)
-    assert.equal(await page.getAttribute('#chapterContent', 'lang'), 'en')
-    const tabs = await page.locator('#chapterTabs [role=tab]').all()
-    assert.equal(tabs.length, 11)
-    let diagrams = 0
-    for (const tab of tabs) {
-      await tab.click()
-      assert.ok((await page.innerText('#chapterContent')).length > 400)
-      diagrams += await page.locator('#chapterContent .diagram svg').count()
-    }
-    assert.equal(diagrams, 3)
-    await page.click('#chapterTabs-09-make-it-yours')
-    const codes = await page.locator('#chapterContent code').allTextContents()
-    assert.ok(codes.includes('.cursor/rules/**') && codes.includes('.cursor/skills/**'))
-    await page.locator('#chapterContent a[data-anchor="run-many-projects-in-parallel"]').first().click()
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'chapter-run-many-projects-in-parallel')
-    const top = await sectionTop(page, 'chapter-run-many-projects-in-parallel')
-    assert.ok(top >= 0 && top < 300, `anchor is at ${top}`)
+    await page.click('#chapterTabs-07-overnight')
+    const state = () => page.evaluate(() => [document.getElementById('chapterLangBtn').textContent, document.getElementById('chapterText').lang, document.querySelector('#chapterText h3').textContent])
+    const zh = ['zh-CN', '让工作在你睡觉时继续']
+    const en = ['en', 'Run work while you sleep']
+    assert.deepEqual(await state(), ['查看英文原文', ...zh])
+    await page.focus('#chapterLangBtn')
+    const before = await sectionTop(page, 'chapterLangBtn')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await state(), ['切回中文译文', ...en])
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'chapterLangBtn')
+    assert.ok(Math.abs(await sectionTop(page, 'chapterLangBtn') - before) < 2)
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await state(), ['查看英文原文', ...zh])
+    await page.click('#langBtn')
+    assert.deepEqual(await state(), ['阅读中文译文', ...en])
+    await page.click('#chapterLangBtn')
+    assert.deepEqual(await state(), ['Back to English original', ...zh])
+    await page.click('#langBtn')
+    assert.deepEqual(await state(), ['查看英文原文', ...zh])
     await page.context().close()
   },
 
@@ -302,8 +336,8 @@ const checks = {
     })))
   },
 
-  'chapters: text keeps a 74ch measure while code and charts stay wide': async () => {
-    const page = await open(`${FILE_URL}#chapters?lang=en`, { width: 1280, height: 800 })
+  'chapters: text keeps a 74ch measure while code and charts stay wide': () => Promise.all(['zh', 'en'].map(async (lang) => {
+    const page = await open(`${FILE_URL}#chapters?lang=${lang}`, { width: 1280, height: 800 })
     for (const tab of await page.locator('#chapterTabs [role=tab]').all()) {
       await tab.click()
       const { prose, headings, limit, blocks, full } = await page.evaluate(() => {
@@ -327,7 +361,7 @@ const checks = {
       for (const width of blocks) assert.ok(width >= full - 1, `${width} < ${full}`)
     }
     await page.context().close()
-  },
+  })),
 
   'narrow: the target bar is one row, the first copy button is on screen, and mistakes stack without sideways scrolling': async (t) => {
     const { server } = await serve(t)

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,6 +11,8 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const DEFAULT_GUIDE_TEMPLATE = join(REPO_ROOT, 'guide', 'template.html')
 export const DEFAULT_GUIDE_OUT = join(REPO_ROOT, 'guide', 'index.html')
 export const DATA_SLOT = '__PSTACK_GUIDE_DATA__'
+export const TRANSLATIONS_DIR = 'chapters-zh'
+export const SOURCE_HASHES = 'source-hashes.json'
 
 const CHAPTER_NUMBERS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10']
 
@@ -19,7 +22,11 @@ const DIAGRAM_RULES = [
   { id: 'overnight', detect: /decision row/ },
 ]
 
+const TECHNICAL_TOKEN = /\/[a-z][\w-]*|--[a-z][\w-]*|<[^>\n]+>|\b[\w-]+\.[a-z]{2,4}\b/g
+
 const readText = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
+
+export const sha256Normalized = (text) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex')
 
 const headingSlug = (text) => text.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')
 
@@ -47,6 +54,84 @@ function parseDetailsTable(markdown, summaryText) {
   return rows
 }
 
+const withoutFences = (markdown) => markdown.replace(/^```[\s\S]*?^```/gm, '')
+
+function splitBlocks(markdown) {
+  const blocks = []
+  let open = null
+  for (const line of markdown.split('\n')) {
+    if (open?.fence) {
+      if (line.startsWith('```')) open = null
+      else open.text += `${line}\n`
+      continue
+    }
+    const [marker] = /^(?:```.*|#{1,6}(?=\s)|[-*](?=\s)|\d+\.(?=\s))/.exec(line) ?? []
+    if (marker) blocks.push(open = { kind: marker, text: marker.startsWith('```') ? '' : line, fence: marker.startsWith('```') })
+    else if (line.trim() === '') open = null
+    else if (open?.kind === 'paragraph') open.text += `\n${line}`
+    else blocks.push(open = { kind: 'paragraph', text: line })
+  }
+  return blocks
+}
+
+function keptTokens({ kind, text }) {
+  if (kind === '```mermaid') return text.replace(/\[[^\]]*\]|\{[^}]*\}|\|[^|]*\|/g, '[]').split('\n')
+  return kind.startsWith('```')
+    ? text.match(TECHNICAL_TOKEN) ?? []
+    : [...text.matchAll(/`[^`]+`|\]\([^)\s]+\)/g)].map(([token]) => token)
+}
+
+function without(tokens, others) {
+  const rest = [...others]
+  return tokens.filter((token) => {
+    const at = rest.indexOf(token)
+    if (at !== -1) rest.splice(at, 1)
+    return at === -1
+  })
+}
+
+function translationProblems(file, english, chinese) {
+  const [source, target] = [splitBlocks(english), splitBlocks(chinese)]
+  const at = (index) => `${TRANSLATIONS_DIR}/${file} block ${index + 1}`
+  const moved = source.findIndex((block, i) => block.kind !== target[i]?.kind)
+  if (moved !== -1) return [`${at(moved)} must be ${source[moved].kind} like the upstream text "${source[moved].text.slice(0, 60)}", found ${target[moved]?.kind ?? 'the end of the file'}`]
+  if (target.length > source.length) return [`${at(source.length)} has no upstream counterpart`]
+  return source.flatMap((block, i) => {
+    const [wanted, kept] = [keptTokens(block), keptTokens(target[i])]
+    const [missing, added] = [without(wanted, kept), without(kept, wanted)]
+    const problems = []
+    if (missing.length + added.length > 0) problems.push(`${at(i)} changes commands, code, links, or diagram edges: missing [${missing.join(' ')}], added [${added.join(' ')}]`)
+    if (!block.fence && !/[\u4e00-\u9fff]/.test(target[i].text)) problems.push(`${at(i)} is not translated: "${target[i].text.slice(0, 60)}"`)
+    return problems
+  })
+}
+
+function parseTranslations(dir, chapters) {
+  if (!existsSync(dir)) return { chapters, problems: [`Missing Chinese chapters: ${dir}`] }
+  const problems = []
+  const files = new Set(chapters.map(({ file }) => file))
+  for (const name of readdirSync(dir)) if (name !== SOURCE_HASHES && !files.has(name)) problems.push(`Unexpected file in ${TRANSLATIONS_DIR}/: ${name}`)
+  const hashesPath = join(dir, SOURCE_HASHES)
+  if (!existsSync(hashesPath)) return { chapters, problems: [...problems, `Missing ${TRANSLATIONS_DIR}/${SOURCE_HASHES}`] }
+  const hashes = JSON.parse(readFileSync(hashesPath, 'utf8'))
+  for (const name of Object.keys(hashes)) if (!files.has(name)) problems.push(`${TRANSLATIONS_DIR}/${SOURCE_HASHES} names an unknown chapter: ${name}`)
+
+  const translated = chapters.map((chapter) => {
+    const { file, markdown } = chapter
+    const path = join(dir, file)
+    const markdownZh = existsSync(path) ? readText(path) : ''
+    if (markdownZh.trim() === '') {
+      problems.push(`Missing or empty Chinese chapter: ${TRANSLATIONS_DIR}/${file}`)
+      return chapter
+    }
+    const actual = sha256Normalized(markdown)
+    if (hashes[file] !== actual) problems.push(`Upstream chapter changed since its translation: pstack/docs/guide/${file}. Update ${TRANSLATIONS_DIR}/${file}, then set its hash in ${TRANSLATIONS_DIR}/${SOURCE_HASHES} to ${actual} (recorded ${hashes[file] ?? 'none'})`)
+    problems.push(...translationProblems(file, markdown, markdownZh))
+    return { ...chapter, titleZh: markdownZh.match(/^#\s+(.+)$/m)?.[1]?.trim(), markdownZh }
+  })
+  return { chapters: translated, problems }
+}
+
 function parseGuideChapters(guideDir) {
   const problems = []
   const names = readdirSync(guideDir).filter((name) => name.endsWith('.md')).sort()
@@ -70,25 +155,22 @@ function parseGuideChapters(guideDir) {
       if (matched.length !== 1) problems.push(`Unmapped Mermaid diagram in pstack/docs/guide/${file}: update DIAGRAM_RULES in scripts/build-guide.mjs`)
       return matched[0]?.id
     })
-    return { id: file === 'README.md' ? 'overview' : file.replace(/\.md$/, ''), file, number, title, diagrams, markdown }
+    const anchors = [...withoutFences(markdown).matchAll(/^#{1,3}\s+(.+)$/gm)].map(([, text]) => headingSlug(stripMdLinks(text)))
+    return { id: file === 'README.md' ? 'overview' : file.replace(/\.md$/, ''), file, number, title, diagrams, anchors, markdown }
   }))
 
   return { chapters, problems: [...problems, ...linkProblems(chapters)] }
 }
 
 function linkProblems(chapters) {
-  const prose = (markdown) => markdown.replace(/^```[\s\S]*?^```/gm, '')
-  const anchors = new Map(chapters.map(({ file, markdown }) => [
-    file,
-    new Set([...prose(markdown).matchAll(/^#{1,6}\s+(.+)$/gm)].map(([, text]) => headingSlug(stripMdLinks(text)))),
-  ]))
+  const anchors = new Map(chapters.map((chapter) => [chapter.file, new Set(chapter.anchors)]))
   const guideUrl = 'https://upstream.invalid/pstack/docs/guide/'
   const isValid = (href) => {
     const chapter = /^\.\/([^/#]+\.md)(?:#(.+))?$/.exec(href)
     if (chapter) return anchors.has(chapter[1]) && (!chapter[2] || anchors.get(chapter[1]).has(chapter[2]))
     return href.startsWith('https://') || (/^\.\.?\//.test(href) && new URL(href, guideUrl).href.startsWith('https://upstream.invalid/pstack/'))
   }
-  return chapters.flatMap(({ file, markdown }) => [...prose(markdown).matchAll(/\]\(([^)\s]+)\)/g)]
+  return chapters.flatMap(({ file, markdown }) => [...withoutFences(markdown).matchAll(/\]\(([^)\s]+)\)/g)]
     .filter(([, href]) => !isValid(href))
     .map(([, href]) => `Invalid link in pstack/docs/guide/${file}: ${href}`))
 }
@@ -145,11 +227,12 @@ export function renderGuide({ source, templatePath = DEFAULT_GUIDE_TEMPLATE, out
   if (principles.length === 0) problems.push('Failed to parse principles table from upstream pstack/README.md')
 
   const parsed = parseGuideChapters(guideDir)
-  problems.push(...parsed.problems)
+  const translated = parseTranslations(join(dirname(templatePath), TRANSLATIONS_DIR), parsed.chapters)
+  problems.push(...parsed.problems, ...translated.problems)
 
   const version = JSON.parse(readFileSync(join(pstackDir, 'plugin.json'), 'utf8')).version
   const commit = execFileSync('git', ['-C', resolvedSource, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  const payload = { version, commit, playbooks, skills, principles, chapters: parsed.chapters, builtinPrompts: BUILTIN_PROMPTS }
+  const payload = { version, commit, playbooks, skills, principles, chapters: translated.chapters, builtinPrompts: BUILTIN_PROMPTS }
 
   return { problems, html: Buffer.from(renderTemplate(template, payload), 'utf8'), chapterCount: parsed.chapters.length }
 }

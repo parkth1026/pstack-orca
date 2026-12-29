@@ -219,6 +219,7 @@ input[type="search"], input[type="text"] { width: 100%; min-height: 36px; paddin
 .chapter li::marker { color: var(--accent-text); font-weight: 600; }
 .chapter :not(pre) > code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font-size: .9em; }
 .chapter .snippet { margin-top: 0; }
+.chapter-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .pager { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 14px; }
 footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border); }
 
@@ -387,8 +388,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 
   <section id="chapters" aria-labelledby="chaptersTitle">
     <header class="section-head"><h2 id="chaptersTitle" data-text="chapTitle"></h2><p class="lead" data-text="chapLead"></p></header>
-    <div class="toolbar"><div class="tabs" role="tablist" id="chapterTabs" lang="en"></div></div>
-    <article class="chapter" id="chapterContent" role="tabpanel" tabindex="0" lang="en"></article>
+    <div class="toolbar"><div class="tabs" role="tablist" id="chapterTabs"></div></div>
+    <article class="chapter" id="chapterContent" role="tabpanel" tabindex="0"></article>
     <nav class="pager" id="chapterPager"></nav>
   </section>
 
@@ -416,7 +417,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     navDiagrams: ['三张流程图', 'Three flowcharts'],
     navPrompts: ['提示词工作台', 'Prompt workbench'],
     navCatalog: ['速查索引', 'Catalog'],
-    navChapters: ['上游指南原文', 'Upstream guide'],
+    navChapters: ['上游指南全文', 'Upstream guide'],
     chapterNav: ['上游指南章节', 'Upstream chapters'],
     switchLang: ['English', '中文'],
     switchLangLabel: ['Switch to English', '切换到中文'],
@@ -479,9 +480,13 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     catalogElsewhere: ['当前分类 0 条，其他分类有匹配：', 'Nothing in this category, but there are matches elsewhere:'],
     catalogCount: ['条', 'entries'],
     catalogCountOne: ['条', 'entry'],
-    chapTitle: ['上游指南原文：总览与 10 个章节', 'Upstream guide: overview and 10 chapters'],
-    chapLead: ['每章先看导读，再读英文原文。导读由本仓编写，原文随上游版本同步更新。', 'Each chapter opens with a short guide written for this repo, followed by the original upstream text, which updates with each upstream sync.'],
+    chapTitle: ['上游指南全文：总览与 10 个章节', 'Upstream guide: overview and 10 chapters'],
+    chapLead: ['每章先看导读，再读中文全译，也可以随时切到英文原文对照。导读和译文由本仓编写。', 'Each chapter opens with a short guide written for this repo, followed by the original upstream text. A full Chinese translation is one click away.'],
     chapterTabs: ['章节', 'Chapters'],
+    'text-zh': ['中文全译', 'Chinese translation'],
+    'text-en': ['英文原文', 'English original'],
+    'read-zh': ['切回中文译文', '阅读中文译文'],
+    'read-en': ['查看英文原文', 'Back to English original'],
     guideTitle: ['15 秒导读', 'The chapter in 15 seconds'],
     guideProblem: ['本章在解决什么问题', 'The problem'],
     guideWhy: ['核心推理与案例', 'The reasoning'],
@@ -602,18 +607,18 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   const CHAPTER_GUIDES = {
     '00': {
       problem: ['你不用替 Agent 写步骤。说清目标和怎样算完成，匹配 playbook、调用技能和出示证据都由 /poteto-mode 负责。', 'You do not have to script the agent. State the goal and how you will know it is done, and /poteto-mode picks the playbook, runs the skills, and shows the evidence.'],
-      why: ['全书按一次改动的顺序编排：先理解代码，再设计、构建与清理、验证交付，然后才谈过夜。开篇的例子是重试后导出写出重复行。一句 repro first 加一个可检查的结果，就足以匹配到 Bug fix playbook。', 'The chapters follow the life of a change: understand, design, build and clean, verify and ship, and only then run overnight. The opening example is an export that writes duplicate rows after a retry. "repro first" plus a checkable outcome is enough to match the Bug fix playbook.'],
+      why: ['全书按一次改动的顺序编排：先理解代码，再设计、构建与清理、验证交付，然后才谈过夜。开篇的例子是重试后导出写出重复行。一句“先复现”加一个可检查的结果，就足以匹配到 Bug fix playbook。', 'The chapters follow the life of a change: understand, design, build and clean, verify and ship, and only then run overnight. The opening example is an export that writes duplicate rows after a retry. "repro first" plus a checkable outcome is enough to match the Bug fix playbook.'],
       practice: ['第一次按顺序读，之后每章都能单独查。拿不准用哪个技能，就输入 /poteto-help 加上问题。它只回答并给出提示词，不会替你启动任务。', 'Read in order the first time, then use each page on its own. When unsure which skill fits, type /poteto-help with your question. It answers and hands you a prompt without starting the work.'],
     },
     '01': {
       problem: ['装好插件、确定各角色用什么模型，并让 Agent 有办法自己验收。', 'Install the plugin, settle which models each role uses, and give agents a way to check their own work.'],
-      why: ['能自查的 Agent 会一直做到检查通过，不能自查的会把每个结果都交回给你。原文因此认为，整本指南里验证技能的回报最大。子代理和评审小组会多花 token，这是严谨的代价。', 'An agent that can check its own work keeps going until the check passes. One that cannot hands every result back to you. That is why the chapter says the verification skill pays off the most. Subagents and review panels cost extra tokens, which is the price of the rigor.'],
-      practice: ['原文的安装命令面向 Cursor 和 Claude Code。Orca 用户在 pstack setup 面板同步技能，模型默认沿用 Settings > Agents。新手应接受生成验证技能，再用一个真实的小任务试跑。明显的小改动不必用 /poteto-mode。', 'The install commands in this chapter are for Cursor and Claude Code. In Orca, sync from the pstack setup panel, and models default to Settings > Agents. If you are new, accept the verification skill, then try one small real task. An obvious edit does not need /poteto-mode.'],
+      why: ['能自查的 Agent 会一直做到检查通过，不能自查的会把每个结果都交回给你。本章因此认为，整本指南里验证技能的回报最大。子代理和评审小组会多花 token，这是严谨的代价。', 'An agent that can check its own work keeps going until the check passes. One that cannot hands every result back to you. That is why the chapter says the verification skill pays off the most. Subagents and review panels cost extra tokens, which is the price of the rigor.'],
+      practice: ['本章的安装命令面向 Cursor 和 Claude Code。Orca 用户在 pstack setup 面板同步技能，模型默认沿用 Settings > Agents。新手应接受生成验证技能，再用一个真实的小任务试跑。明显的小改动不必用 /poteto-mode。', 'The install commands in this chapter are for Cursor and Claude Code. In Orca, sync from the pstack setup panel, and models default to Settings > Agents. If you are new, accept the verification skill, then try one small real task. An obvious edit does not need /poteto-mode.'],
     },
     '02': {
       problem: ['用一两句话把任务交出去，不写规格书，也不替 Agent 排技能顺序。', 'Hand over a task in a sentence or two, without writing a spec or sequencing skills by hand.'],
       why: ['有用的提示词最多包含五样：目标、完成条件、想看的证据、已知线索和真实约束。做法留给 Agent 决定。你对原因的猜测也先别说，否则它只会搜你指的地方。先让它复述问题，误读只花一条消息就能纠正。', 'A useful prompt carries up to five things: the goal, the done check, the proof you want, what you already know, and the real constraints. Leave out the how. Hold back your theory of the cause at first, because it narrows the search. A misreading caught in a restatement costs one message.'],
-      practice: ['参照原文的 CSV 导出例子，一条提示词写齐五样。换任务时说 new task，只想调查时说 don\'t change any code yet。本地并行时，每个任务用独立 worktree。', 'Copy the CSV export example, which has all five parts in one prompt. Say "new task" when you change subjects and "don\'t change any code yet" when you only want findings. Give each local parallel task its own worktree.'],
+      practice: ['参照本章的 CSV 导出例子，一条提示词写齐五样。换任务时说“新任务”，只想调查时说“先不要改任何代码”。本地并行时，每个任务用独立 worktree。', 'Copy the CSV export example, which has all five parts in one prompt. Say "new task" when you change subjects and "don\'t change any code yet" when you only want findings. Give each local parallel task its own worktree.'],
     },
     '03': {
       problem: ['Agent 出错通常有两种原因：误解你的意思，或者缺少上下文。本章解决第二种。', 'Agents usually fail because they misread you or because they lack context. This chapter handles the second.'],
@@ -623,7 +628,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     '04': {
       problem: ['两种常见的设计失误：直接采用 Agent 的第一版设计，以及反复打磨一份没有代码检验过的计划。', 'Two common design mistakes: taking the agent\'s first design, and polishing a plan that no code has tested.'],
       why: ['/architect 先画两种不同的形状，选状态归属唯一、调用者需要了解最少的那种。/arena 让多个候选做同一份任务，由其他厂商的模型评分，再把落选方案的优点嫁接进来。/interrogate 只保留重跑后确实失败的发现。', '/architect sketches two different shapes and picks the one where state has one owner and callers need to know least. /arena has several candidates attempt one brief, a model from another vendor scores them, and the winner takes the best ideas from the rest. /interrogate keeps only findings that fail again on a rerun.'],
-      practice: ['多数改动用不上这些。跑一下就有答案的问题，做原型。给别人用的 API，先写教程再实现。设计定下来之后才写计划，迁移计划要写明 bugs included，保证新旧输出可以对照。', 'Most changes need none of this. Prototype any question a run can answer. For an API others will use, write the tutorial first. Write the plan after the design settles, and say "bugs included" for a migration so old and new output stay comparable.'],
+      practice: ['多数改动用不上这些。跑一下就有答案的问题，做原型。给别人用的 API，先写教程再实现。设计定下来之后才写计划，迁移计划要写明“包括缺陷”，保证新旧输出可以对照。', 'Most changes need none of this. Prototype any question a run can answer. For an API others will use, write the tutorial first. Write the plan after the design settles, and say "bugs included" for a migration so old and new output stay comparable.'],
     },
     '05': {
       problem: ['每类构建任务该告诉 Agent 什么，以及怎样让 diff 便于评审。', 'What to tell the agent for each kind of build task, and how to keep the diff reviewable.'],
@@ -652,7 +657,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     },
     10: {
       problem: ['可以直接复制的提示词，以及大家都会犯一次的错。', 'Prompts to copy, and the mistakes everyone makes once.'],
-      why: ['这些配方写得随意，但限定语都有实际作用。if it repros on main 让 Agent 在缺陷已消失时提前结束，don\'t change anything yet 保证只读，if there\'s a cheap test path 避免为了测试硬造脆弱的 mock。', 'The recipes are informal, but the qualifiers do real work. "if it repros on main" lets a run stop early when the bug is gone, "don\'t change anything yet" keeps it read-only, and "if there\'s a cheap test path" avoids forcing a test through brittle mocks.'],
+      why: ['这些配方写得随意，但限定语都有实际作用。“如果在 main 上能复现”让 Agent 在缺陷已消失时提前结束，“先不要改任何东西”保证只读，“如果有成本低的测试路径”避免为了测试硬造脆弱的 mock。', 'The recipes are informal, but the qualifiers do real work. "if it repros on main" lets a run stop early when the bug is gone, "don\'t change anything yet" keeps it read-only, and "if there\'s a cheap test path" avoids forcing a test through brittle mocks.'],
       practice: ['复制后换成自己的路径和完成条件。跑偏时用一句话纠正。最后对照踩坑清单，重点看三条：列举技能、完成条件含糊、还不信任就开始循环。', 'Swap in your own paths and finish conditions. Correct a drifting run with one line. Then check the pitfalls, starting with enumerating skills, a vague finish condition, and looping before you trust the loop.'],
     },
   }
@@ -789,6 +794,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en')
   let theme = store.read('theme', (v) => THEMES.includes(v)) || 'auto'
   const gates = store.read('gates', (v) => v !== null && typeof v === 'object' && !Array.isArray(v)) || {}
+  let textLang = lang
   const query = { prompts: '', catalog: '' }
   const blanks = {}
   let selectedTarget = ''
@@ -1005,8 +1011,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     }
     const source = `https://github.com/cursor/plugins/tree/${DATA.commit}/pstack`
     byId('sourceNote').innerHTML = pick([
-      `内容来自 <a href="${esc(source)}" target="_blank" rel="noreferrer">cursor/plugins 的 pstack ${esc(DATA.version)}</a>（提交 <code>${esc(DATA.commit.slice(0, 7))}</code>），作者 Lauren Tan，MIT 许可。`,
-      `Content from <a href="${esc(source)}" target="_blank" rel="noreferrer">pstack ${esc(DATA.version)} in cursor/plugins</a> (commit <code>${esc(DATA.commit.slice(0, 7))}</code>) by Lauren Tan, MIT license.`,
+      `内容来自 <a href="${esc(source)}" target="_blank" rel="noreferrer">cursor/plugins 的 pstack ${esc(DATA.version)}</a>（提交 <code>${esc(DATA.commit.slice(0, 7))}</code>），作者 Lauren Tan，MIT 许可。中文译文由本仓提供。`,
+      `Content from <a href="${esc(source)}" target="_blank" rel="noreferrer">pstack ${esc(DATA.version)} in cursor/plugins</a> (commit <code>${esc(DATA.commit.slice(0, 7))}</code>) by Lauren Tan, MIT license. Chinese translation by this repo.`,
     ])
     renderTheme()
   }
@@ -1181,8 +1187,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     byId('catalogList').innerHTML = rows.map((row) => `<div class="entry"><strong>${esc(row.name)}</strong>${row.group ? ` <span class="pill">${esc(row.group)}</span>` : ''}<p class="muted">${esc(row.description || row.when || row.rule)}</p></div>`).join('')
   }
 
-  const chapterTitle = (c) => c.title.replaceAll('`', '')
-  const headingSlug = (text) => text.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')
+  const chapterTitle = (c, titleLang = lang) => (titleLang === 'zh' ? c.titleZh : c.title).replaceAll('`', '')
 
   function link(label, href) {
     const chapter = /^\.\/([^/#]+)\.md(?:#(.+))?$/.exec(href)
@@ -1206,8 +1211,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   }
 
   function renderMarkdown(chapter) {
-    const lines = chapter.markdown.split('\n')
+    const lines = (textLang === 'zh' ? chapter.markdownZh : chapter.markdown).split('\n')
     const diagrams = [...chapter.diagrams]
+    const anchors = [...chapter.anchors]
     const LIST = { ul: /^[-*]\s+/, ol: /^\d+\.\s+/ }
     const startsBlock = (line) => line.trim() === '' || line.startsWith('```') || /^#{1,3}\s/.test(line) || LIST.ul.test(line) || LIST.ol.test(line)
     const out = []
@@ -1227,10 +1233,10 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
         i += 1
         const code = takeWhile((l) => !l.startsWith('```')).join('\n')
         i += 1
-        out.push(line === '```mermaid' ? diagramSvg(diagrams.shift(), 'en') : snippet(`code-${i}`, code, { save: true, title: chapterTitle(chapter) }))
+        out.push(line === '```mermaid' ? diagramSvg(diagrams.shift(), textLang) : snippet(`code-${i}`, code, { save: true, title: chapterTitle(chapter, textLang) }))
       } else if (heading) {
         const tag = `h${heading[1].length + 2}`
-        out.push(`<${tag} id="chapter-${headingSlug(heading[2])}" tabindex="-1">${inlineMarkdown(heading[2])}</${tag}>`)
+        out.push(`<${tag} id="chapter-${anchors.shift()}" tabindex="-1">${inlineMarkdown(heading[2])}</${tag}>`)
         i += 1
       } else if (list) {
         out.push(`<${list}>${takeWhile((l) => LIST[list].test(l)).map((l) => `<li>${inlineMarkdown(l.replace(LIST[list], ''))}</li>`).join('')}</${list}>`)
@@ -1253,18 +1259,25 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     </aside>`
   }
 
+  function chapterSource() {
+    const other = LANGS.find((id) => id !== textLang)
+    const labelLang = lang === 'zh' ? 'zh' : other
+    return `<div class="chapter-source" lang="${HTML_LANG[lang]}"><span class="muted">${esc(t(`text-${textLang}`))}</span><button type="button" class="btn" id="chapterLangBtn" lang="${HTML_LANG[labelLang]}">${esc(t(`read-${other}`))}</button></div>`
+  }
+
   function renderChapter() {
     renderTabs('chapterTabs')
     const index = DATA.chapters.findIndex((c) => c.id === TABS.chapterTabs.active)
     const chapterLink = (c, body, current) => `<a href="#chapters" data-open-chapter="${esc(c.id)}"${current ? ' aria-current="page"' : ''}>${body}</a>`
     byId('chapterNav').setAttribute('aria-label', t('chapterNav'))
-    setHtml(byId('chapterNav'), `<div class="nav-label">${esc(t('chapterNav'))}</div>${DATA.chapters.map((c) => chapterLink(c, `<span>${esc(c.number)}</span><span lang="en">${esc(chapterTitle(c))}</span>`, c === DATA.chapters[index])).join('')}`)
-    byId('chapterContent').innerHTML = `${chapterGuide(DATA.chapters[index])}<div class="chapter-text" id="chapterText" lang="en">${renderMarkdown(DATA.chapters[index])}</div>`
+    setHtml(byId('chapterNav'), `<div class="nav-label">${esc(t('chapterNav'))}</div>${DATA.chapters.map((c) => chapterLink(c, `<span>${esc(c.number)}</span><span>${esc(chapterTitle(c))}</span>`, c === DATA.chapters[index])).join('')}`)
+    byId('chapterContent').lang = HTML_LANG[textLang]
+    setHtml(byId('chapterContent'), `${chapterGuide(DATA.chapters[index])}${chapterSource()}<div class="chapter-text" id="chapterText" lang="${HTML_LANG[textLang]}">${renderMarkdown(DATA.chapters[index])}</div>`)
     centerRouter(byId('chapterContent'))
     renderActions(byId('chapterContent'))
     const [previous, next] = [DATA.chapters[index - 1], DATA.chapters[index + 1]]
     byId('chapterPager').setAttribute('aria-label', t('chapterTabs'))
-    byId('chapterPager').innerHTML = `<span lang="en">${previous ? chapterLink(previous, `← ${esc(chapterTitle(previous))}`) : ''}</span><span lang="en">${next ? chapterLink(next, `${esc(chapterTitle(next))} →`) : ''}</span>`
+    byId('chapterPager').innerHTML = `<span>${previous ? chapterLink(previous, `← ${esc(chapterTitle(previous))}`) : ''}</span><span>${next ? chapterLink(next, `${esc(chapterTitle(next))} →`) : ''}</span>`
   }
 
   function openChapter(id, anchor) {
@@ -1315,6 +1328,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 
   function switchLang(next) {
     lang = next
+    textLang = next
     renderAll()
     host.sync(lang)
   }
@@ -1385,6 +1399,11 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       theme = choice.dataset.themeChoice
       store.write('theme', theme)
       renderTheme()
+      return
+    }
+    if (e.target.closest('#chapterLangBtn')) {
+      textLang = LANGS.find((id) => id !== textLang)
+      renderChapter()
       return
     }
     if (e.target.closest('#refreshTargetsBtn')) {
