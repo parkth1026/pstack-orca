@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { openConfigFile } from '../scripts/config-store.mjs'
 import { removeHosts, saveRouting, statusReport, syncHosts } from '../scripts/install.mjs'
-import { listPrompts, togglePinPrompt } from '../scripts/prompts.mjs'
 
 const linkDir = (target, path) => symlinkSync(target, path, process.platform === 'win32' ? 'junction' : 'dir')
 
@@ -31,14 +30,13 @@ function makeDirs(t, { xdg = true } = {}) {
   return dirs
 }
 
-test('XDG_CONFIG_HOME outside home holds routing, the ownership record, and prompts', (t) => {
+test('XDG_CONFIG_HOME outside home holds routing and the ownership record', (t) => {
   const { home, xdg } = makeDirs(t)
   assert.equal(saveRouting({ routing: { code: { agent: 'codex' } } }).ok, true)
   const synced = syncHosts({ hosts: ['claude'] })
   assert.equal(synced.ok, true, synced.message)
-  assert.equal(togglePinPrompt({ id: 'tdd' }).ok, true)
 
-  assert.deepEqual(readdirSync(join(xdg, 'pstack-orca')).sort(), ['config.json', 'prompts.json'])
+  assert.deepEqual(readdirSync(join(xdg, 'pstack-orca')).sort(), ['config.json'])
   assert.equal(existsSync(join(home, '.config')), false)
   const status = statusReport()
   assert.deepEqual(status.routing, { code: { agent: 'codex' } })
@@ -50,8 +48,7 @@ test('an explicit home ignores XDG_CONFIG_HOME for every config file', (t) => {
   const { root, xdg } = makeDirs(t)
   const home = join(root, 'other-home')
   assert.equal(saveRouting({ home, routing: {} }).ok, true)
-  assert.equal(togglePinPrompt({ home, id: 'tdd' }).ok, true)
-  assert.deepEqual(readdirSync(join(home, '.config', 'pstack-orca')).sort(), ['config.json', 'prompts.json'])
+  assert.deepEqual(readdirSync(join(home, '.config', 'pstack-orca')).sort(), ['config.json'])
   assert.deepEqual(readdirSync(xdg), [])
 })
 
@@ -82,22 +79,21 @@ test('a link is trusted at XDG_CONFIG_HOME itself but refused at pstack-orca/ an
 
 test('read reports a missing file as null and never accepts malformed, non-object, or non-file configs', (t) => {
   const { home } = makeDirs(t, { xdg: false })
-  for (const name of ['config.json', 'prompts.json']) {
-    const file = openConfigFile(name)
-    assert.equal(file.path, join(home, '.config', 'pstack-orca', name))
-    assert.deepEqual(file.read(), { ok: true, value: null })
-    mkdirSync(dirname(file.path), { recursive: true })
-    for (const raw of ['{bad json', '[]', 'null', '"text"', '']) {
-      writeFileSync(file.path, raw)
-      const res = file.read()
-      assert.equal(res.code, 'invalid_config', raw)
-      assert.ok(res.message.includes(name))
-    }
-    assert.equal((name === 'config.json' ? statusReport() : listPrompts()).code, 'invalid_config')
-    rmSync(file.path)
-    mkdirSync(file.path)
-    assert.equal(file.read().code, 'invalid_config')
+  const name = 'config.json'
+  const file = openConfigFile(name)
+  assert.equal(file.path, join(home, '.config', 'pstack-orca', name))
+  assert.deepEqual(file.read(), { ok: true, value: null })
+  mkdirSync(dirname(file.path), { recursive: true })
+  for (const raw of ['{bad json', '[]', 'null', '"text"', '']) {
+    writeFileSync(file.path, raw)
+    const res = file.read()
+    assert.equal(res.code, 'invalid_config', raw)
+    assert.ok(res.message.includes(name))
   }
+  assert.equal(statusReport().code, 'invalid_config')
+  rmSync(file.path)
+  mkdirSync(file.path)
+  assert.equal(file.read().code, 'invalid_config')
 })
 
 test('assertWritable leaves the file and its directory as they were', (t) => {

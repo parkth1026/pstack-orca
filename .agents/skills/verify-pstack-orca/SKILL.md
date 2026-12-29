@@ -5,13 +5,13 @@ description: Verify pstack-orca v1 CLI and Orca plugin behavior in this repo. Us
 
 # Verify pstack-orca
 
-This skill proves the user-facing behavior of pstack-orca v1. The primary CLI surface is `scripts/install.mjs` (`status`, `sync`, `remove`, `save-routing`, `cleanup-legacy`) backed by `scripts/routing.mjs`, automated tests (`node --test test/*.test.mjs`), and Orca CLI plugin checks (`orca plugin validate|check|test|release-entry`). The Orca plugin in `main.mjs`, `ui/panel.tsx`, and `ui/prompts-panel.tsx` exposes the 10 panel handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, `prompts`, `targets`, `dispatch`, `open-guide`), commands (`parkth1026-pstack.status`, `parkth1026-pstack.guide`, `parkth1026-pstack.prompts`), and the `parkth1026-pstack` status bar item; live sidebar rendering and clicks can only be verified inside Orca and must never be reported verified through the CLI alone.
+Verify the CLI in `scripts/install.mjs` and the only sidebar panel, **pstack setup**. The worker in `main.mjs` exposes seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`), the commands `parkth1026-pstack.status` and `parkth1026-pstack.guide`, and the `parkth1026-pstack` status bar item. The manifest requests no additional capabilities. Test command copying and the Visual Guide button in `ui/panel.tsx`. Only live desktop testing can verify actual sidebar clicks.
 
 ## Launch
 
 No build step and no dependency install. Requirements: Node.js >= 22 (`node --version`), the repository root as the working directory, and `orca` on `PATH` for plugin/catalog checks.
 
-There is no long-running server. Launch means creating an isolated scratch home, syncing the current checkout into it, and running each short-lived CLI command with `--home "$HOME_DIR"`.
+The CLI needs no resident server. The browser checks compare the standalone static file with the identical page on read-only loopback, including all 11 bilingual chapters and 23 copy templates. Launch means creating an isolated scratch home, syncing the current checkout into it, and running each short-lived CLI command with `--home "$HOME_DIR"`.
 
 1. Create the scratch home:
 
@@ -45,6 +45,7 @@ The scratch home is healthy when `status --json` exits `0` with `ok: true`, `leg
 When `orca` is available, also run the repo plugin checks from `CONTRIBUTING.md`:
 
 ```bash
+node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
 orca plugin validate . --json
 orca plugin check . --json
 orca plugin test ./ui --json

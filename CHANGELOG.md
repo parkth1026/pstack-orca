@@ -7,6 +7,11 @@ All notable changes to `pstack-orca` are documented in this file.
 ### Added
 - Full Chinese translation of the upstream guide (overview and 10 chapters) in the Visual Guide. Chapters follow the page language, and a button in each chapter swaps the original and the translation. Links to a section land on the same heading in both languages. `guide/chapters-zh/` holds the translations, and the build fails when one is missing, incomplete, or older than its upstream chapter.
 
+### Changed
+- Consolidated the sidebar into **pstack setup**. Quick Start copies commands with the selected CLI prefix and opens the same offline guide that colleagues can read from disk. The guide includes 23 fill-and-copy templates.
+- Removed the separate launcher and direct delivery controls. Existing personal templates on disk are left untouched. The manifest requests no additional capabilities.
+- Translation checks now reject lost arguments, bare commands, changed paths, empty examples, missing lines and untranslated prompts.
+
 ## [0.7.1] - 2026-12-26
 
 ### Added

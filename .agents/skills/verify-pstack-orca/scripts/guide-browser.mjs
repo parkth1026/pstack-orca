@@ -9,7 +9,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const { startGuideServer } = await import(pathToFileURL(join(ROOT, 'scripts', 'guide-server.mjs')))
-const { collectTargets, detectAgents } = await import(pathToFileURL(join(ROOT, 'main.mjs')))
 const { BUILTIN_PROMPTS } = await import(pathToFileURL(join(ROOT, 'scripts', 'prompts.mjs')))
 const FILE_URL = pathToFileURL(join(ROOT, 'guide', 'index.html')).href
 const WIDTHS = [320, 375, 600, 768, 960, 1200]
@@ -44,7 +43,11 @@ async function open(url, { width = 1200, height = 900, colorScheme = 'light', cl
   const page = await context.newPage()
   page.requests = []
   page.errors = []
-  page.on('request', (req) => { if (!req.url().startsWith('data:')) page.requests.push(req.url()) })
+  page.on('request', (req) => {
+    if (req.url().startsWith('data:')) return
+    page.requests.push(req.url())
+    if (req.resourceType() !== 'document') unexpectedRequests.push(req.url())
+  })
   page.on('pageerror', (err) => page.errors.push(err.message))
   page.on('console', (msg) => { if (msg.type() === 'error') page.errors.push(msg.text()) })
   await page.addInitScript(fakeClipboard, clipboard)
@@ -53,23 +56,12 @@ async function open(url, { width = 1200, height = 900, colorScheme = 'light', cl
   return page
 }
 
-const LONG_NAME = 'Codex '.padEnd(100, 'x')
-async function serve(t, overrides = {}) {
-  const dispatches = []
-  const server = await startGuideServer({
-    onTargets: async () => ({ ok: true, workspace: { displayName: 'demo' }, terminals: [{ id: 't1', title: LONG_NAME }], chats: [{ id: 'orca_session_id:c1', title: 'Chat' }], agents: [{ id: 'codex', name: 'Codex' }] }),
-    onPrompts: async ({ lang }) => ({ ok: true, items: BUILTIN_PROMPTS.map((p) => ({ ...p, ...p[lang], builtin: true, pinned: p.id === 'bug-fix' })) }),
-    onDispatch: async (input) => {
-      dispatches.push(input)
-      return { ok: true, detail: 'Delivered' }
-    },
-    ...overrides,
-  })
+async function serve(t) {
+  const server = await startGuideServer()
   t.after(() => server.close())
-  return { server, dispatches }
+  return server
 }
 
-const ready = (page) => page.waitForSelector('#hostBar .pill.ok')
 const sectionTop = (page, id) => page.evaluate((s) => document.getElementById(s).getBoundingClientRect().top, id)
 const settled = (page) => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)) }))
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -100,21 +92,27 @@ async function assertThemes(url) {
   await page.context().close()
 }
 
+const unexpectedRequests = []
 const checks = {
-  'offline: one file request, no errors, no Orca controls from the first frame on': async () => {
-    for (const lang of ['zh', 'en']) {
-      const page = await open(`${FILE_URL}#autonomy?lang=${lang}`, { init: () => {
-        window.orcaSeen = 0
-        new MutationObserver(() => { if (document.querySelector('.host-bar, #targetSelect, #refreshTargetsBtn')) window.orcaSeen += 1 }).observe(document, { childList: true, subtree: true })
-      } })
-      for (const id of SECTIONS) await page.click(`#nav-${id}`)
-      for (const tab of await page.locator('#chapterTabs [role=tab]').all()) await tab.click()
-      assert.equal(await page.evaluate(() => window.orcaSeen), 0)
-      assert.deepEqual(page.requests.map((url) => url.split('#')[0]), [FILE_URL])
-      assert.deepEqual(page.errors, [])
-      assert.equal(await page.locator('img').count(), 0)
-      assert.doesNotMatch(await page.innerText('body'), /Step 1\/2|左侧|离线浏览|未连接|Offline view|Connected to Orca/)
-      await page.context().close()
+  'static: one document request, no errors, no Orca controls from the first frame on': async (t) => {
+    const server = await serve(t)
+    for (const url of [FILE_URL, server.url]) {
+      for (const lang of ['zh', 'en']) {
+        const page = await open(`${url}#autonomy?lang=${lang}`, { init: () => {
+          window.orcaSeen = 0
+          new MutationObserver(() => {
+            if (document.querySelector('#hostBar, #targetSelect, #orcaPill, #refreshTargetsBtn, [data-act]:not([data-act=copy])')) window.orcaSeen += 1
+          }).observe(document, { childList: true, subtree: true })
+        } })
+        for (const id of SECTIONS) await page.click(`#nav-${id}`)
+        for (const tab of await page.locator('#chapterTabs [role=tab]').all()) await tab.click()
+        assert.equal(await page.evaluate(() => window.orcaSeen), 0)
+        assert.deepEqual(page.requests.map((url) => url.split('#')[0]), [url])
+        assert.deepEqual(page.errors, [])
+        assert.equal(await page.locator('img').count(), 0)
+        assert.doesNotMatch(await page.innerText('body'), /Step 1\/2|左侧|离线浏览|未连接|Offline view|Connected to Orca/)
+        await page.context().close()
+      }
     }
   },
 
@@ -165,20 +163,36 @@ const checks = {
     await page.context().close()
   },
 
-  'offline prompts: all 23 fill, copy, and switch language': async () => {
-    const page = await open(`${FILE_URL}#prompts?lang=zh`)
-    await assertInView(page, 'prompts')
-    for (const [lang, htmlLang] of [['zh', 'zh-CN'], ['en', 'en']]) {
-      assert.equal(await page.getAttribute('html', 'lang'), htmlLang)
-      await page.evaluate(() => { window.copied = [] })
-      for (const card of await page.locator('.prompt-card').all()) await card.locator('[data-act=copy]').click()
-      assert.deepEqual(await page.evaluate(() => window.copied), BUILTIN_PROMPTS.map((p) => p[lang].template))
-      if (lang === 'zh') await page.click('#langBtn')
+  'static prompts: all 23 fill, copy, and switch language': async (t) => {
+    const server = await serve(t)
+    for (const url of [FILE_URL, server.url]) {
+      const page = await open(`${url}#prompts?lang=zh`)
+      await assertInView(page, 'prompts')
+      for (const [lang, htmlLang] of [['zh', 'zh-CN'], ['en', 'en']]) {
+        assert.equal(await page.getAttribute('html', 'lang'), htmlLang)
+        await page.evaluate(() => { window.copied = [] })
+        for (const card of await page.locator('.prompt-card').all()) await card.locator('[data-act=copy]').click()
+        assert.deepEqual(await page.evaluate(() => window.copied), BUILTIN_PROMPTS.map((p) => p[lang].template))
+        const value = 'a $& <b>'
+        await page.locator('.prompt-card input').first().pressSequentially(value)
+        assert.ok((await page.locator('.prompt-card .code-snippet').first().textContent()).endsWith(value))
+        await page.evaluate(() => { window.copied = [] })
+        for (const card of await page.locator('.prompt-card').all()) {
+          for (const input of await card.locator('input').all()) await input.fill(value)
+          await card.locator('[data-act=copy]').click()
+        }
+        const filled = BUILTIN_PROMPTS.map((p) => p[lang].template.replace(/<[^<>]+>/g, () => value))
+        assert.deepEqual(await page.locator('.prompt-card .code-snippet').allTextContents(), filled)
+        assert.deepEqual(await page.evaluate(() => window.copied), filled)
+        if (lang === 'zh') {
+          for (const input of await page.locator('.prompt-card input').all()) await input.fill('')
+          await page.click('#langBtn')
+        }
+      }
+      assert.match(page.url(), /#prompts\?lang=en$/)
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
     }
-    assert.match(page.url(), /#prompts\?lang=en$/)
-    await page.locator('.prompt-card input').first().pressSequentially('a $& <b>')
-    assert.ok((await page.locator('.prompt-card .code-snippet').first().textContent()).endsWith('a $& <b>'))
-    await page.context().close()
   },
 
   'copy: when every path fails the text is selected and the page says so': async () => {
@@ -206,36 +220,39 @@ const checks = {
     }
   },
 
-  'chapters: all 11 render in the page language with literal asterisks, three diagrams, and exact section links': async () => {
-    const router = { zh: '/poteto-mode 如何选择 playbook', en: 'How /poteto-mode picks a playbook' }
-    const target = { zh: '同时并行多个项目', en: 'Run many projects in parallel' }
-    await Promise.all([['zh', 'zh-CN'], ['en', 'en']].map(async ([lang, htmlLang]) => {
-      const page = await open(`${FILE_URL}#chapters?lang=${lang}`)
-      const tabs = await page.locator('#chapterTabs [role=tab]').all()
-      assert.equal(tabs.length, 11)
-      const diagrams = []
-      for (const tab of tabs) {
-        await tab.click()
-        const name = `${lang} ${await tab.textContent()}`
-        assert.deepEqual([await page.getAttribute('#chapterContent', 'lang'), await page.getAttribute('#chapterText', 'lang')], [htmlLang, htmlLang], name)
-        const prose = await page.locator('#chapterText > :is(p, h3, h4, h5), #chapterText li').allInnerTexts()
-        assert.ok(prose.length > 10, name)
-        const chinese = prose.filter((text) => /[\u4e00-\u9fff]/.test(text)).length
-        assert.equal(chinese, lang === 'zh' ? prose.length : 0, name)
-        diagrams.push(...await page.locator('#chapterText .diagram svg').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))))
-      }
-      assert.equal(diagrams.length, 3)
-      assert.equal(diagrams[0], router[lang])
-      await page.click('#chapterTabs-09-make-it-yours')
-      const codes = await page.locator('#chapterContent code').allTextContents()
-      assert.ok(codes.includes('.cursor/rules/**') && codes.includes('.cursor/skills/**'))
-      await page.locator('#chapterContent a[data-anchor="run-many-projects-in-parallel"]').first().click()
-      assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.activeElement.textContent]), ['chapter-run-many-projects-in-parallel', target[lang]])
-      const top = await sectionTop(page, 'chapter-run-many-projects-in-parallel')
-      assert.ok(top >= 0 && top < 300, `anchor is at ${top}`)
-      assert.deepEqual(page.errors, [])
-      await page.context().close()
-    }))
+  'chapters: all 11 render in the page language with literal asterisks, three diagrams, and exact section links': async (t) => {
+    const server = await serve(t)
+    for (const url of [FILE_URL, server.url]) {
+      const router = { zh: '/poteto-mode 如何选择 playbook', en: 'How /poteto-mode picks a playbook' }
+      const target = { zh: '同时并行多个项目', en: 'Run many projects in parallel' }
+      await Promise.all([['zh', 'zh-CN'], ['en', 'en']].map(async ([lang, htmlLang]) => {
+        const page = await open(`${url}#chapters?lang=${lang}`)
+        const tabs = await page.locator('#chapterTabs [role=tab]').all()
+        assert.equal(tabs.length, 11)
+        const diagrams = []
+        for (const tab of tabs) {
+          await tab.click()
+          const name = `${lang} ${await tab.textContent()}`
+          assert.deepEqual([await page.getAttribute('#chapterContent', 'lang'), await page.getAttribute('#chapterText', 'lang')], [htmlLang, htmlLang], name)
+          const prose = await page.locator('#chapterText > :is(p, h3, h4, h5), #chapterText li').allInnerTexts()
+          assert.ok(prose.length > 10, name)
+          const chinese = prose.filter((text) => /[\u4e00-\u9fff]/.test(text)).length
+          assert.equal(chinese, lang === 'zh' ? prose.length : 0, name)
+          diagrams.push(...await page.locator('#chapterText .diagram svg').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))))
+        }
+        assert.equal(diagrams.length, 3)
+        assert.equal(diagrams[0], router[lang])
+        await page.click('#chapterTabs-09-make-it-yours')
+        const codes = await page.locator('#chapterContent code').allTextContents()
+        assert.ok(codes.includes('.cursor/rules/**') && codes.includes('.cursor/skills/**'))
+        await page.locator('#chapterContent a[data-anchor="run-many-projects-in-parallel"]').first().click()
+        assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.activeElement.textContent]), ['chapter-run-many-projects-in-parallel', target[lang]])
+        const top = await sectionTop(page, 'chapter-run-many-projects-in-parallel')
+        assert.ok(top >= 0 && top < 300, `anchor is at ${top}`)
+        assert.deepEqual(page.errors, [])
+        await page.context().close()
+      }))
+    }
   },
 
   'chapters: the original and the translation swap in place with the keyboard, and the page language resets them': async () => {
@@ -263,15 +280,14 @@ const checks = {
   },
 
   'layout: no page overflow and readable diagrams at every width, language, and mode': async (t) => {
-    const { server } = await serve(t)
+    const server = await serve(t)
     const jobs = [FILE_URL, server.url].flatMap((url) => ['zh', 'en'].map((lang) => ({ url, lang })))
     await Promise.all(jobs.map(async ({ url, lang }) => {
       const page = await open(`${url}#autonomy?lang=${lang}`)
-      if (url === server.url) await ready(page)
       await page.evaluate(() => { for (const el of document.querySelectorAll('details')) el.open = true })
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 })
-        const name = `${url === FILE_URL ? 'offline' : 'hosted'}-${lang}-${width}`
+        const name = `${url === FILE_URL ? 'offline' : 'loopback'}-${lang}-${width}`
         assert.ok(await overflow(page) <= 0, `${name} overflows by ${await overflow(page)}`)
         for (const tab of await page.locator('#chapterTabs [role=tab]').all()) {
           await tab.click()
@@ -287,11 +303,7 @@ const checks = {
           }
         }))
         assert.ok(text.length > 20)
-        for (const { label, size, inside } of text) assert.ok(inside && size >= 11, `${name} ${label}: ${size}px, inside=${inside}`)
-        if (url === server.url) {
-          const select = await page.evaluate(() => { const el = document.getElementById('targetSelect'); return { right: el.getBoundingClientRect().right, title: el.title, name: el.selectedOptions[0].textContent } })
-          assert.ok(select.right <= width && select.title.endsWith(LONG_NAME) && select.name.endsWith(LONG_NAME))
-        }
+        for (const { label, size, inside } of text) assert.ok(inside && size >= (width <= 893 ? 15 : 11), `${name} ${label}: ${size}px, inside=${inside}`)
         if (outDir) await page.screenshot({ path: join(outDir, `${name}.png`), fullPage: true })
       }
       await page.context().close()
@@ -299,11 +311,10 @@ const checks = {
   },
 
   'desktop 1280x800: the sidebar footer, first screen, scenes, and catalog show what they promise': async (t) => {
-    const { server } = await serve(t)
+    const server = await serve(t)
     await Promise.all([FILE_URL, server.url].flatMap((url) => ['zh', 'en'].map(async (lang) => {
-      const name = `${url === FILE_URL ? 'offline' : 'hosted'} ${lang}`
+      const name = `${url === FILE_URL ? 'offline' : 'loopback'} ${lang}`
       const page = await open(`${url}#autonomy?lang=${lang}`, { width: 1280, height: 800 })
-      if (url === server.url) await ready(page)
       const inView = (selector) => page.locator(selector).evaluateAll((els) => els.filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight }).length)
       await page.evaluate(() => scrollTo(0, 0))
       await settled(page)
@@ -321,7 +332,7 @@ const checks = {
       assert.equal(await inView('#langBtn, #themeSeg button'), 4, `${name}: sidebar footer after scrolling the chapters`)
       await page.click('#nav-workflows')
       const [titles, copies] = [await inView('.scene-card h3'), await inView('#sceneGrid [data-act=copy]')]
-      if (url === FILE_URL) assert.ok(titles === 6 && copies >= 4, `${name}: ${titles} scene titles, ${copies} copy buttons`)
+      assert.ok(titles === 6 && copies >= 4, `${name}: ${titles} scene titles, ${copies} copy buttons`)
       await page.click('#nav-catalog')
       assert.ok(await inView('.entry') >= 15, `${name}: ${await inView('.entry')} entries`)
       const rows = await page.locator('#catalog .toolbar > *').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2 }))
@@ -363,74 +374,75 @@ const checks = {
     await page.context().close()
   })),
 
-  'narrow: the target bar is one row, the first copy button is on screen, and mistakes stack without sideways scrolling': async (t) => {
-    const { server } = await serve(t)
-    await Promise.all([320, 375].flatMap((width) => ['zh', 'en'].map(async (lang) => {
-      const name = `${width} ${lang}`
-      const page = await open(`${server.url}#autonomy?lang=${lang}`, { width, height: 800 })
-      await ready(page)
-      await page.click('#nav-prompts')
-      const at = await page.evaluate(() => {
-        const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON()
-        const refresh = document.getElementById('refreshTargetsBtn')
-        return { bar: box('.host-bar'), title: box('#prompts h2'), copy: box('#promptGrid [data-act=copy]'), select: box('#targetSelect'), label: refresh.getAttribute('aria-label'), text: refresh.innerText.trim(), side: refresh.getBoundingClientRect().width }
-      })
-      assert.ok(at.bar.height < 60 && at.side < 50 && at.select.width >= 110, `${name}: ${JSON.stringify(at)}`)
-      assert.deepEqual([at.label, at.text], [lang === 'zh' ? '刷新目标' : 'Refresh targets', ''], name)
-      assert.ok(at.title.top >= at.bar.bottom, `${name}: the title is covered`)
-      if (width === 375) assert.ok(at.copy.bottom <= 800, `${name}: copy ends at ${at.copy.bottom}`)
-      await page.evaluate(() => { document.getElementById('pitfalls').open = true })
-      const cells = await page.locator('.pitfall-table tbody tr').evaluateAll((rows, w) => rows.map((row) => {
-        const boxes = [...row.children].map((cell) => cell.getBoundingClientRect())
-        return boxes.length === 3 && boxes.every((r, i) => r.left >= 0 && r.right <= w && (i === 0 || r.top >= boxes[i - 1].bottom - 1)) && [...row.children].every((cell) => getComputedStyle(cell, '::before').content.includes(cell.dataset.label))
-      }), width)
-      assert.deepEqual(cells, Array(5).fill(true), name)
-      assert.equal(await page.locator('.pitfall-table').evaluateAll((els) => els.filter((el) => el.parentElement.scrollWidth > el.parentElement.clientWidth).length), 0, name)
-      assert.equal(await page.locator('.swipe-hint').filter({ visible: true }).count(), 3, name)
-      await page.context().close()
-    })))
+  'narrow: the first copy button is on screen, and mistakes stack without sideways scrolling': async (t) => {
+    const server = await serve(t)
+    for (const url of [FILE_URL, server.url]) {
+      await Promise.all([320, 375].flatMap((width) => ['zh', 'en'].map(async (lang) => {
+        const name = `${width} ${lang}`
+        const page = await open(`${url}#autonomy?lang=${lang}`, { width, height: 800 })
+        await page.click('#nav-prompts')
+        const at = await page.evaluate(() => {
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON()
+          return { bar: box('#side'), title: box('#prompts h2'), copy: box('#promptGrid [data-act=copy]') }
+        })
+        assert.ok(at.title.top >= at.bar.bottom, `${name}: the title is covered`)
+        if (width === 375) assert.ok(at.copy.height >= 44 && at.copy.bottom <= 800, `${name}: copy ends at ${at.copy.bottom}`)
+        await page.evaluate(() => { document.getElementById('pitfalls').open = true })
+        const cells = await page.locator('.pitfall-table tbody tr').evaluateAll((rows, w) => rows.map((row) => {
+          const boxes = [...row.children].map((cell) => cell.getBoundingClientRect())
+          return boxes.length === 3 && boxes.every((r, i) => r.left >= 0 && r.right <= w && (i === 0 || r.top >= boxes[i - 1].bottom - 1)) && [...row.children].every((cell) => getComputedStyle(cell, '::before').content.includes(cell.dataset.label))
+        }), width)
+        assert.deepEqual(cells, Array(5).fill(true), name)
+        assert.equal(await page.locator('.pitfall-table').evaluateAll((els) => els.filter((el) => el.parentElement.scrollWidth > el.parentElement.clientWidth).length), 0, name)
+        assert.equal(await page.locator('.swipe-hint').filter({ visible: true }).count(), 3, name)
+        await page.context().close()
+      })))
+    }
   },
 
   'touch: tapping to the workbench shows the first copy button, and every category stays in reach': async (t) => {
-    const { server } = await serve(t)
-    await Promise.all(['zh', 'en'].flatMap((lang) => ['light', 'dark'].flatMap((colorScheme) => [false, true].map(async (isMobile) => {
-      const name = `${lang} ${colorScheme} isMobile=${isMobile}`
-      const page = await open(`${server.url}#autonomy?lang=${lang}`, { width: 375, height: 800, colorScheme, hasTouch: true, isMobile })
-      await ready(page)
-      await page.tap('#nav-prompts')
-      await settled(page)
-      const at = await page.evaluate(() => {
-        const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON()
-        return { coarse: matchMedia('(pointer: coarse)').matches, bar: box('.host-bar'), title: box('#prompts h2'), copy: box('#promptGrid [data-act=copy]'), tabs: [...document.querySelectorAll('#promptTabs button')].map((el) => el.getBoundingClientRect().height) }
-      })
-      assert.ok(at.coarse, name)
-      assert.ok(at.title.top >= at.bar.bottom, `${name}: the title is covered`)
-      assert.ok(at.copy.top >= at.bar.bottom && at.copy.bottom <= 800, `${name}: copy ends at ${at.copy.bottom}`)
-      assert.ok(Math.min(at.copy.height, ...at.tabs) >= 44, `${name}: ${JSON.stringify(at)}`)
-      assert.equal(await overflow(page), 0, name)
-      const assertSelected = async (id) => {
-        const tab = await page.locator('#promptTabs [aria-selected=true]').evaluate((el) => {
-          const { left, right } = el.getBoundingClientRect()
-          return { id: el.id, left, right }
+    const server = await serve(t)
+    for (const url of [FILE_URL, server.url]) {
+      await Promise.all(['zh', 'en'].flatMap((lang) => ['light', 'dark'].flatMap((colorScheme) => [false, true].map(async (isMobile) => {
+        const name = `${lang} ${colorScheme} isMobile=${isMobile}`
+        const page = await open(`${url}#autonomy?lang=${lang}`, { width: 375, height: 800, colorScheme, hasTouch: true, isMobile })
+        await page.tap('#nav-prompts')
+        await settled(page)
+        const at = await page.evaluate(() => {
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON()
+          return { coarse: matchMedia('(pointer: coarse)').matches, bar: box('#side'), title: box('#prompts h2'), copy: box('#promptGrid [data-act=copy]'), tabs: [...document.querySelectorAll('#promptTabs button')].map((el) => el.getBoundingClientRect().height) }
         })
-        assert.ok(tab.id === id && tab.left >= 0 && tab.right <= 375, `${name} ${id}: ${JSON.stringify(tab)}`)
-      }
-      for (const id of await page.locator('#promptTabs button').evaluateAll((els) => els.map((el) => el.id))) {
-        await page.tap(`#${id}`)
-        await assertSelected(id)
-      }
-      await page.locator('[data-find-prompt]').first().tap()
-      await assertSelected('promptTabs-all')
-      assert.equal(await overflow(page), 0, name)
-      await page.context().close()
-    }))))
+        assert.ok(at.coarse, name)
+        assert.ok(at.title.top >= at.bar.bottom, `${name}: the title is covered`)
+        assert.ok(at.copy.top >= at.bar.bottom && at.copy.bottom <= 800, `${name}: copy ends at ${at.copy.bottom}`)
+        const sizes = await page.locator('.diagram-gist, .swipe-hint').evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)))
+        assert.equal(sizes.length, 6, name)
+        assert.ok(Math.min(...sizes) >= 15, name)
+        assert.ok(Math.min(at.copy.height, ...at.tabs) >= 44, `${name}: ${JSON.stringify(at)}`)
+        assert.equal(await overflow(page), 0, name)
+        const assertSelected = async (id) => {
+          const tab = await page.locator('#promptTabs [aria-selected=true]').evaluate((el) => {
+            const { left, right } = el.getBoundingClientRect()
+            return { id: el.id, left, right }
+          })
+          assert.ok(tab.id === id && tab.left >= 0 && tab.right <= 375, `${name} ${id}: ${JSON.stringify(tab)}`)
+        }
+        for (const id of await page.locator('#promptTabs button').evaluateAll((els) => els.map((el) => el.id))) {
+          await page.tap(`#${id}`)
+          await assertSelected(id)
+        }
+        await page.locator('[data-find-prompt]').first().tap()
+        await assertSelected('promptTabs-all')
+        assert.equal(await overflow(page), 0, name)
+        await page.context().close()
+      }))))
+    }
   },
 
   'contrast: every visible text reaches 4.5:1 in both themes': async (t) => {
-    const { server } = await serve(t)
+    const server = await serve(t)
     for (const colorScheme of ['light', 'dark']) {
       const page = await open(`${server.url}#autonomy?lang=zh`, { colorScheme })
-      await ready(page)
       await page.click('#chapterTabs-02-poteto-mode')
       await page.locator('[data-gate]').first().check()
       const low = await page.evaluate(() => {
@@ -464,123 +476,9 @@ const checks = {
     await page.context().close()
   },
 
-  'hosted: same-origin requests only, and every prompt is delivered to the chosen target': async (t) => {
-    const { server, dispatches } = await serve(t)
-    const page = await open(`${server.url}#prompts?lang=en`)
-    await ready(page)
-    await assertInView(page, 'prompts')
-    const cards = await page.locator('.prompt-card').all()
-    assert.equal(cards.length, 23)
-    const templates = BUILTIN_PROMPTS.map((p) => p.en.template)
-    for (const [target, act, expected] of [
-      ['terminal::t1', 'fill', { mode: 'fill-terminal', targetId: 't1' }],
-      ['chat::orca_session_id:c1', 'send', { mode: 'send-chat', targetId: 'orca_session_id:c1' }],
-      ['agent::codex', 'launch', { mode: 'launch-agent', agent: 'codex' }],
-    ]) {
-      await page.selectOption('#targetSelect', target)
-      dispatches.length = 0
-      for (const [i, card] of cards.entries()) {
-        await card.locator(`[data-act=${act}]`).click()
-        while (dispatches.length <= i) await page.waitForTimeout(2)
-      }
-      assert.deepEqual(dispatches, templates.map((text) => ({ ...expected, text })))
-    }
-    assert.ok(page.requests.every((url) => url.startsWith(server.url)), page.requests.join('\n'))
-    assert.deepEqual(page.errors, [])
-    await page.context().close()
-  },
-
-  'hosted: a failed refresh removes targets and sending, and retry brings them back': async (t) => {
-    let fail = false
-    const { server } = await serve(t, { onTargets: async () => (fail ? { ok: false, message: 'Orca is gone' } : { ok: true, terminals: [{ id: 't1', title: 'Codex' }] }) })
-    const page = await open(`${server.url}#autonomy?lang=en`)
-    await ready(page)
-    assert.ok(await page.locator('[data-act=send]').count() > 30)
-    fail = true
-    await page.focus('#refreshTargetsBtn')
-    await page.keyboard.press('Enter')
-    await page.waitForSelector('#hostBar .pill.danger')
-    assert.equal(await page.locator('[data-act=send], [data-act=fill], [data-act=save], #targetSelect').count(), 0)
-    assert.match(await page.innerText('#hostBar'), /Orca is gone/)
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'refreshTargetsBtn')
-    fail = false
-    await page.keyboard.press('Enter')
-    await ready(page)
-    assert.ok(await page.locator('[data-act=send]').count() > 30)
-    await page.context().close()
-  },
-
-  'hosted: when every real target source fails the page shows an error with Retry, and an empty Orca stays connected': async (t) => {
-    const savedCli = process.env.ORCA_CLI_COMMAND
-    process.env.ORCA_CLI_COMMAND = join(tmpdir(), 'pstack-missing-orca.exe')
-    t.after(() => { if (savedCli === undefined) delete process.env.ORCA_CLI_COMMAND; else process.env.ORCA_CLI_COMMAND = savedCli })
-    let terminals = [{ id: 't1', title: 'Codex' }]
-    let down = false
-    const orca = {
-      log: () => {},
-      host: { call: async (method) => {
-        if (down) throw new Error(`${method} is down`)
-        return method === 'workspace.readContext' ? { displayName: 'demo', terminals } : { agents: [] }
-      } },
-    }
-    const { server } = await serve(t, { onTargets: () => collectTargets(orca, () => detectAgents(orca)) })
-    const page = await open(`${server.url}#autonomy?lang=en`)
-    await page.waitForSelector('#targetSelect')
-    down = true
-    await page.click('#refreshTargetsBtn')
-    await page.waitForSelector('#hostBar .pill.danger', { timeout: 10000 })
-    assert.equal(await page.locator('#targetSelect, [data-act=send], [data-act=fill], [data-act=save]').count(), 0)
-    assert.match(await page.innerText('#hostBar'), /workspace\.readContext is down/)
-    assert.equal((await page.innerText('#refreshTargetsBtn')).trim(), 'Retry')
-    down = false
-    terminals = []
-    await page.click('#refreshTargetsBtn')
-    await ready(page)
-    assert.match(await page.innerText('#hostBar'), /No active terminal or chat/)
-    assert.equal((await page.innerText('#refreshTargetsBtn')).trim(), 'Refresh targets')
-    await page.context().close()
-  },
-
-  'hosted: a late Chinese response does not replace the English page': async (t) => {
-    let release
-    const held = new Promise((done) => { release = done })
-    const { server } = await serve(t, { onPrompts: async ({ lang }) => {
-      if (lang === 'zh') await held
-      return { ok: true, items: [{ ...BUILTIN_PROMPTS[0], ...BUILTIN_PROMPTS[0][lang], title: `Title-${lang}` }] }
-    } })
-    const page = await open(`${server.url}#autonomy?lang=en`)
-    await ready(page)
-    await page.click('#langBtn')
-    await page.click('#langBtn')
-    await page.waitForSelector('text=Title-en')
-    const late = page.waitForResponse((res) => res.url().endsWith('lang=zh'))
-    release()
-    await (await late).finished()
-    await page.waitForTimeout(50)
-    assert.equal(await page.textContent('.prompt-card h3'), 'Title-en')
-    assert.equal(await page.getAttribute('html', 'lang'), 'en')
-    await page.context().close()
-  },
-
-  'hosted: the target bar stays on screen and never covers a section title': async (t) => {
-    const { server } = await serve(t)
-    for (const width of [320, 375, 768, 1200]) {
-      const page = await open(`${server.url}#autonomy?lang=zh`, { width })
-      await ready(page)
-      for (const id of ['workflows', 'diagrams', 'prompts', 'catalog', 'chapters']) {
-        await page.goto(`${server.url}#${id}`)
-        const { bar, title } = await page.evaluate((s) => ({ bar: document.querySelector('.host-bar').getBoundingClientRect(), title: document.querySelector(`#${s} h2`).getBoundingClientRect() }), id)
-        assert.ok(bar.top >= 0 && bar.bottom <= title.top && title.bottom < 900, `${width} ${id}: bar ${bar.top}-${bar.bottom}, title ${title.top}`)
-        const covered = await page.evaluate(() => { const r = document.querySelector('.host-bar').getBoundingClientRect(); return !document.elementFromPoint(r.left + 20, r.top + 12).closest('.host-bar') })
-        assert.equal(covered, false, `${width} ${id}: the header covers the bar`)
-      }
-      await page.context().close()
-    }
-  },
 
   'navigation: clicking a section marks that section as current, at once and after a small scroll': async (t) => {
-    const { server } = await serve(t)
-    const wrapped = await serve(t, { onTargets: async () => ({ ok: true, workspace: { displayName: 'feature/poteto-worker-102aadc43dd5' }, terminals: [{ id: 't1', title: LONG_NAME }] }) })
+    const server = await serve(t)
     const viewports = [
       { width: 320, height: 800 },
       { width: 375, height: 800 },
@@ -590,10 +488,9 @@ const checks = {
     ]
     const visit = async (url, options) => {
       const page = await open(`${url}#autonomy?lang=en`, options)
-      if (url !== FILE_URL) await ready(page)
       const current = () => page.locator('#nav [aria-current]').evaluateAll((links) => links.map((el) => el.id))
       for (const id of ['workflows', 'diagrams', 'prompts', 'catalog', 'chapters', 'prompts', 'autonomy']) {
-        const name = `${url === FILE_URL ? 'offline' : 'hosted'} ${JSON.stringify(options)} ${id}`
+        const name = `${url === FILE_URL ? 'offline' : 'loopback'} ${JSON.stringify(options)} ${id}`
         await page.click(`#nav-${id}`)
         assert.deepEqual(await current(), [`nav-${id}`], name)
         await settled(page)
@@ -612,21 +509,17 @@ const checks = {
       }
       await page.context().close()
     }
-    await Promise.all([FILE_URL, server.url, wrapped.server.url].map(async (url) => {
+    await Promise.all([FILE_URL, server.url].map(async (url) => {
       for (const options of viewports) await visit(url, options)
     }))
   },
 
-  'navigation: a section opened by URL keeps its gap below the target bar when the bar grows': async (t) => {
-    const { server } = await serve(t, { onTargets: async () => {
-      await new Promise((done) => { setTimeout(done, 100) })
-      return { ok: true, workspace: { displayName: 'feature/poteto-worker-102aadc43dd5' }, terminals: [{ id: 't1', title: LONG_NAME }] }
-    } })
+  'navigation: a section opened by URL keeps its gap below the pinned navigation': async (t) => {
+    const server = await serve(t)
     await Promise.all([320, 375, 1200].flatMap((width) => ['zh', 'en'].map(async (lang) => {
       const page = await open(`${server.url}#prompts?lang=${lang}`, { width, height: 800 })
-      await ready(page)
       await settled(page)
-      const gap = await page.evaluate(() => document.getElementById('prompts').getBoundingClientRect().top - document.querySelector('.host-bar').getBoundingClientRect().bottom)
+      const gap = await page.evaluate(() => document.getElementById('prompts').getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pinned')))
       assert.ok(Math.abs(gap - 16) <= 2, `${width} ${lang}: gap is ${gap}`)
       assert.equal(await page.getAttribute('#nav-prompts', 'aria-current'), 'location')
       await page.context().close()
@@ -634,9 +527,8 @@ const checks = {
   },
 
   'navigation: goto lands on its section, also when the URL is unchanged': async (t) => {
-    const { server } = await serve(t)
+    const server = await serve(t)
     const page = await open(`${server.url}#prompts?lang=zh`)
-    await ready(page)
     await assertInView(page, 'prompts')
     for (const hash of ['#autonomy?lang=en', '#catalog?lang=en', '#catalog?lang=en', '#prompts?lang=en', '#diagrams']) {
       await page.evaluate(() => scrollTo(0, 3))
@@ -669,4 +561,5 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 }))
 console.log(`${total - failed}/${total} passed in Chromium ${browser.version()}, ${((Date.now() - started) / 1000).toFixed(1)}s`)
 await browser.close()
+assert.deepEqual(unexpectedRequests, [])
 process.exit(failed ? 1 : 0)

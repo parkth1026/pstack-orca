@@ -1,125 +1,17 @@
-import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const DEFAULT_GUIDE_DIR = join(REPO_ROOT, 'guide')
-const MAX_BODY_BYTES = 64 * 1024
-const HOST_SLOT_OPEN = '<script type="application/json" id="pstack-host-config">'
-export const HOST_CONFIG_SLOT = `${HOST_SLOT_OPEN}null</script>`
+const GUIDE = new URL('../guide/index.html', import.meta.url)
 
-export function hasOneHostSlot(html) {
-  return html.split(HOST_CONFIG_SLOT).length === 2 && html.split('id="pstack-host-config"').length === 2
-}
-
-function sendJson(res, status, payload) {
-  const body = JSON.stringify(payload)
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-  })
-  res.end(body)
-}
-
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = []
-    let total = 0
-    req.on('data', (chunk) => {
-      total += chunk.length
-      if (total > MAX_BODY_BYTES) {
-        reject(Object.assign(new Error('Request body too large'), { status: 413 }))
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => {
-      if (chunks.length === 0) return resolve({})
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
-      } catch {
-        reject(Object.assign(new Error('Invalid JSON body'), { status: 400 }))
-      }
-    })
-    req.on('error', reject)
-  })
-}
-
-export async function startGuideServer({
-  guideDir = DEFAULT_GUIDE_DIR,
-  onTargets = async () => ({ ok: true, workspace: null, terminals: [], chats: [], agents: [] }),
-  onPrompts = async () => ({ ok: false, code: 'unavailable', message: 'Prompts handler unavailable' }),
-  onDispatch = async () => ({ ok: false, code: 'unavailable', message: 'Dispatch handler unavailable' }),
-} = {}) {
-  const token = randomBytes(24).toString('hex')
-  let port = 0
-
-  const server = createServer(async (req, res) => {
-    try {
-      const url = new URL(req.url || '/', `http://127.0.0.1:${port || 80}`)
-      const path = url.pathname
-
-      // The page embeds the API token, so a DNS-rebound hostname must not be able to read it.
-      if (req.headers.host !== `127.0.0.1:${port}`) {
-        return sendJson(res, 403, { ok: false, code: 'forbidden', message: 'Unexpected Host header' })
-      }
-
-      if (path.startsWith('/api/')) {
-        const origin = req.headers.origin
-        const expectedOrigin = `http://127.0.0.1:${port}`
-        if (req.headers['x-pstack-token'] !== token || (origin && origin !== expectedOrigin)) {
-          return sendJson(res, 403, { ok: false, code: 'forbidden', message: 'Invalid local guide token' })
-        }
-        if (path === '/api/targets' && req.method === 'GET') {
-          return sendJson(res, 200, await onTargets())
-        }
-        if (path === '/api/prompts' && req.method === 'GET') {
-          const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'zh'
-          return sendJson(res, 200, await onPrompts({ action: 'list', lang }))
-        }
-        if (path === '/api/prompts' && req.method === 'POST') {
-          const body = await readJsonBody(req)
-          return sendJson(res, 200, await onPrompts(body))
-        }
-        if (path === '/api/dispatch' && req.method === 'POST') {
-          const body = await readJsonBody(req)
-          return sendJson(res, 200, await onDispatch(body))
-        }
-        return sendJson(res, 404, { ok: false, code: 'not_found', message: 'Unknown API route' })
-      }
-
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        res.writeHead(405)
-        res.end()
-        return
-      }
-
-      if (path === '/' || path === '/index.html') {
-        const htmlPath = join(guideDir, 'index.html')
-        if (!existsSync(htmlPath)) {
-          res.writeHead(404)
-          res.end('Guide index.html not found')
-          return
-        }
-        const raw = readFileSync(htmlPath, 'utf8')
-        if (!hasOneHostSlot(raw)) throw new Error('Guide index.html must contain exactly one host config slot. Rebuild it with scripts/build-tree.mjs.')
-        const injected = raw.replace(HOST_CONFIG_SLOT, () => `${HOST_SLOT_OPEN}${JSON.stringify({ token })}</script>`)
-        res.writeHead(200, {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-store',
-        })
-        res.end(req.method === 'HEAD' ? undefined : injected)
-        return
-      }
-
-      res.writeHead(404)
-      res.end('Not found')
-    } catch (err) {
-      sendJson(res, err?.status || 500, { ok: false, code: 'io_error', message: err?.message || String(err) })
-    }
+export async function startGuideServer() {
+  const html = readFileSync(GUIDE)
+  const server = createServer((req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    if (req.headers.host !== authority) return res.writeHead(403).end()
+    if (req.url !== '/' && req.url !== '/index.html') return res.writeHead(404).end()
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': html.length })
+    res.end(req.method === 'HEAD' ? undefined : html)
   })
 
   await new Promise((resolve, reject) => {
@@ -130,14 +22,11 @@ export async function startGuideServer({
     })
   })
 
-  const addr = server.address()
-  port = typeof addr === 'object' && addr ? addr.port : 0
-  const baseUrl = `http://127.0.0.1:${port}`
-
+  const { port } = server.address()
+  const authority = `127.0.0.1:${port}`
   return {
     port,
-    token,
-    url: `${baseUrl}/`,
+    url: `http://${authority}/`,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   }
 }

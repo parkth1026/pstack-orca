@@ -19,7 +19,6 @@
   --serif: Georgia, "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
   --mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
   --pinned: 0px;
-  --host-bar: 0px;
   accent-color: var(--accent);
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -49,10 +48,10 @@
   }
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: calc(var(--pinned) + var(--host-bar) + 16px); }
+html { scroll-padding-top: calc(var(--pinned) + 16px); }
 body { display: grid; grid-template-columns: 232px minmax(0, 1fr); margin: 0; color: var(--text); background: var(--bg); font: 14px/1.65 var(--sans); overflow-wrap: anywhere; }
-button, input, select { font: inherit; color: inherit; }
-button, label, summary, select { cursor: pointer; }
+button, input { font: inherit; color: inherit; }
+button, label, summary { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 a { color: var(--accent-text); text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
@@ -91,10 +90,6 @@ main > section:first-of-type { margin-top: 0; }
 .hero .lead { max-width: 88ch; }
 .lead { max-width: 76ch; text-wrap: pretty; color: var(--text-2); }
 
-#hostBar { position: sticky; top: var(--pinned); z-index: 3; }
-.host-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 18px; padding: 9px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; box-shadow: var(--shadow); }
-.host-bar select { flex: 1 1 110px; min-width: 0; max-width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); text-overflow: ellipsis; }
-.host-bar p { flex: 1 1 200px; min-width: 0; font-size: 13px; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); transition: box-shadow .15s; }
 .btn:hover { box-shadow: 0 0 0 2px var(--border-2); }
@@ -106,7 +101,6 @@ main > section:first-of-type { margin-top: 0; }
 .pill.accent { background: var(--accent-soft); color: var(--accent-text); }
 .pill.ok { background: var(--ok-soft); color: var(--ok); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
-.pill.danger { background: var(--danger-soft); color: var(--danger); }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .mark { width: 48px; height: 48px; flex: none; border-radius: 11px; background: var(--accent-soft); color: var(--accent-text); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mark text { fill: currentColor; stroke: none; font: 700 12px var(--mono); text-anchor: middle; }
@@ -123,7 +117,6 @@ main > section:first-of-type { margin-top: 0; }
 .callout { padding: 11px 14px; border-radius: 10px; background: var(--accent-soft); }
 blockquote.callout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; }
 .callout cite { font-style: normal; font-size: 12px; color: var(--text-2); }
-.callout.danger { background: var(--danger-soft); color: var(--danger); }
 
 .snippet { display: grid; gap: 9px; min-width: 0; margin-top: auto; }
 .code-snippet { max-width: 100%; overflow-x: auto; padding: 10px 13px; background: var(--surface-2); border-radius: 10px; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; }
@@ -247,6 +240,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 }
 @media (max-width: 893px) {
   .swipe-hint { display: flex; }
+  .diagram-gist, .swipe-hint { font-size: 15px; }
+  .diagram svg { min-width: 1080px; }
 }
 @media (max-width: 680px) {
   h1 { font-size: 24px; }
@@ -255,13 +250,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   .grid, .gates { grid-template-columns: minmax(0, 1fr); }
   .scene-head p { grid-column: 1 / -1; }
   .scene-head .mark { grid-row: auto; }
-  .wide-only { display: none; }
   .toolbar.inline .search { flex: 1 1 100%; }
-  .host-bar.has-target { flex-wrap: nowrap; gap: 8px; padding: 7px 9px; }
-  .has-target [role="status"] { flex: 0 1 auto; min-width: 0; max-width: 40%; }
-  .has-target .host-label { position: absolute; clip-path: inset(50%); }
-  .has-target .pill { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .has-target .pill .icon { margin-right: 5px; vertical-align: -2px; }
   .pitfall-table, .pitfall-table tbody, .pitfall-table tr, .pitfall-table td { display: block; width: auto; }
   .pitfall-table thead { display: none; }
   .pitfall-table tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
@@ -278,8 +267,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   .brand .glyph { display: none; }
   .theme-seg button { min-width: 28px; }
 }
-@media (pointer: coarse) {
-  .btn, .chip, .tabs button, .theme-seg button, .host-bar select { min-height: 44px; }
+@media (pointer: coarse), (max-width: 680px) {
+  .btn, .chip, .tabs button, .theme-seg button { min-height: 44px; }
 }
 @media (max-width: 680px) and (pointer: coarse) {
   #promptTabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -302,13 +291,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zm0 0V20"/></symbol>
-<symbol id="i-loop" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15m0 5v-5h-5"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500 10 17l9-10"/></symbol>
-<symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
-<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="scene-01" viewBox="0 0 48 48"><path d="M7 17h10M17 17c7 0 6-10 14-10M17 17h14M17 17c7 0 6 10 14 10"/><circle class="mark-fill" cx="8" cy="17" r="2.5"/><path d="m36 4 5 3-5 3zM36 14l5 3-5 3zM36 24l5 3-5 3z" class="mark-fill"/></symbol>
 <symbol id="scene-02" viewBox="0 0 48 48"><path d="M8 8h13M8 14h8M8 20h8M8 26h11"/><circle cx="28" cy="15" r="8"/><path d="m34 21 6 6"/><circle class="mark-fill" cx="28" cy="15" r="2.5"/></symbol>
 <symbol id="scene-03" viewBox="0 0 48 48"><rect x="6" y="5" width="10" height="10" rx="2"/><rect x="6" y="19" width="10" height="10" rx="5"/><path d="M16 10h5v14h-5M21 17h7"/><path class="mark-fill" d="m35 9 8 8-8 8-8-8z"/></symbol>
@@ -316,7 +301,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 <symbol id="scene-05" viewBox="0 0 48 48"><path class="mark-fill" d="M27 24A10.5 10.5 0 1 1 20 5a8.5 8.5 0 0 0 7 19z"/><path d="M32 6v6M29 9h6M39 15v4M37 17h4M33 27h8"/></symbol>
 <symbol id="scene-06" viewBox="0 0 48 48"><path d="M33 9A12 11 0 0 0 13 13M15 25a12 11 0 0 0 20-4M33 3v6h-6M15 31v-6h6"/><path class="mark-fill" d="M20 13h8v2h-8zM20 18h8v2h-8z"/></symbol>
 <symbol id="i-swipe" viewBox="0 0 24 24"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></symbol>
-<symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></symbol>
 </svg>
 
 <aside class="side" id="side">
@@ -332,7 +316,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 </aside>
 
 <main>
-  <div id="hostBar"></div>
 
   <section id="autonomy" aria-labelledby="autonomyTitle">
     <header class="hero">
@@ -371,7 +354,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       <div class="tabs" role="tablist" id="promptTabs"></div>
       <p class="muted" id="promptCount" role="status"></p>
     </div>
-    <div id="promptNotice"></div>
     <div class="grid" id="promptGrid" role="tabpanel" tabindex="0"></div>
   </section>
 
@@ -895,7 +877,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
    ],
    "markdown": "# Verify the result and open a PR\n\n\"It compiles\" is not evidence. The [Prove It Works principle](../../skills/principle-prove-it-works/SKILL.md) makes the agent check the real artifact before it reports success, and your job is to make \"the real artifact\" checkable. This page covers stating a finish condition, vetting a measured number, generating a verification skill for your app, formally verifying a property tests rarely reach, opening the PR, and driving it to merged.\n\nVerification is the slowest step in most agent work, because it's the step that usually waits on a human. Make the agent able to do it, and you stop being the bottleneck. Skip it, and running more agents only gets you more unchecked work to review.\n\n![A prototype plane flies a real test course while she times it with a stopwatch and robots film and checklist the run; the terminal reads verify: pass, evidence: captured.](./images/verification.jpg)\n\n## State the finish condition up front\n\nPut what done means in the first prompt, in whatever words fit:\n\n```text\n/poteto-mode add json output to this command. text output stays byte-identical, the json parses, both run against the sample project. show me the evidence.\n```\n\nNow the agent has three checks it can run, not a mood to satisfy. When the reply comes back, it should carry the exact commands and outputs. If a check couldn't run, a good reply says \"inconclusive\". A confident reply without evidence is a warning sign.\n\nMatch the check to the change:\n\n- A CLI change runs the real command.\n- A UI change walks the changed flow in the running app. When it must match a reference pixel for pixel, the [Visual parity playbook](../../skills/poteto-mode/playbooks/visual-parity.md) diffs screenshots against a frozen baseline instead of judging by eye.\n- A parser or migration replays a saved input.\n- A perf change compares before and after profiles.\n- A storage change reads back the written value.\n\nAsk for the proof as an artifact you can inspect yourself: the failing test and then the passing one, a before-and-after video, the trace, the screenshot. If the fix already merged, ask for the same check again on main. An artifact beats a plausible explanation, because you can challenge it without replaying the whole run.\n\nFor a small diff you don't fully trust, [`/blast-radius`](../../skills/blast-radius/SKILL.md) finds what it could break elsewhere. It finds the one fact that makes the change safe and proves that fact by running code, not by arguing for it.\n\n## Vet a measured number with `/benchmark-checklist`\n\nA before-and-after number is the easiest evidence to get wrong by accident. A warm cache, a debug build on one side, or work that never ran inside the timed region can each produce a convincing speedup. Before you report or act on a number, type:\n\n```text\n/benchmark-checklist vet the export speedup before it goes in the pr\n```\n\n[`/benchmark-checklist`](../../skills/benchmark-checklist/SKILL.md) asks seven questions and wants evidence from a run for each:\n\n1. What limits the number, and why isn't it double?\n2. Did every side run tuned the way production runs?\n3. Does the result break a physical limit, like disk bandwidth or core count?\n4. Did anything error or return wrong output?\n5. Does it reproduce over alternating runs, with a median and a range?\n6. Does it matter end to end, on the path a user waits on?\n7. Did the work actually happen inside the timed region?\n\nThe verdict comes back as faster, slower, no measurable difference, or inconclusive, with the run count, range, and limiter. It says inconclusive when it can't name the limiter or a side ran untuned. `/poteto-mode` already runs the checklist inside the Perf issue and Hillclimb playbooks, so you type it yourself when you measured something outside them, or when someone else's number looks too good. It's the working form of the [Explain the Number principle](../../skills/principle-explain-the-number/SKILL.md).\n\n## Create a project verification skill\n\nThe UI bullet above hides a real requirement. The agent needs a scripted way to drive your app. If your project has one, great. If not, run:\n\n```text\n/create-verification-skill\n```\n\n[`/create-verification-skill`](../../skills/create-verification-skill/SKILL.md) interviews the repository, not you. It works out what a user touches, how the app launches locally, what can drive it (an existing harness first, otherwise browser and CDP, a PTY, or plain HTTP), what evidence proves behavior, and whether two instances can run side by side. It asks you only what the code can't answer.\n\nIt writes `.cursor/skills/verify-\u003capp>/`, agent-facing instructions with exact Launch, Doctor, Drive, Evidence, and Cleanup sections, a Helpers section for any script it ships, plus a feature map under `features/` that indexes what the app does and what result proves each feature works. The skill ships a [worked feature-map example](../../skills/create-verification-skill/references/feature-map-example/) with a README index and one file per feature using the four required H2s. Before handing it over, the generator proves the skill once end to end: launch, doctor check, drive one feature, capture evidence, clean up, then confirm the evidence survived the cleanup. If that proof fails, don't use the output.\n\nFrom then on, \"verify it in the app\" is a step any agent can execute, in this repo, with no setup conversation. Name it in the prompt when you want the proof in a specific form:\n\n```text\n/poteto-mode build the bulk-archive action. use /verify-\u003capp> to verify your changes and show me a video and screenshots as proof.\n```\n\n```text\n/poteto-mode repro this with /verify-\u003capp>. if it repros on main, fix it and show me a video as proof.\n```\n\nOnce the verify skill works, a [`/swarm`](../../skills/swarm/SKILL.md) can split a full pass by feature-map entry and aggregate the results. A swarm of verifiers also confirms a perf win over a big enough sample, or fuzzes the app for regressions before a PR ships.\n\nTreat the verification skill as infrastructure, not a one-off. Commit it, so every person and every agent on the team drives the app the same way. Then [build the lever](../../skills/principle-build-the-lever/SKILL.md). When agents keep writing throwaway scripts to click through the app, ask for a small control CLI that the skill calls instead. Agents spend fewer tokens, and every run becomes repeatable. A CLI that agents use well has these traits:\n\n- A few composable commands, each doing real work, rather than many thin ones.\n- A `--dry-run` option on anything destructive.\n- Subcommands that reveal features gradually instead of all at once.\n- Error messages that say what to do instead.\n- Rich `--help` text.\n- Machine-readable output, such as JSON.\n\nWhile you're there, make the dev setup repeatable too: seeded data, test users, and one command that brings the environment up the same way every time.\n\n## Keep the verification skill honest\n\nApps change, and feature maps go out of date. Run this at least once a day, ideally from a scheduled automation so nobody has to remember:\n\n```text\n/maintain-verification-skill\n```\n\n[`/maintain-verification-skill`](../../skills/maintain-verification-skill/SKILL.md) audits the generated skill: one read-only source reader per feature in parallel, then one live pass that drives every mapped feature. It ends in exactly one of three outcomes. `clean` means full coverage and nothing to ship. `changed` means one PR of proven corrections, confined to the verification skill's own directory. `blocked` names the blocker. It never edits product code. If the live pass catches a product regression, it reports the regression instead of hiding it with a doc edit.\n\n## Prove a property with a formal verification skill\n\nA verification skill proves the paths you drive. Some bugs live on paths nobody drives: two retries that overlap, a lock that expires mid-write, a state change that arrives out of order. Tests rarely reach those cases. For code where such a bug is costly, run:\n\n```text\n/create-formal-verification-skill\n```\n\n[`/create-formal-verification-skill`](../../skills/create-formal-verification-skill/SKILL.md) picks the target from the code: a promise the code makes, where a break harms users and tests rarely reach the case that breaks it. It picks the strongest target, not the easiest to verify. Name an area or a bug to start there instead:\n\n```text\n/create-formal-verification-skill the job lease and retry logic. a job must never run twice at once.\n```\n\nThe question picks the tool. Whether events can happen in a bad order suits a model checker over a small model of the design, and TLA+ is the default for that in any language. Whether the code behaves for every input suits a verifier that runs on the code. If no verifier runs on your language, the agent says so and tests the real code with generated inputs, not a hand-written model of the function. A property that must hold at every size can need a proof. The agent tells you which tool it chose and why.\n\nIt verifies one property and shows that property failing on a broken variant of the code, because a check you've never seen fail proves nothing. When the current code already breaks the property, you get the counterexample as a short sequence of steps in your code's terms. The property stays as stated, so the finding stays a finding. Product code doesn't change unless you ask.\n\nIt writes a project-local skill that tells the next agent whether a change touches the verified code, how to run the check with one command, and how to tell a real bug from a modeling error. Before handing it over, the generator follows that skill once on a scratch change that breaks the property, and the check must catch it. The handoff says what was verified, with which tool and bounds, what the check found, and what it doesn't cover. A pass covers the model or the bound, not the whole system.\n\nThe skill also records which code each check covers and the commit where the check last matched it. Merges and refactors that skip the skill can leave the check passing on a description of code that's gone. After them, run [`/maintain-formal-verification-skill`](../../skills/maintain-formal-verification-skill/SKILL.md). It updates the verification from the code, reruns it, shows that each updated check can still fail, and tells you whether each failure is drift in the verification or a bug in the code.\n\n## Show the behavior as a statechart\n\nA counterexample in model terms convinces you. The PM or designer who owns the behavior needs to see it in their terms. Run:\n\n```text\n/statechart what the user sees when they edit a note offline\n```\n\n[`/statechart`](../../skills/statechart/SKILL.md) draws a Mermaid statechart of what the user sees, generated from a TLA+ model, so the picture and the checked model can't drift apart. The reader's rules (\"you never see Synced while you're offline\") become invariants. The chart marks each state that breaks a rule, and the report gives the shortest path to it in the reader's words. Before the hand-off, the agent reproduces each bug path in the real code, so a modeling error doesn't reach the reader as a bug. It also compiles a Lean 4 proof into a lemma dependency flowchart and proof tree, flagging unproven gaps, failing steps, native code, and custom axioms.\n\n## Open the PR\n\n```text\n/poteto-mode open the pr. small ordered commits, evidence in the description.\n```\n\nThe [Opening a PR playbook](../../skills/poteto-mode/playbooks/opening-a-pr.md) works from a worktree, rebases the work into small landable commits, cleans the diff, writes a one-minute briefing as the body, and opens the PR ready. Stacked follow-ups beat a growing branch.\n\n## Drive the PR to merge-ready with Babysit\n\nAn open PR starts collecting blockers immediately. Checks fail, reviewers comment, trunk moves. Hand that churn to the [Babysit playbook](../../skills/poteto-mode/playbooks/babysit.md):\n\n```text\n/poteto-mode babysit this pr. get it green.\n```\n\nBabysit watches the PR, with a bundled watcher on GitHub or the Origin CLI when it's available, and takes blockers in order: conflicts, then review threads, then CI. It never rebases or force-pushes. A conflict or a stale base comes back to you with the branch that needs the rebase. The comment triage is skeptical, because humans and bots file real catches and noise in the same list. A real finding gets a fix, and noise gets dismissed with the disproof posted on the thread. When all you want is status, ask smaller and Babysit answers without starting the loop:\n\n```text\n/poteto-mode check on pr 123. anything outstanding?\n```\n\nBabysit stops at merge-ready. It never merges, even with everything green, because merging is a different decision.\n\n## Land the stack with Shipping\n\nGreen is not the same as safe. When you're ready to land, say so:\n\n```text\n/poteto-mode land the stack.\n```\n\nThe [Shipping playbook](../../skills/poteto-mode/playbooks/shipping.md) verifies each PR independently before it arms anything. One fresh agent per PR proves the behavior live, and the agent that judges a change is never the one that wrote it. Then Shipping lands only the contiguous verified run from the bottom, one PR at a time through GitHub by default or Origin when its CLI is available, and reports the first PR that breaks the chain. A verified PR sitting above an unverified one waits, because merging it would pull the gap in underneath.\n\nNext: [Run work while you sleep](./07-overnight.md).\n",
    "titleZh": "验证结果并开 PR",
-   "markdownZh": "# 验证结果并开 PR\n\n“编译通过”不是证据。[Prove It Works 原则](../../skills/principle-prove-it-works/SKILL.md) 要求 Agent 先检查真实产物，再报告成功；你要做的，是让“真实产物”可以检查。这一页讲怎样写明完成条件、审查测量得到的数字、为你的应用生成验证技能、对测试很少触及的性质做形式化验证、开 PR，以及把它推进到合并。\n\n在大多数 Agent 工作中，验证是最慢的一步，因为这一步通常要等人。让 Agent 能够自己验证，你就不再是瓶颈。跳过验证，运行再多 Agent，也只会让你多出一堆没有检查过、等着评审的工作。\n\n![一架原型机在真实的测试航线上飞行，她用秒表计时，机器人负责录像和核对清单；终端上显示 verify: pass, evidence: captured。](./images/verification.jpg)\n\n## 一开始就写明完成条件\n\n在第一条提示词里写明怎样算完成，用什么措辞都行：\n\n```text\n/poteto-mode 给这个命令加上 json 输出。文本输出保持逐字节一致，json 能够解析，两者都在示例项目上运行过。把证据给我看。\n```\n\n现在 Agent 有了三项可以运行的检查，而不是去迎合某种感觉。收到的回复应该带有确切的命令和输出。如果某项检查没法运行，好的回复会写明“无法得出结论”。语气自信却没有证据的回复，是一个警告信号。\n\n检查方式要与改动相匹配：\n\n- CLI 改动，运行真实的命令。\n- 界面改动，在运行中的应用里把改过的流程走一遍。如果必须与参考图逐像素一致，[Visual parity playbook](../../skills/poteto-mode/playbooks/visual-parity.md) 会拿截图与冻结的基线做 diff，而不是靠肉眼判断。\n- 解析器或迁移改动，重放一份保存下来的输入。\n- 性能改动，对比前后的 profile。\n- 存储改动，把写入的值读回来。\n\n要求证据以你能亲自查看的产物形式给出：先失败后通过的测试、前后对比的视频、trace、截图。如果修复已经合并，就要求在 main 上再做一次同样的检查。产物胜过听起来合理的解释，因为你不必重放整个运行就能质疑它。\n\n如果有一个小 diff 让你不太放心，[`/blast-radius`](../../skills/blast-radius/SKILL.md) 会找出它可能在别处弄坏什么。它会找到使这个改动安全的那一个事实，并通过运行代码来证明，而不是靠论证。\n\n## 用 `/benchmark-checklist` 审查测得的数字\n\n前后对比的数字，是最容易无意中弄错的证据。缓存已经预热，某一侧用了调试构建，或者工作根本没有在计时区间内运行，都可能产生令人信服的提速。在报告一个数字或据此行动之前，输入：\n\n```text\n/benchmark-checklist 导出提速的数字写进 pr 之前，先审查一遍\n```\n\n[`/benchmark-checklist`](../../skills/benchmark-checklist/SKILL.md) 会问七个问题，每个都要有实际运行得来的证据：\n\n1. 是什么限制了这个数字，为什么它不是两倍？\n2. 每一侧运行时，是否都按生产环境的方式调优过？\n3. 结果有没有突破物理上限，例如磁盘带宽或核心数？\n4. 有没有出错，或者返回错误的输出？\n5. 交替运行多次后能否重现，并给出中位数和范围？\n6. 从端到端看，在用户等待的那条路径上，它有没有意义？\n7. 工作是否真的发生在计时区间内？\n\n结论会是更快、更慢、没有可测量的差异，或无法得出结论，并附上运行次数、范围和限制因素。如果说不出限制因素，或者某一侧没有调优，它就会判定无法得出结论。`/poteto-mode` 在 Perf issue 和 Hillclimb playbook 里已经会运行这份清单，所以只有当你在它们之外做了测量，或者别人的数字好得可疑时，才需要自己输入。它是 [Explain the Number 原则](../../skills/principle-explain-the-number/SKILL.md) 的可操作版本。\n\n## 创建项目验证技能\n\n上面关于界面改动的那一条，隐含着一项真实的要求。Agent 需要一种脚本化的方式来操作你的应用。如果项目里已经有了，很好。如果没有，运行：\n\n```text\n/create-verification-skill\n```\n\n[`/create-verification-skill`](../../skills/create-verification-skill/SKILL.md) 盘问的是仓库，不是你。它会弄清用户会接触什么、应用在本地怎样启动、用什么可以操作它（优先使用现成的测试驱动工具，否则用浏览器加 CDP、PTY 或普通 HTTP）、什么证据能证明行为，以及两个实例能否同时运行。只有代码回答不了的问题，它才会问你。\n\n它会写入 `.cursor/skills/verify-\u003capp>/`，这是面向 Agent 的说明，包含准确的 Launch、Doctor、Drive、Evidence 和 Cleanup 各节，如果附带脚本，还有一节 Helpers；另外在 `features/` 下有一份功能地图，索引应用能做什么，以及什么结果能证明每个功能正常。这个技能附带一份 [完整的功能地图示例](../../skills/create-verification-skill/references/feature-map-example/)，其中有一个 README 索引，每个功能一个文件，都使用规定的四个二级标题。交付之前，生成器会从头到尾证明这个技能一次：启动、运行 Doctor 检查、操作一个功能、采集证据、清理，然后确认证据在清理之后仍然保留。如果这次证明失败，就不要使用产出的结果。\n\n从此以后，“在应用里验证”就是任何 Agent 在这个仓库里都能执行的一步，不需要事先沟通怎么配置。如果你想要特定形式的证据，就在提示词里点名它：\n\n```text\n/poteto-mode 实现批量归档操作。用 /verify-\u003capp> 验证你的改动，给我看视频和截图作为证据。\n```\n\n```text\n/poteto-mode 用 /verify-\u003capp> 复现这个问题。如果在 main 上能复现，就修掉它，给我看视频作为证据。\n```\n\n验证技能可用之后，[`/swarm`](../../skills/swarm/SKILL.md) 可以按功能地图的条目拆分一次完整的验证，并汇总结果。一群验证者还可以用足够大的样本确认性能提升，或者在 PR 发布之前对应用做模糊测试，查找回归。\n\n把验证技能当作基础设施，而不是一次性的东西。把它提交进仓库，让团队里的每个人和每个 Agent 都以同样的方式操作应用。然后 [造好工具（build the lever）](../../skills/principle-build-the-lever/SKILL.md)。如果 Agent 总在写用完即弃的脚本来点击应用，就要求做一个小型控制 CLI，由技能来调用。Agent 花的 token 会更少，每次运行也都可以重复。Agent 用得顺手的 CLI 有这些特点：\n\n- 命令不多，可以组合，每条都完成实实在在的工作，而不是一大堆单薄的命令。\n- 凡是有破坏性的操作，都有 `--dry-run` 选项。\n- 用子命令逐步展示功能，而不是一次全部铺开。\n- 错误信息会告诉你应该改做什么。\n- `--help` 文本内容充实。\n- 输出便于机器读取，例如 JSON。\n\n趁这个机会，把开发环境也做成可重复的：预置数据、测试用户，以及一条每次都以同样方式启动环境的命令。\n\n## 别让验证技能失真\n\n应用会变，功能地图会过时。每天至少运行一次下面的命令，最好由定时自动化来执行，这样谁都不用记着：\n\n```text\n/maintain-verification-skill\n```\n\n[`/maintain-verification-skill`](../../skills/maintain-verification-skill/SKILL.md) 会审计生成的技能：先为每个功能并行安排一个只读的源码阅读者，再做一次实机验证，操作地图上的每个功能。结果只会是三种之一。`clean` 表示全部覆盖，没有需要提交的内容。`changed` 表示有一个 PR，内容是经过证明的修正，且只限于验证技能自己的目录。`blocked` 会写明受阻的原因。它从不修改产品代码。如果实机验证发现了产品回归，它会报告这个回归，而不是改一改文档把它掩盖过去。\n\n## 用形式化验证技能证明一条性质\n\n验证技能证明的是你操作过的路径。有些缺陷藏在没有人走的路径上：两次重试相互重叠，写到一半时锁过期了，状态变更没有按顺序到达。测试很少碰到这些情形。如果这类缺陷在某段代码里代价很高，就运行：\n\n```text\n/create-formal-verification-skill\n```\n\n[`/create-formal-verification-skill`](../../skills/create-formal-verification-skill/SKILL.md) 从代码中选择目标：代码做出的某个承诺，一旦违背会伤害用户，而测试又很少碰到会违背它的情形。它选的是最有分量的目标，不是最容易验证的。你也可以点名一个区域或一个缺陷，从那里开始：\n\n```text\n/create-formal-verification-skill 作业租约和重试逻辑。同一个作业绝不能同时运行两次。\n```\n\n问题决定工具。如果问的是事件会不会以错误的顺序发生，适合用模型检查器去检查一个小型的设计模型，不论什么语言，默认都用 TLA+。如果问的是代码对每一种输入是否都表现正确，适合用直接在代码上运行的验证器。如果没有验证器支持你的语言，Agent 会说明这一点，并用生成的输入测试真实代码，而不是去测一个手写的函数模型。如果某条性质必须在任意规模下都成立，可能就需要证明。Agent 会告诉你它选了什么工具、为什么。\n\n它只验证一条性质，并展示这条性质在一份改坏的代码变体上会失败，因为一项你从没见过它失败的检查，什么也证明不了。如果当前代码已经违背了这条性质，你会得到反例，以一小串步骤的形式给出，用的是你代码里的说法。性质保持原样，不会为此改写，所以这个发现依然成立。除非你要求，否则产品代码不会改动。\n\n它会写出一个项目内的技能，告诉下一个 Agent：某个改动是否涉及已验证的代码，怎样用一条命令运行检查，以及怎样区分真正的缺陷和建模错误。交付之前，生成器会按照这个技能，对一个违背性质的临时改动走一遍，检查必须能抓住它。交接说明会写清验证了什么、用了什么工具和什么边界、检查发现了什么，以及没有覆盖什么。通过只代表模型或边界之内成立，不代表整个系统。\n\n技能还会记录每项检查覆盖哪些代码，以及检查最后一次与代码吻合时的提交。如果合并和重构时跳过了这个技能，检查可能仍然通过，而它所描述的代码已经不存在了。在这类改动之后，运行 [`/maintain-formal-verification-skill`](../../skills/maintain-formal-verification-skill/SKILL.md)。它会依据代码更新验证内容，重新运行，证明每项更新过的检查仍然会失败，并告诉你每次失败是验证内容已经过时，还是代码里有缺陷。\n\n## 用状态图展示行为\n\n用模型术语写成的反例可以说服你。负责这项行为的产品经理或设计师，需要用他们自己的说法来看。运行：\n\n```text\n/statechart 用户离线编辑笔记时会看到什么\n```\n\n[`/statechart`](../../skills/statechart/SKILL.md) 会为用户看到的内容画一张 Mermaid 状态图。图由 TLA+ 模型生成，所以图和经过检查的模型不会各走各的。读者提出的规则（“离线时绝不会看到 Synced”）会变成不变式。图上会标出每个违背规则的状态，报告则用读者的说法给出到达该状态的最短路径。交接之前，Agent 会在真实代码里复现每条缺陷路径，避免把建模错误当作缺陷交给读者。它还能把 Lean 4 证明编译成引理依赖流程图和证明树，标出未证明的缺口、失败的步骤、原生代码和自定义公理。\n\n## 开 PR\n\n```text\n/poteto-mode 开 pr。提交要小、有序，证据写在描述里。\n```\n\n[Opening a PR playbook](../../skills/poteto-mode/playbooks/opening-a-pr.md) 在 worktree 里进行，把工作 rebase 成可以逐个合入的小提交，清理 diff，写一份一分钟能读完的简报作为正文，然后以可评审状态开出 PR。后续改动叠成一串 PR，好过让一个分支不断变大。\n\n## 用 Babysit 把 PR 推进到可以合并\n\nPR 一开，阻碍就会接连出现。检查失败，评审者留言，主干继续前进。把这些琐事交给 [Babysit playbook](../../skills/poteto-mode/playbooks/babysit.md)：\n\n```text\n/poteto-mode 照看这个 pr，让它全部变绿。\n```\n\nBabysit 会盯着这个 PR，在 GitHub 上使用自带的监视程序，或者在 Origin CLI 可用时使用它，并按顺序处理阻碍：先是冲突，然后是评审讨论，最后是 CI。它从不 rebase，也从不强制推送。遇到冲突或过时的基准分支，它会交回给你，并说明哪个分支需要 rebase。它对评论的分诊持怀疑态度，因为无论是人还是机器人，提出的意见里都既有真正的问题，也有噪音。真正的发现会得到修复，噪音则会被驳回，并在讨论里贴出反证。如果只想知道状态，就问得小一点，Babysit 会直接回答，不启动循环：\n\n```text\n/poteto-mode 看一下 pr 123。还有什么没处理完的吗？\n```\n\nBabysit 做到可以合并为止。即使全部变绿，它也绝不合并，因为合并是另一个决定。\n\n## 用 Shipping 合入整叠 PR\n\n变绿不等于安全。准备好合入时，就说出来：\n\n```text\n/poteto-mode 把这叠 pr 合入。\n```\n\n[Shipping playbook](../../skills/poteto-mode/playbooks/shipping.md) 在安排任何合并之前，会独立验证每个 PR。每个 PR 由一个全新的 Agent 实机证明行为，而且评判改动的 Agent 绝不会是写这个改动的那个。然后，Shipping 只合入从底部开始连续通过验证的那一段，一次一个 PR，默认通过 GitHub，Origin 的 CLI 可用时则用 Origin，并报告第一个让链条中断的 PR。如果一个已验证的 PR 压在未验证的 PR 上面，它就要等，因为合并它会把下面的缺口一起带进来。\n\n下一章：[让工作在你睡觉时继续](./07-overnight.md)。\n"
+   "markdownZh": "# 验证结果并开 PR\n\n“编译通过”不是证据。[Prove It Works 原则](../../skills/principle-prove-it-works/SKILL.md) 要求 Agent 先检查真实产物，再报告成功；你要做的，是让“真实产物”可以检查。这一页讲怎样写明完成条件、审查测量得到的数字、为你的应用生成验证技能、对测试很少触及的性质做形式化验证、开 PR，以及把它推进到合并。\n\n在大多数 Agent 工作中，验证是最慢的一步，因为这一步通常要等人。让 Agent 能够自己验证，你就不再是瓶颈。跳过验证，运行再多 Agent，也只会让你多出一堆没有检查过、等着评审的工作。\n\n![一架原型机在真实的测试航线上飞行，她用秒表计时，机器人负责录像和核对清单；终端上显示 verify: pass, evidence: captured。](./images/verification.jpg)\n\n## 一开始就写明完成条件\n\n在第一条提示词里写明怎样算完成，用什么措辞都行：\n\n```text\n/poteto-mode 给这个命令加上 json 输出。文本输出保持逐字节一致，json 能够解析，两者都在示例项目上运行过。把证据给我看。\n```\n\n现在 Agent 有了三项可以运行的检查，而不是去迎合某种感觉。收到的回复应该带有确切的命令和输出。如果某项检查没法运行，好的回复会写明“无法得出结论”。语气自信却没有证据的回复，是一个警告信号。\n\n检查方式要与改动相匹配：\n\n- CLI 改动，运行真实的命令。\n- 界面改动，在运行中的应用里把改过的流程走一遍。如果必须与参考图逐像素一致，[Visual parity playbook](../../skills/poteto-mode/playbooks/visual-parity.md) 会拿截图与冻结的基线做 diff，而不是靠肉眼判断。\n- 解析器或迁移改动，重放一份保存下来的输入。\n- 性能改动，对比前后的 profile。\n- 存储改动，把写入的值读回来。\n\n要求证据以你能亲自查看的产物形式给出：先失败后通过的测试、前后对比的视频、trace、截图。如果修复已经合并，就要求在 main 上再做一次同样的检查。产物胜过听起来合理的解释，因为你不必重放整个运行就能质疑它。\n\n如果有一个小 diff 让你不太放心，[`/blast-radius`](../../skills/blast-radius/SKILL.md) 会找出它可能在别处弄坏什么。它会找到使这个改动安全的那一个事实，并通过运行代码来证明，而不是靠论证。\n\n## 用 `/benchmark-checklist` 审查测得的数字\n\n前后对比的数字，是最容易无意中弄错的证据。缓存已经预热，某一侧用了调试构建，或者工作根本没有在计时区间内运行，都可能产生令人信服的提速。在报告一个数字或据此行动之前，输入：\n\n```text\n/benchmark-checklist 导出提速的数字写进 pr 之前，先审查一遍\n```\n\n[`/benchmark-checklist`](../../skills/benchmark-checklist/SKILL.md) 会问七个问题，每个都要有实际运行得来的证据：\n\n1. 是什么限制了这个数字，为什么它不是两倍？\n2. 每一侧运行时，是否都按生产环境的方式调优过？\n3. 结果有没有突破物理上限，例如磁盘带宽或核心数？\n4. 有没有出错，或者返回错误的输出？\n5. 交替运行多次后能否重现，并给出中位数和范围？\n6. 从端到端看，在用户等待的那条路径上，它有没有意义？\n7. 工作是否真的发生在计时区间内？\n\n结论会是更快、更慢、没有可测量的差异，或无法得出结论，并附上运行次数、范围和限制因素。如果说不出限制因素，或者某一侧没有调优，它就会判定无法得出结论。`/poteto-mode` 在 Perf issue 和 Hillclimb playbook 里已经会运行这份清单，所以只有当你在它们之外做了测量，或者别人的数字好得可疑时，才需要自己输入。它是 [Explain the Number 原则](../../skills/principle-explain-the-number/SKILL.md) 的可操作版本。\n\n## 创建项目验证技能\n\n上面关于界面改动的那一条，隐含着一项真实的要求。Agent 需要一种脚本化的方式来操作你的应用。如果项目里已经有了，很好。如果没有，运行：\n\n```text\n/create-verification-skill\n```\n\n[`/create-verification-skill`](../../skills/create-verification-skill/SKILL.md) 盘问的是仓库，不是你。它会弄清用户会接触什么、应用在本地怎样启动、用什么可以操作它（优先使用现成的测试驱动工具，否则用浏览器加 CDP、PTY 或普通 HTTP）、什么证据能证明行为，以及两个实例能否同时运行。只有代码回答不了的问题，它才会问你。\n\n它会写入 `.cursor/skills/verify-\u003capp>/`，这是面向 Agent 的说明，包含准确的 Launch、Doctor、Drive、Evidence 和 Cleanup 各节，如果附带脚本，还有一节 Helpers；另外在 `features/` 下有一份功能地图，索引应用能做什么，以及什么结果能证明每个功能正常。这个技能附带一份 [完整的功能地图示例](../../skills/create-verification-skill/references/feature-map-example/)，其中有一个 README 索引，每个功能一个文件，都使用规定的四个二级标题。交付之前，生成器会从头到尾证明这个技能一次：启动、运行 Doctor 检查、操作一个功能、采集证据、清理，然后确认证据在清理之后仍然保留。如果这次证明失败，就不要使用产出的结果。\n\n从此以后，“在应用里验证”就是任何 Agent 在这个仓库里都能执行的一步，不需要事先沟通怎么配置。如果你想要特定形式的证据，就在提示词里点名它：\n\n```text\n/poteto-mode 实现批量归档操作。用 /verify-\u003capp> 验证你的改动，给我看视频和截图作为证据。\n```\n\n```text\n/poteto-mode 用 /verify-\u003capp> 复现这个问题。如果在 main 上能复现，就修掉它，给我看视频作为证据。\n```\n\n验证技能可用之后，[`/swarm`](../../skills/swarm/SKILL.md) 可以按功能地图的条目拆分一次完整的验证，并汇总结果。一群验证者还可以用足够大的样本确认性能提升，或者在 PR 发布之前对应用做模糊测试，查找回归。\n\n把验证技能当作基础设施，而不是一次性的东西。把它提交进仓库，让团队里的每个人和每个 Agent 都以同样的方式操作应用。然后 [造好工具（build the lever）](../../skills/principle-build-the-lever/SKILL.md)。如果 Agent 总在写用完即弃的脚本来点击应用，就要求做一个小型控制 CLI，由技能来调用。Agent 花的 token 会更少，每次运行也都可以重复。Agent 用得顺手的 CLI 有这些特点：\n\n- 命令不多，可以组合，每条都完成实实在在的工作，而不是一大堆单薄的命令。\n- 凡是有破坏性的操作，都有 `--dry-run` 选项。\n- 用子命令逐步展示功能，而不是一次全部铺开。\n- 错误信息会告诉你应该改做什么。\n- `--help` 文本内容充实。\n- 输出便于机器读取，例如 JSON。\n\n趁这个机会，把开发环境也做成可重复的：预置数据、测试用户，以及一条每次都以同样方式启动环境的命令。\n\n## 别让验证技能失真\n\n应用会变，功能地图会过时。每天至少运行一次下面的命令，最好由定时自动化来执行，这样谁都不用记着：\n\n```text\n/maintain-verification-skill\n```\n\n[`/maintain-verification-skill`](../../skills/maintain-verification-skill/SKILL.md) 会审计生成的技能：先为每个功能并行安排一个只读的源码阅读者，再做一次实机验证，操作地图上的每个功能。结果只会是三种之一。`clean` 表示全部覆盖，没有需要提交的内容。`changed` 表示有一个 PR，内容是经过证明的修正，且只限于验证技能自己的目录。`blocked` 会写明受阻的原因。它从不修改产品代码。如果实机验证发现了产品回归，它会报告这个回归，而不是改一改文档把它掩盖过去。\n\n## 用形式化验证技能证明一条性质\n\n验证技能证明的是你操作过的路径。有些缺陷藏在没有人走的路径上：两次重试相互重叠，写到一半时锁过期了，状态变更没有按顺序到达。测试很少碰到这些情形。如果这类缺陷在某段代码里代价很高，就运行：\n\n```text\n/create-formal-verification-skill\n```\n\n[`/create-formal-verification-skill`](../../skills/create-formal-verification-skill/SKILL.md) 从代码中选择目标：代码做出的某个承诺，一旦违背会伤害用户，而测试又很少碰到会违背它的情形。它选的是最有分量的目标，不是最容易验证的。你也可以点名一个区域或一个缺陷，从那里开始：\n\n```text\n/create-formal-verification-skill 作业租约和重试逻辑。同一个作业绝不能同时运行两次。\n```\n\n问题决定工具。如果问的是事件会不会以错误的顺序发生，适合用模型检查器去检查一个小型的设计模型，不论什么语言，默认都用 TLA+。如果问的是代码对每一种输入是否都表现正确，适合用直接在代码上运行的验证器。如果没有验证器支持你的语言，Agent 会说明这一点，并用生成的输入测试真实代码，而不是去测一个手写的函数模型。如果某条性质必须在任意规模下都成立，可能就需要证明。Agent 会告诉你它选了什么工具、为什么。\n\n它只验证一条性质，并展示这条性质在一份改坏的代码变体上会失败，因为一项你从没见过它失败的检查，什么也证明不了。如果当前代码已经违背了这条性质，你会得到反例，以一小串步骤的形式给出，用的是你代码里的说法。性质保持原样，不会为此改写，所以这个发现依然成立。除非你要求，否则产品代码不会改动。\n\n它会写出一个项目内的技能，告诉下一个 Agent：某个改动是否涉及已验证的代码，怎样用一条命令运行检查，以及怎样区分真正的缺陷和建模错误。交付之前，生成器会按照这个技能，对一个违背性质的临时改动走一遍，检查必须能抓住它。交接说明会写清验证了什么、用了什么工具和什么边界、检查发现了什么，以及没有覆盖什么。通过只代表模型或边界之内成立，不代表整个系统。\n\n技能还会记录每项检查覆盖哪些代码，以及检查最后一次与代码吻合时的提交。如果合并和重构时跳过了这个技能，检查可能仍然通过，而它所描述的代码已经不存在了。在这类改动之后，运行 [`/maintain-formal-verification-skill`](../../skills/maintain-formal-verification-skill/SKILL.md)。它会依据代码更新验证内容，重新运行，证明每项更新过的检查仍能检出故障，并告诉你每次失败是验证内容已经过时，还是代码里有缺陷。\n\n## 用状态图展示行为\n\n用模型术语写成的反例可以说服你。负责这项行为的产品经理或设计师，需要用他们自己的说法来看。运行：\n\n```text\n/statechart 用户离线编辑笔记时会看到什么\n```\n\n[`/statechart`](../../skills/statechart/SKILL.md) 会为用户看到的内容画一张 Mermaid 状态图。图由 TLA+ 模型生成，所以图和经过检查的模型不会各走各的。读者提出的规则（“离线时绝不会看到 Synced”）会变成不变式。图上会标出每个违背规则的状态，报告则用读者的说法给出到达该状态的最短路径。交接之前，Agent 会在真实代码里复现每条缺陷路径，避免把建模错误当作缺陷交给读者。它还能把 Lean 4 证明编译成引理依赖流程图和证明树，标出未证明的缺口、失败的步骤、原生代码和自定义公理。\n\n## 开 PR\n\n```text\n/poteto-mode 开 pr。提交要小、有序，证据写在描述里。\n```\n\n[Opening a PR playbook](../../skills/poteto-mode/playbooks/opening-a-pr.md) 在 worktree 里进行，把工作 rebase 成可以逐个合入的小提交，清理 diff，写一份一分钟能读完的简报作为正文，然后以可评审状态开出 PR。后续改动叠成一串 PR，好过让一个分支不断变大。\n\n## 用 Babysit 把 PR 推进到可以合并\n\nPR 一开，阻碍就会接连出现。检查失败，评审者留言，主干继续前进。把这些琐事交给 [Babysit playbook](../../skills/poteto-mode/playbooks/babysit.md)：\n\n```text\n/poteto-mode 照看这个 pr，让它全部变绿。\n```\n\nBabysit 会盯着这个 PR，在 GitHub 上使用自带的监视程序，或者在 Origin CLI 可用时使用它，并按顺序处理阻碍：先是冲突，然后是评审讨论，最后是 CI。它从不 rebase，也从不强制推送。遇到冲突或过时的基准分支，它会交回给你，并说明哪个分支需要 rebase。它对评论的分诊持怀疑态度，因为无论是人还是机器人，提出的意见里都既有真正的问题，也有噪音。真正的发现会得到修复，噪音则会被驳回，并在讨论里贴出反证。如果只想知道状态，就问得小一点，Babysit 会直接回答，不启动循环：\n\n```text\n/poteto-mode 看一下 pr 123。还有什么没处理完的吗？\n```\n\nBabysit 做到可以合并为止。即使全部变绿，它也绝不合并，因为合并是另一个决定。\n\n## 用 Shipping 合入整叠 PR\n\n变绿不等于安全。准备好合入时，就说出来：\n\n```text\n/poteto-mode 把这叠 pr 合入。\n```\n\n[Shipping playbook](../../skills/poteto-mode/playbooks/shipping.md) 在安排任何合并之前，会独立验证每个 PR。每个 PR 由一个全新的 Agent 实机证明行为，而且评判改动的 Agent 绝不会是写这个改动的那个。然后，Shipping 只合入从底部开始连续通过验证的那一段，一次一个 PR，默认通过 GitHub，Origin 的 CLI 可用时则用 Origin，并报告第一个让链条中断的 PR。如果一个已验证的 PR 压在未验证的 PR 上面，它就要等，因为合并它会把下面的缺口一起带进来。\n\n下一章：[让工作在你睡觉时继续](./07-overnight.md)。\n"
   },
   {
    "id": "07-overnight",
@@ -1405,7 +1387,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   }
  ]
 }</script>
-<script type="application/json" id="pstack-host-config">null</script>
 <script>
 (() => {
   'use strict'
@@ -1457,26 +1438,18 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     ladderTitle: ['四阶路径：今天跑哪一步，何时放手', 'Four stages: what to run today, when to let go'],
     pitfallTitle: ['先避开这个写法：时长不是完成条件', 'Avoid this one first: a duration is not a finish condition'],
     wfTitle: ['六大高频场景', 'Six core workflows'],
-    wfLead: {
-      offline: ['按手头的任务找到对应场景，复制提示词，粘贴到你的 Agent 命令行。', 'Find the workflow that matches your task, copy the prompt, and paste it into your agent CLI.'],
-      hosted: ['按手头的任务找到对应场景，复制提示词，或直接填入选中的终端。', 'Find the workflow that matches your task, then copy the prompt or fill it into the selected terminal.'],
-    },
+    wfLead: ['按手头的任务找到对应场景，复制提示词，粘贴到你的 Agent 命令行。', 'Find the workflow that matches your task, copy the prompt, and paste it into your agent CLI.'],
     diagTitle: ['三张核心流程图', 'Three core flowcharts'],
     diagLead: ['对应上游第 2、4、7 章的三个执行流程，每张图先给一句结论。', 'The three execution flows from upstream chapters 2, 4, and 7, each with its logic in one line.'],
     swipe: ['左右滑动查看全图', 'Swipe sideways to see the whole chart'],
     diagSteps: ['文字版步骤', 'Steps as text'],
     promptTitle: ['提示词工作台', 'Prompt workbench'],
-    promptLead: {
-      offline: ['填写空格，预览会实时拼出完整提示词，然后复制到你的 Agent 命令行。', 'Fill in the blanks and the preview assembles the full prompt. Copy it into your agent CLI.'],
-      hosted: ['填写空格，预览会实时拼出完整提示词。可以填入终端（不会自动回车）、发送给对话或新开 Agent。提示词与 pstack prompts 面板共用同一份库。', 'Fill in the blanks and the preview assembles the full prompt. Fill it into a terminal without pressing Enter, send it to a chat, or launch a new agent. The library is shared with the pstack prompts panel.'],
-    },
+    promptLead: ['填写空格，预览会实时拼出完整提示词，然后复制到你的 Agent 命令行。', 'Fill in the blanks and the preview assembles the full prompt. Copy it into your agent CLI.'],
     promptTabs: ['提示词分类', 'Prompt categories'],
     promptSearch: ['搜索场景、技能或关键词', 'Search scenarios, skills, or keywords'],
     promptCount: ['条提示词', 'prompts'],
     promptCountOne: ['条提示词', 'prompt'],
     promptNone: ['没有匹配的提示词，换个关键词或分类试试。', 'No matching prompts. Try another keyword or category.'],
-    promptsFailed: ['提示词库读取失败，当前显示内置版本。', 'Could not read your prompt library. Showing the built-in prompts.'],
-    pinned: ['已置顶', 'Pinned'],
     catTitle: ['速查索引', 'Catalog'],
     catLead: ['从上游 README 解析得到，说明保留英文原文。', 'Parsed from the upstream README.'],
     catalogTabs: ['索引分类', 'Catalog categories'],
@@ -1501,25 +1474,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     copy: ['复制', 'Copy'],
     copied: ['已复制到剪贴板', 'Copied to clipboard'],
     copyFailed: ['无法写入剪贴板。文本已选中，请手动复制。', 'Could not reach the clipboard. The text is selected, copy it by hand.'],
-    fill: ['填入终端', 'Fill terminal'],
-    send: ['直接发送', 'Send'],
-    launch: ['新开 Agent', 'Launch agent'],
-    save: ['存为我的模板', 'Save to my prompts'],
-    saved: ['已存入提示词库', 'Saved to your prompt library'],
-    delivered: ['已送达', 'Delivered'],
-    failed: ['操作失败', 'Request failed'],
     openChapter: ['看对应章节', 'Read chapter'],
-    hostConnecting: ['正在连接 Orca', 'Connecting to Orca'],
-    hostReady: ['已连接 Orca', 'Connected to Orca'],
-    hostError: ['Orca 连接失败', 'Orca connection failed'],
-    hostErrorHelp: ['发送功能已停用，复制仍可使用。', 'Sending is off. Copy still works.'],
-    target: ['发送目标', 'Send to'],
-    noTarget: ['没有活跃的终端或对话，可以先复制。', 'No active terminal or chat. You can still copy.'],
-    refresh: ['刷新目标', 'Refresh targets'],
-    retry: ['重试', 'Retry'],
-    terminal: ['终端', 'Terminal'],
-    chat: ['对话', 'Chat'],
-    newAgent: ['新开', 'New'],
   }
 
   const CATEGORIES = {
@@ -1529,7 +1484,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     understand: ['理解代码', 'Understand'],
     design: ['设计与对抗', 'Design and panels'],
     verify: ['验收与交付', 'Verify and ship'],
-    custom: ['我的自定义', 'My prompts'],
   }
 
   const GATES = [
@@ -1543,10 +1497,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     {
       badge: ['L0 准备，每个仓库一次', 'L0 Setup, once per repo'],
       title: ['建立项目验证技能', 'Create the project verification skill'],
-      desc: {
-        offline: ['安装 pstack 后，先在你的仓库运行这条命令，让 Agent 拿到和你一样的验收方法。没有这一步就不要挂机。', 'After installing pstack, run this in your repo first so agents verify work the way you do. Do not leave runs unattended without it.'],
-        hosted: ['在 pstack setup 面板完成安装和同步后，先在你的仓库运行这条命令，让 Agent 拿到和你一样的验收方法。没有这一步就不要挂机。', 'After installing and syncing in the pstack setup panel, run this in your repo first so agents verify work the way you do. Do not leave runs unattended without it.'],
-      },
+      desc: ['安装 pstack 后，先在你的仓库运行这条命令，让 Agent 拿到和你一样的验收方法。没有这一步就不要挂机。', 'After installing pstack, run this in your repo first so agents verify work the way you do. Do not leave runs unattended without it.'],
       prompt: ['/create-verification-skill', '/create-verification-skill'],
     },
     {
@@ -1802,72 +1753,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   let textLang = lang
   const query = { prompts: '', catalog: '' }
   const blanks = {}
-  let selectedTarget = ''
-
-  function createHostAdapter(onChange) {
-    const token = JSON.parse(byId('pstack-host-config').textContent)?.token
-    const managed = Boolean(token) && location.protocol === 'http:'
-    let latest = 0
-    let state = { status: managed ? 'connecting' : 'offline', workspace: '', targets: [], lang: '', prompts: null, message: '', promptsMessage: '' }
-    const update = (next) => {
-      state = { ...state, ...next }
-      onChange()
-    }
-
-    async function request(path, body) {
-      try {
-        const res = await fetch(path, {
-          method: body ? 'POST' : 'GET',
-          headers: { 'Content-Type': 'application/json', 'X-Pstack-Token': token },
-          body: body && JSON.stringify(body),
-        })
-        const data = await res.json()
-        return data?.ok ? data : { ok: false, message: data?.message || '' }
-      } catch (err) {
-        return { ok: false, message: err.message }
-      }
-    }
-
-    const toTargets = ({ terminals = [], chats = [], agents = [] }) => [
-      ...terminals.map((t) => ({ kind: 'terminal', id: t.id, name: t.title || t.agent || t.id })),
-      ...chats.map((c) => ({ kind: 'chat', id: c.id, name: c.title || c.agent || c.id })),
-      ...agents.map((a) => ({ kind: 'agent', id: a.id, name: a.name || a.id })),
-    ]
-
-    return {
-      get state() { return state },
-      async sync(nextLang) {
-        if (!managed) return
-        latest += 1
-        const version = latest
-        update({ status: 'connecting', message: '', promptsMessage: '', lang: nextLang, prompts: nextLang === state.lang ? state.prompts : null })
-        const [targets, prompts] = await Promise.all([request('/api/targets'), request(`/api/prompts?lang=${nextLang}`)])
-        if (version !== latest) return
-        update({
-          ...(targets.ok
-            ? { status: 'ready', targets: toTargets(targets), workspace: targets.workspace?.displayName || targets.workspace?.branch || '' }
-            : { status: 'error', targets: [], workspace: '', message: targets.message }),
-          prompts: prompts.ok ? prompts.items : null,
-          promptsMessage: prompts.ok ? '' : prompts.message || t('failed'),
-        })
-      },
-      copy: (text) => (managed ? request('/api/dispatch', { mode: 'copy', text }) : { ok: false }),
-      deliver: ({ kind, id }, act, text) => request('/api/dispatch', {
-        terminal: { mode: act === 'fill' ? 'fill-terminal' : 'send-terminal', targetId: id, text },
-        chat: { mode: 'send-chat', targetId: id, text },
-        agent: { mode: 'launch-agent', agent: id, text },
-      }[kind]),
-      savePrompt: (item, itemLang) => request('/api/prompts', { action: 'save', lang: itemLang, item }),
-    }
-  }
-
-  const host = createHostAdapter(renderHostParts)
-  const offline = host.state.status === 'offline'
-
-  const pick = (value) => {
-    const pair = Array.isArray(value) ? value : value[offline ? 'offline' : 'hosted']
-    return pair[LANGS.indexOf(lang)]
-  }
+  const pick = (pair) => pair[LANGS.indexOf(lang)]
   const t = (key) => pick(TEXT[key])
   const countLabel = (n, key) => `${n} ${t(n === 1 ? `${key}One` : key)}`
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -1915,7 +1801,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       await navigator.clipboard.writeText(text)
       return true
     } catch {
-      return legacyCopy(text) || (await host.copy(text)).ok
+      return legacyCopy(text)
     }
   }
 
@@ -1925,79 +1811,11 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     toast(t('copyFailed'), true)
   }
 
-  async function deliver(act, text) {
-    const target = host.state.targets.find((item) => targetValue(item) === selectedTarget)
-    const res = await host.deliver(target, act, text)
-    toast(res.ok ? res.detail || t('delivered') : res.message || t('failed'), !res.ok)
-  }
-
-  const firstSkill = (text) => /(?:^|\s)(\/[a-z][a-z-]*)/.exec(text)?.[1] ?? ''
-
-  async function saveSnippet(bar, text) {
-    const { title, when } = bar.dataset
-    const res = await host.savePrompt({ title, category: 'custom', when, example: text, template: text, skill: firstSkill(text) }, lang)
-    if (!res.ok) return toast(res.message || t('failed'), true)
-    toast(t('saved'))
-    await host.sync(lang)
-  }
-
-  const targetValue = ({ kind, id }) => `${kind}::${id}`
-  const DELIVERY = { terminal: ['fill', 'send'], chat: ['send'], agent: ['launch'] }
-  const ACT_ICON = { fill: 'term', send: 'send', launch: 'plus' }
-
-  function actionButtons(bar) {
-    const { save, chapter } = bar.dataset
-    const { status, targets } = host.state
-    const target = targets.find((item) => targetValue(item) === selectedTarget)
-    const waiting = status === 'connecting' ? ' aria-disabled="true"' : ''
-    const button = (act, name, extra = '') => `<button type="button" class="btn${extra}" id="${esc(bar.id)}-${act}" data-act="${act}"${act === 'copy' ? '' : waiting}>${icon(name)}${esc(t(act))}</button>`
-    const delivery = target ? DELIVERY[target.kind].map((act, i) => button(act, ACT_ICON[act], i === 0 ? ' primary' : '')) : []
-    return [
-      ...delivery,
-      button('copy', 'copy'),
-      save && (status === 'ready' || (status === 'connecting' && targets.length > 0)) ? button('save', 'plus') : '',
-      chapter ? `<button type="button" class="btn" data-open-chapter="${esc(chapter)}">${icon('book')}${esc(t('openChapter'))}</button>` : '',
-    ].join('')
-  }
-
-  function snippet(key, text, { save = false, chapter = '', title = '', when = '' } = {}) {
-    return `<div class="snippet"><pre class="code-snippet">${esc(text)}</pre><div class="snippet-actions" id="bar-${esc(key)}" lang="${HTML_LANG[lang]}" data-save="${save ? 'yes' : ''}" data-chapter="${esc(chapter)}" data-title="${esc(title)}" data-when="${esc(when)}"></div></div>`
-  }
-
-  function renderActions(root) {
-    for (const bar of root.querySelectorAll('.snippet-actions')) setHtml(bar, actionButtons(bar))
-  }
-
-  function renderHostBar() {
-    const { status, targets, workspace, message } = host.state
-    if (offline) return
-    const pill = {
-      connecting: `<span class="pill">${icon('loop')}${esc(t('hostConnecting'))}</span>`,
-      ready: `<span class="pill ok" title="${esc([t('hostReady'), workspace].filter(Boolean).join(' · '))}">${icon('check')}${workspace ? `<span class="host-label">${esc(t('hostReady'))} · </span>${esc(workspace)}` : esc(t('hostReady'))}</span>`,
-      error: `<span class="pill danger">${icon('cross')}${esc(t('hostError'))}</span>`,
-    }[status]
-    const label = ({ kind, name }) => `${t(kind === 'agent' ? 'newAgent' : kind)}: ${name}`
-    const current = targets.find((item) => targetValue(item) === selectedTarget)
-    const note = {
-      connecting: '',
-      ready: t('noTarget'),
-      error: `${message ? `${message} ` : ''}${t('hostErrorHelp')}`,
-    }[status]
-    const options = targets.map((item) => `<option value="${esc(targetValue(item))}"${item === current ? ' selected' : ''}>${esc(label(item))}</option>`).join('')
-    const body = current
-      ? `<select id="targetSelect" aria-label="${esc(t('target'))}" title="${esc(label(current))}"${status === 'connecting' ? ' disabled' : ''}>${options}</select>`
-      : `<p>${esc(note)}</p>`
-    const refresh = esc(t(status === 'error' ? 'retry' : 'refresh'))
-    setHtml(byId('hostBar'), `<div class="host-bar${current ? ' has-target' : ''}"><span role="status">${pill}</span>${body}<button type="button" class="btn" id="refreshTargetsBtn" aria-label="${refresh}" title="${refresh}">${icon('loop')}<span${status === 'error' ? '' : ' class="wide-only"'}>${refresh}</span></button></div>`)
-  }
-
-  function renderHostParts() {
-    const { targets } = host.state
-    if (!targets.some((item) => targetValue(item) === selectedTarget)) selectedTarget = targets[0] ? targetValue(targets[0]) : ''
-    renderHostBar()
-    renderPrompts()
-    renderActions(document)
-    keepRoutedSectionInView()
+  function snippet(key, text, chapter) {
+    const link = chapter ? `<button type="button" class="btn" data-open-chapter="${esc(chapter)}">${icon('book')}${esc(t('openChapter'))}</button>` : ''
+    return `<div class="snippet"><pre class="code-snippet">${esc(text)}</pre><div class="snippet-actions" lang="${HTML_LANG[lang]}">
+      <button type="button" class="btn primary" id="bar-${esc(key)}-copy" data-act="copy">${icon('copy')}${esc(t('copy'))}</button>${link}
+    </div></div>`
   }
 
   function renderShell() {
@@ -2053,9 +1871,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   }
 
   function renderAutonomy() {
-    if (offline) {
-      byId('installHelp').innerHTML = `<details><summary>${icon('chev')}<span>${esc(t('installTitle'))}</span></summary><div class="details-body"><p>${esc(t('installBody'))}</p>${snippet('install', 'orca plugin install parkth1026/pstack-orca')}</div></details>`
-    }
+    byId('installHelp').innerHTML = `<details><summary>${icon('chev')}<span>${esc(t('installTitle'))}</span></summary><div class="details-body"><p>${esc(t('installBody'))}</p>${snippet('install', 'orca plugin install parkth1026/pstack-orca')}</div></details>`
     byId('origins').innerHTML = `<summary>${icon('chev')}<span>${esc(t('originTitle'))}</span></summary>
       <div class="details-body"><p class="muted">${esc(t('originLead'))}</p><div class="grid">${ORIGINS.map((o) => `<div class="origin"><h3>${esc(pick(o.title))}</h3><p>${esc(pick(o.body))}</p><p class="muted">${esc(t('originSources'))} ${o.sources.map(originSource).join(' · ')}</p></div>`).join('')}</div></div>`
     byId('ladderGrid').innerHTML = STAGES.map((s, i) => `
@@ -2063,7 +1879,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
         <div class="pills"><span class="pill${s.featured ? ' accent' : ''}">${esc(pick(s.badge))}</span></div>
         <h3>${esc(pick(s.title))}</h3>
         <p class="muted">${esc(pick(s.desc))}</p>
-        ${snippet(`stage-${i}`, pick(s.prompt), { save: true, title: pick(s.title), when: pick(s.desc) })}
+        ${snippet(`stage-${i}`, pick(s.prompt))}
       </article>`).join('')
     const [first, ...rest] = PITFALLS
     byId('pitfallFirst').innerHTML = `<h3>${esc(t('pitfallTitle'))}</h3>${pitfallTable([first])}`
@@ -2079,7 +1895,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       <article class="card scene-card">
         <div class="scene-head">${sceneMark(i)}<h3>${esc(pick(s.title))}</h3><span class="pill">${esc(s.stage)}</span><p class="muted">${esc(pick(s.when))}</p></div>
         <div class="pills">${s.chips.map((chip) => `<button type="button" class="chip" data-find-prompt="${esc(chip)}">${esc(chip)}</button>`).join('')}</div>
-        ${snippet(`scene-${i}`, s.prompt, { save: true, title: pick(s.title), when: pick(s.when), chapter: s.chapter })}
+        ${snippet(`scene-${i}`, s.prompt, s.chapter)}
       </article>`).join('')
   }
 
@@ -2113,12 +1929,11 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     centerRouter(byId('diagramGrid'))
   }
 
-  const BLANK_RE = /<([^<>\r\n]{1,40})>/g
+  const BLANK_RE = /<([^<>\r\n]+)>/g
   const blankNames = (template) => [...new Set([...template.matchAll(BLANK_RE)].map((m) => m[1].trim()).filter(Boolean))]
   const fillBlanks = (template, values = {}) => template.replace(BLANK_RE, (whole, name) => (values[name.trim()]?.trim() ? values[name.trim()] : whole))
 
-  const promptItems = () => host.state.prompts
-    || DATA.builtinPrompts.map((p) => ({ id: p.id, category: p.category, stage: p.stage, skill: p.skill, ...p[lang] }))
+  const promptItems = () => DATA.builtinPrompts.map((p) => ({ id: p.id, category: p.category, stage: p.stage, skill: p.skill, ...p[lang] }))
 
   const CATALOGS = { playbooks: 'Playbooks', skills: 'Skills', principles: 'Principles' }
 
@@ -2159,8 +1974,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 
   function renderPrompts() {
     renderTabs('promptTabs')
-    const { promptsMessage } = host.state
-    byId('promptNotice').innerHTML = promptsMessage ? `<p class="callout danger" style="margin-bottom:14px" role="alert">${esc(t('promptsFailed'))} ${esc(promptsMessage)}</p>` : ''
     const category = TABS.promptTabs.active
     const needle = query.prompts.trim().toLowerCase()
     const items = promptItems().filter((p) => (category === 'all' || p.category === category)
@@ -2170,14 +1983,12 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       <article class="card prompt-card" data-prompt="${esc(p.id)}">
         <div><h3>${esc(p.title)}</h3><p class="muted">${esc(p.when)}</p></div>
         <div class="pills">
-          ${p.pinned ? `<span class="pill accent">${icon('pin')}${esc(t('pinned'))}</span>` : ''}
           ${p.stage ? `<span class="pill">${esc(p.stage)}</span>` : ''}
           ${p.skill ? `<span class="pill">${esc(p.skill)}</span>` : ''}
         </div>
         ${blankNames(p.template).length ? `<div class="blanks">${blankNames(p.template).map((name, i) => `<label>${esc(name)}<input type="text" id="blank-${esc(p.id)}-${i}" data-blank="${esc(name)}" value="${esc(blanks[p.id]?.[name] || '')}" autocomplete="off"></label>`).join('')}</div>` : ''}
-        ${snippet(`prompt-${p.id}`, fillBlanks(p.template, blanks[p.id]), { title: p.title, when: p.when })}
+        ${snippet(`prompt-${p.id}`, fillBlanks(p.template, blanks[p.id]))}
       </article>`).join('') || `<p class="muted">${esc(t('promptNone'))}</p>`)
-    renderActions(byId('promptGrid'))
   }
 
   function renderCatalog() {
@@ -2238,7 +2049,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
         i += 1
         const code = takeWhile((l) => !l.startsWith('```')).join('\n')
         i += 1
-        out.push(line === '```mermaid' ? diagramSvg(diagrams.shift(), textLang) : snippet(`code-${i}`, code, { save: true, title: chapterTitle(chapter, textLang) }))
+        out.push(line === '```mermaid' ? diagramSvg(diagrams.shift(), textLang) : snippet(`code-${i}`, code))
       } else if (heading) {
         const tag = `h${heading[1].length + 2}`
         out.push(`<${tag} id="chapter-${anchors.shift()}" tabindex="-1">${inlineMarkdown(heading[2])}</${tag}>`)
@@ -2279,7 +2090,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     byId('chapterContent').lang = HTML_LANG[textLang]
     setHtml(byId('chapterContent'), `${chapterGuide(DATA.chapters[index])}${chapterSource()}<div class="chapter-text" id="chapterText" lang="${HTML_LANG[textLang]}">${renderMarkdown(DATA.chapters[index])}</div>`)
     centerRouter(byId('chapterContent'))
-    renderActions(byId('chapterContent'))
     const [previous, next] = [DATA.chapters[index - 1], DATA.chapters[index + 1]]
     byId('chapterPager').setAttribute('aria-label', t('chapterTabs'))
     byId('chapterPager').innerHTML = `<span>${previous ? chapterLink(previous, `← ${esc(chapterTitle(previous))}`) : ''}</span><span>${next ? chapterLink(next, `${esc(chapterTitle(next))} →`) : ''}</span>`
@@ -2301,7 +2111,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     renderDiagrams()
     renderCatalog()
     renderChapter()
-    renderHostParts()
+    renderPrompts()
+    keepRoutedSectionInView()
   }
 
   let routedSection = null
@@ -2327,7 +2138,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     const side = byId('side')
     const pinned = matchMedia('(max-width: 959px)').matches ? side.offsetHeight + parseFloat(getComputedStyle(side).top) : 0
     document.documentElement.style.setProperty('--pinned', `${pinned}px`)
-    document.documentElement.style.setProperty('--host-bar', `${byId('hostBar').offsetHeight}px`)
     keepRoutedSectionInView()
   }
 
@@ -2335,7 +2145,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     lang = next
     textLang = next
     renderAll()
-    host.sync(lang)
   }
 
   function applyRoute() {
@@ -2364,12 +2173,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     const act = e.target.closest('[data-act]')
     if (act) {
       if (act.getAttribute('aria-disabled') === 'true') return
-      const bar = act.closest('.snippet-actions')
-      const code = bar.closest('.snippet').querySelector('.code-snippet')
-      const run = { copy: () => copySnippet(code), save: () => saveSnippet(bar, code.textContent) }[act.dataset.act]
-        || (() => deliver(act.dataset.act, code.textContent))
+      const code = act.closest('.snippet').querySelector('.code-snippet')
       act.setAttribute('aria-disabled', 'true')
-      run().finally(() => { if (host.state.status !== 'connecting' || act.dataset.act === 'copy') act.removeAttribute('aria-disabled') })
+      copySnippet(code).finally(() => act.removeAttribute('aria-disabled'))
       return
     }
     const chapter = e.target.closest('[data-open-chapter]')
@@ -2411,10 +2217,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       renderChapter()
       return
     }
-    if (e.target.closest('#refreshTargetsBtn')) {
-      host.sync(lang)
-      return
-    }
     if (e.target.closest('#langBtn')) {
       switchLang(lang === 'zh' ? 'en' : 'zh')
       store.write('lang', lang)
@@ -2441,9 +2243,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       gates[e.target.dataset.gate] = e.target.checked
       store.write('gates', gates)
       renderGates()
-    } else if (e.target.matches('#targetSelect')) {
-      selectedTarget = e.target.value
-      renderHostParts()
     }
   })
 
@@ -2467,11 +2266,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   addEventListener('scroll', markActiveSection, { passive: true })
   const pinnedBars = new ResizeObserver(measurePinnedBars)
   pinnedBars.observe(byId('side'))
-  pinnedBars.observe(byId('hostBar'))
 
   renderAll()
   applyRoute()
-  host.sync(lang)
 })()
 </script>
 </body>

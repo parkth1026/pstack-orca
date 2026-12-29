@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { HOST_CONFIG_SLOT, hasOneHostSlot } from './guide-server.mjs'
 import { BUILTIN_PROMPTS } from './prompts.mjs'
 import { writeFileAtomic } from './user-files.mjs'
 
@@ -22,7 +21,7 @@ const DIAGRAM_RULES = [
   { id: 'overnight', detect: /decision row/ },
 ]
 
-const TECHNICAL_TOKEN = /\/[a-z][\w-]*|--[a-z][\w-]*|<[^>\n]+>|\b[\w-]+\.[a-z]{2,4}\b/g
+const TECHNICAL_TOKEN = /\b[\w.-]+\/(?:[\w.-]+\/)*[\w-]*|\/[a-z][\w-]*|--[a-z][\w-]*|<[^>\n]+>|\b[\w-]+\.[a-z]{2,4}\b/g
 
 const readText = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
 
@@ -78,7 +77,7 @@ function keptTokens({ kind, text }) {
   if (kind === '```mermaid') return text.replace(/\[[^\]]*\]|\{[^}]*\}|\|[^|]*\|/g, '[]').split('\n')
   return kind.startsWith('```')
     ? text.match(TECHNICAL_TOKEN) ?? []
-    : [...text.matchAll(/`[^`]+`|\]\([^)\s]+\)/g)].map(([token]) => token)
+    : [...text.matchAll(/`[^`]+`|\]\([^)\s]+\)|(?<![\w./])\/[a-z][\w-]*/g)].map(([token]) => token)
 }
 
 function without(tokens, others) {
@@ -87,6 +86,20 @@ function without(tokens, others) {
     const at = rest.indexOf(token)
     if (at !== -1) rest.splice(at, 1)
     return at === -1
+  })
+}
+
+function exampleProblems(at, source, target) {
+  const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean)
+  const original = lines(source)
+  const translated = lines(target)
+  if (!translated.length) return [`${at} has an empty example`]
+  if (original.length !== translated.length) return [`${at} must keep all ${original.length} example lines`]
+  return original.flatMap((line, i) => {
+    if (/^\/[\w:-]+$|^\/add-plugin\s+\S+$/.test(line)) {
+      return line === translated[i] ? [] : [`${at} must keep the command "${line}"`]
+    }
+    return /\p{Script=Han}/u.test(translated[i]) ? [] : [`${at} example line ${i + 1} is not translated`]
   })
 }
 
@@ -101,7 +114,8 @@ function translationProblems(file, english, chinese) {
     const [missing, added] = [without(wanted, kept), without(kept, wanted)]
     const problems = []
     if (missing.length + added.length > 0) problems.push(`${at(i)} changes commands, code, links, or diagram edges: missing [${missing.join(' ')}], added [${added.join(' ')}]`)
-    if (!block.fence && !/[\u4e00-\u9fff]/.test(target[i].text)) problems.push(`${at(i)} is not translated: "${target[i].text.slice(0, 60)}"`)
+    if (block.fence && block.kind !== '```mermaid') problems.push(...exampleProblems(at(i), block.text, target[i].text))
+    if (!block.fence && !/\p{Script=Han}/u.test(target[i].text)) problems.push(`${at(i)} is not translated: "${target[i].text.slice(0, 60)}"`)
     return problems
   })
 }
@@ -178,10 +192,9 @@ function linkProblems(chapters) {
 function templateProblems(template) {
   const problems = []
   if (template.split(DATA_SLOT).length !== 2) problems.push(`Guide template must contain ${DATA_SLOT} exactly once`)
-  if (!hasOneHostSlot(template)) problems.push(`Guide template must contain ${HOST_CONFIG_SLOT} exactly once`)
   const script = template.indexOf('<script>')
-  if (script === -1 || template.indexOf(DATA_SLOT) > script || template.indexOf(HOST_CONFIG_SLOT) > script) {
-    problems.push('Guide template must place both slots before its script')
+  if (script === -1 || template.indexOf(DATA_SLOT) > script) {
+    problems.push('Guide template must place the data slot before its script')
   }
   return problems
 }

@@ -41,18 +41,21 @@ When `scripts/build-tree.mjs` aborts, inspect the upstream change before updatin
   2. Update those rules, and the matching diagram or chapter count text in `guide/template.html`, then rerun.
 - **Changed chapter text** (`Upstream chapter changed since its translation`):
   1. Read the change with `git -C <source> diff <old>..HEAD -- pstack/docs/guide/<file>`.
-  2. Update `guide/chapters-zh/<file>` to match, block for block. Keep every heading, paragraph, list item, code fence, inline code, and link target. Links to sections keep the English `#fragment`. A new or renamed chapter needs a matching file, and a removed chapter needs its file deleted.
+  2. Update `guide/chapters-zh/<file>` to match, block for block. Keep every heading, paragraph, list item, code fence, inline code, and link target. Preserve bare commands, command arguments and paths. Translate each example line, keeping pure commands unchanged. Links to sections keep the English `#fragment`. A new or renamed chapter needs a matching file, and a removed chapter needs its file deleted.
   3. Set the file's hash in `guide/chapters-zh/source-hashes.json` to the one in the error message, only after the translation is updated.
   4. Reread the matching entry in `CHAPTER_GUIDES` in `guide/template.html`, and update both languages when it no longer matches the chapter.
 - **Broken translation** (`chapters-zh/<file> block N ...`): compare block N of the Chinese file with the same block upstream, and restore what the message names.
 
 ## 3. Run full local verification
 
-Run all checks from the repository root and require every check to pass:
+Keep `pstack setup` as the only sidebar with Quick Start command copying and guide access. The manifest requests no extra capabilities. The static `guide/index.html` must work identically from disk and over read-only loopback with no API requests. Verify all 11 bilingual chapters, the catalog and the 23 fill-and-copy templates.
+
+Run all checks from the repository root and require every check to pass.
 
 ```sh
 node scripts/build-tree.mjs <source> --check
 node --test test/*.test.mjs
+node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
 orca plugin validate . --json
 orca plugin check . --json
 orca plugin test ./ui --json

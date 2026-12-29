@@ -33,6 +33,10 @@ const baseHosts = (installed: Record<string, boolean>) => [
   { id: 'claude' as const, installed: Boolean(installed.claude), skillsDir: '~/.claude/skills', agentsDir: '~/.claude/agents', fileCount: installed.claude ? 179 : 0, grokNotice: true },
 ]
 
+const openGuide = (input: { action?: string, section?: string }) => input.action === 'copy-command'
+  ? { ok: true as const, copied: true as const }
+  : { ok: true as const, url: 'http://127.0.0.1/' }
+
 export default defineCheck({
   fresh: {
     requests: {
@@ -45,6 +49,7 @@ export default defineCheck({
         legacy: { detected: false, paths: [] },
       }),
       'agent-models': agentModels,
+      'open-guide': openGuide,
     },
   },
   normal: {
@@ -64,6 +69,7 @@ export default defineCheck({
         legacy: { detected: false, paths: [] },
       }),
       'agent-models': agentModels,
+      'open-guide': openGuide,
     },
   },
   routingError: {
@@ -78,6 +84,7 @@ export default defineCheck({
         legacy: { detected: false, paths: [] },
       }),
       'agent-models': agentModels,
+      'open-guide': openGuide,
     },
   },
   legacy: {
@@ -91,6 +98,7 @@ export default defineCheck({
         legacy: { detected: true, paths: ['~/.parkth1026-pstack-orca', '~/.pstack-orca'] },
       }),
       'agent-models': agentModels,
+      'open-guide': openGuide,
     },
   },
   conflict: {
@@ -104,6 +112,7 @@ export default defineCheck({
         legacy: { detected: false, paths: [] },
       }),
       'agent-models': agentModels,
+      'open-guide': openGuide,
       sync: () => ({
         ok: true,
         synced: ['codex'],

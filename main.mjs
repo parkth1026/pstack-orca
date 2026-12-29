@@ -4,15 +4,12 @@ import { win32 } from 'node:path'
 import { promisify } from 'node:util'
 import { startGuideServer } from './scripts/guide-server.mjs'
 import { autoResyncIfNeeded, cleanupLegacy, removeHosts, saveRouting, statusReport, syncHosts } from './scripts/install.mjs'
-import { deletePrompt, listPrompts, resetPrompts, savePrompt, togglePinPrompt } from './scripts/prompts.mjs'
 import { AGENT_ID_RE, formatRouting } from './scripts/routing.mjs'
 
 const MANIFEST = JSON.parse(readFileSync(new URL('./orca-plugin.json', import.meta.url), 'utf8'))
 const PLUGIN_VERSION = MANIFEST.version
-const PLUGIN_ID = MANIFEST.id
 const STATUS_BAR_ID = 'parkth1026-pstack'
 const PROBE_CACHE_MS = 30_000
-const MAX_PROMPT_BYTES = 32 * 1024
 const UNSAFE_CMD_RE = /["%!&|<>^\r\n]/
 const SECTION_RE = /^[a-z0-9-]+$/i
 const AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', copilot: 'GitHub Copilot' }
@@ -236,26 +233,8 @@ export default async function activate(orca) {
     return res
   })
 
-  const runPrompts = (input) => wrapIo(() => {
-    const action = input?.action || 'list'
-    const lang = input?.lang === 'en' ? 'en' : 'zh'
-    if (action === 'list') return listPrompts({ lang })
-    if (action === 'save') return savePrompt({ item: input?.item, lang })
-    if (action === 'delete') return deletePrompt({ id: input?.id, lang })
-    if (action === 'pin') return togglePinPrompt({ id: input?.id, lang })
-    if (action === 'reset') return resetPrompts({ id: input?.id, lang })
-    return { ok: false, code: 'invalid_config', message: `Unsupported prompts action: ${String(action)}` }
-  })
-
-  const runTargets = async () => collectTargets(orca, agentsCache)
-  const runDispatch = async (input) => dispatchPrompt(orca, input)
-
   const ensureGuideServer = () => {
-    guideServerPromise ??= startGuideServer({
-      onTargets: runTargets,
-      onPrompts: async (input) => runPrompts(input),
-      onDispatch: runDispatch,
-    }).catch((err) => {
+    guideServerPromise ??= startGuideServer().catch((err) => {
       guideServerPromise = null
       throw err
     })
@@ -298,28 +277,24 @@ export default async function activate(orca) {
     }
   }
 
-  orca.panels.handle('prompts', async (input) => runPrompts(input))
-  orca.panels.handle('targets', async () => runTargets())
-  orca.panels.handle('dispatch', async (input) => runDispatch(input))
-  orca.panels.handle('open-guide', async (input) => runOpenGuide(input))
+  orca.panels.handle('open-guide', async (input) => {
+    if (input?.action !== 'copy-command') return runOpenGuide(input)
+    const { command } = input
+    if (typeof command !== 'string' || !/^[/$][a-z][a-z-]*(?: [^\r\n]+)?$/.test(command) || command.length > 1024) {
+      return { ok: false, code: 'invalid_config', message: 'Expected a Quick Start command' }
+    }
+    try {
+      await writeClipboard(command)
+      return { ok: true, copied: true }
+    } catch (err) {
+      return { ok: false, code: 'io_error', message: err.message }
+    }
+  })
 
   orca.commands.register('parkth1026-pstack.guide', async () => {
     const res = await runOpenGuide({})
     if (!res.ok) return `pstack guide error: ${res.message}`
     return res.navigated ? `Opened pstack Visual Guide (${res.url})` : 'Focused the open pstack Visual Guide tab, but could not move it to the requested section'
-  })
-
-  orca.commands.register('parkth1026-pstack.prompts', async () => {
-    try {
-      const listed = await orcaJson(['plugin', 'list', '--json'], { timeout: 4000 })
-      const plugins = Array.isArray(listed?.plugins) ? listed.plugins : Array.isArray(listed) ? listed : []
-      const match = plugins.find((p) => p?.id === PLUGIN_ID || String(p?.key || p?.pluginKey || '').endsWith(`.${PLUGIN_ID}`))
-      const key = match?.pluginKey || match?.key || `local.${PLUGIN_ID}`
-      await orcaJson(['plugin', 'open', String(key), '--panel', 'pstack-prompts', '--json'], { timeout: 4000 })
-      return 'Opened pstack prompts panel'
-    } catch (err) {
-      return `pstack prompts error: ${err?.message || err}`
-    }
   })
 }
 
@@ -330,141 +305,25 @@ export async function deactivate() {
   await srv?.close()
 }
 
-function writeClipboard(text, platform = process.platform) {
-  const specs = platform === 'win32'
-    ? [['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[Console]::InputEncoding=[System.Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())']]]
-    : platform === 'darwin'
+async function writeClipboard(text) {
+  const specs = process.platform === 'win32'
+    ? [['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[Console]::InputEncoding=[System.Text.Encoding]::UTF8; Set-Clipboard -ErrorAction Stop -Value ([Console]::In.ReadToEnd())']]]
+    : process.platform === 'darwin'
       ? [['pbcopy', []]]
       : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']]]
 
-  const attempt = (index) => new Promise((resolve, reject) => {
-    if (index >= specs.length) return reject(new Error('No clipboard utility available'))
-    const [cmd, args] = specs[index]
-    const child = spawn(cmd, args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true })
-    let stderr = ''
-    child.stderr.on('data', (d) => { stderr += d.toString() })
-    child.on('error', () => attempt(index + 1).then(resolve, reject))
-    child.on('close', (code) => {
-      if (code === 0) return resolve()
-      if (index + 1 < specs.length) return attempt(index + 1).then(resolve, reject)
-      reject(new Error(stderr.trim() || `${cmd} exited with code ${code}`))
-    })
-    child.stdin.end(text, 'utf8')
-  })
-
-  return attempt(0)
-}
-
-export async function collectTargets(orca, agentsCache) {
-  const failures = []
-  const ask = async (source, load) => {
+  for (const [cmd, args] of specs) {
     try {
-      return await load()
-    } catch (err) {
-      const failure = `${source} unavailable: ${err?.message || err}`
-      failures.push(failure)
-      orca.log?.(failure)
-      return null
-    }
-  }
-  const liveSources = [
-    ask('workspace.readContext', () => orca.host.call('workspace.readContext')),
-    ask('agents.list', () => orca.host.call('agents.list')),
-    ask('orca agent list', () => orcaJson(['agent', 'list', '--worktree', 'active', '--json'], { timeout: 4000 })),
-  ]
-  const [workspace, live, listed] = await Promise.all(liveSources)
-  let agents = []
-  try {
-    agents = await agentsCache('installed')
-  } catch {}
-  if (failures.length === liveSources.length && agents.length === 0) return { ok: false, code: 'io_error', message: failures[0] }
-
-  const agentRows = Array.isArray(live?.agents) ? live.agents : []
-
-  const byTerminal = new Map()
-  for (const row of agentRows) {
-    if (row?.terminalId) byTerminal.set(row.terminalId, row)
-  }
-  const seenTerminals = new Set()
-  const terminals = []
-  for (const t of workspace?.terminals || []) {
-    if (!t?.id || seenTerminals.has(t.id)) continue
-    seenTerminals.add(t.id)
-    const live = byTerminal.get(t.id)
-    terminals.push({
-      id: t.id,
-      title: live?.title || t.title || t.id,
-      agent: live?.agent || null,
-      state: live?.state || null,
-    })
-  }
-  for (const row of agentRows) {
-    if (row?.terminalId && !seenTerminals.has(row.terminalId)) {
-      seenTerminals.add(row.terminalId)
-      terminals.push({
-        id: row.terminalId,
-        title: row.title || row.agent || row.terminalId,
-        agent: row.agent || null,
-        state: row.state || null,
+      await new Promise((resolve, reject) => {
+        const child = spawn(cmd, args, { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true, timeout: 5000 })
+        child.once('error', reject)
+        child.stdin.once('error', reject)
+        child.once('close', (code) => code === 0 ? resolve() : reject(new Error(`${cmd} exited with ${code}`)))
+        child.stdin.end(text, 'utf8')
       })
+      return
+    } catch (err) {
+      if (cmd !== 'wl-copy') throw err
     }
-  }
-
-  const sessions = Array.isArray(listed?.agents) ? listed.agents : Array.isArray(listed) ? listed : []
-  const chats = sessions
-    .filter((a) => typeof a?.sessionId === 'string' && a.sessionId.startsWith('orca_session_id:') && !a.terminalId)
-    .map((a) => ({ id: a.sessionId, title: a.title || a.agent || a.sessionId, agent: a.agent || null, state: a.state || null }))
-
-  return {
-    ok: true,
-    workspace: workspace ? { id: workspace.workspaceId || null, displayName: workspace.displayName || '', branch: workspace.branch || '' } : null,
-    terminals,
-    chats,
-    agents,
-  }
-}
-
-export async function dispatchPrompt(orca, input) {
-  const mode = input?.mode
-  const text = typeof input?.text === 'string' ? input.text.trim() : ''
-  if (!text) return { ok: false, code: 'invalid_config', message: 'Prompt text must not be empty' }
-  if (Buffer.byteLength(text, 'utf8') > MAX_PROMPT_BYTES) {
-    return { ok: false, code: 'invalid_config', message: 'Prompt text exceeds 32 KiB limit' }
-  }
-
-  try {
-    if (mode === 'copy') {
-      await writeClipboard(text)
-      return { ok: true, mode, detail: 'Copied to clipboard' }
-    }
-    if (mode === 'fill-terminal' || mode === 'send-terminal') {
-      const terminalId = typeof input?.targetId === 'string' ? input.targetId.trim() : ''
-      if (!terminalId) return { ok: false, code: 'invalid_config', message: 'terminalId is required' }
-      const enter = mode === 'send-terminal'
-      const res = await orca.host.call('terminal.sendText', { terminalId, text, enter })
-      if (!res?.accepted) return { ok: false, code: 'io_error', message: 'Terminal did not accept input' }
-      return { ok: true, mode, detail: enter ? 'Sent to terminal' : 'Filled into terminal input' }
-    }
-    if (mode === 'send-chat') {
-      const sessionId = typeof input?.targetId === 'string' ? input.targetId.trim() : ''
-      if (!sessionId.startsWith('orca_session_id:')) {
-        return { ok: false, code: 'invalid_config', message: 'Valid orca_session_id target is required' }
-      }
-      await orcaJson(['agent', 'send', sessionId, text, '--json'], { timeout: 8000 })
-      return { ok: true, mode, detail: 'Sent to chat session' }
-    }
-    if (mode === 'launch-agent') {
-      const agent = typeof input?.agent === 'string' ? input.agent.trim() : ''
-      if (!AGENT_ID_RE.test(agent)) return { ok: false, code: 'invalid_config', message: `Invalid agent id: '${agent}'` }
-      const ctx = await orca.host.call('workspace.readContext')
-      const workspaceId = ctx?.workspaceId
-      if (!workspaceId) return { ok: false, code: 'io_error', message: 'No active workspace to launch agent' }
-      const res = await orca.host.call('agent.launch', { workspaceId, agent, prompt: text })
-      return { ok: true, mode, terminalId: res?.terminalId || null, detail: `Launched ${agent}` }
-    }
-    return { ok: false, code: 'invalid_config', message: `Unsupported dispatch mode: ${String(mode)}` }
-  } catch (err) {
-    orca.log?.(`dispatch(${String(mode)}) failed: ${err?.message || err}`)
-    return { ok: false, code: 'io_error', message: err?.message || String(err) }
   }
 }

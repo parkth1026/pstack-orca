@@ -19,7 +19,6 @@
   --serif: Georgia, "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
   --mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
   --pinned: 0px;
-  --host-bar: 0px;
   accent-color: var(--accent);
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -49,10 +48,10 @@
   }
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: calc(var(--pinned) + var(--host-bar) + 16px); }
+html { scroll-padding-top: calc(var(--pinned) + 16px); }
 body { display: grid; grid-template-columns: 232px minmax(0, 1fr); margin: 0; color: var(--text); background: var(--bg); font: 14px/1.65 var(--sans); overflow-wrap: anywhere; }
-button, input, select { font: inherit; color: inherit; }
-button, label, summary, select { cursor: pointer; }
+button, input { font: inherit; color: inherit; }
+button, label, summary { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 a { color: var(--accent-text); text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
@@ -91,10 +90,6 @@ main > section:first-of-type { margin-top: 0; }
 .hero .lead { max-width: 88ch; }
 .lead { max-width: 76ch; text-wrap: pretty; color: var(--text-2); }
 
-#hostBar { position: sticky; top: var(--pinned); z-index: 3; }
-.host-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 18px; padding: 9px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; box-shadow: var(--shadow); }
-.host-bar select { flex: 1 1 110px; min-width: 0; max-width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); text-overflow: ellipsis; }
-.host-bar p { flex: 1 1 200px; min-width: 0; font-size: 13px; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); transition: box-shadow .15s; }
 .btn:hover { box-shadow: 0 0 0 2px var(--border-2); }
@@ -106,7 +101,6 @@ main > section:first-of-type { margin-top: 0; }
 .pill.accent { background: var(--accent-soft); color: var(--accent-text); }
 .pill.ok { background: var(--ok-soft); color: var(--ok); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
-.pill.danger { background: var(--danger-soft); color: var(--danger); }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .mark { width: 48px; height: 48px; flex: none; border-radius: 11px; background: var(--accent-soft); color: var(--accent-text); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mark text { fill: currentColor; stroke: none; font: 700 12px var(--mono); text-anchor: middle; }
@@ -123,7 +117,6 @@ main > section:first-of-type { margin-top: 0; }
 .callout { padding: 11px 14px; border-radius: 10px; background: var(--accent-soft); }
 blockquote.callout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; }
 .callout cite { font-style: normal; font-size: 12px; color: var(--text-2); }
-.callout.danger { background: var(--danger-soft); color: var(--danger); }
 
 .snippet { display: grid; gap: 9px; min-width: 0; margin-top: auto; }
 .code-snippet { max-width: 100%; overflow-x: auto; padding: 10px 13px; background: var(--surface-2); border-radius: 10px; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; }
@@ -247,6 +240,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 }
 @media (max-width: 893px) {
   .swipe-hint { display: flex; }
+  .diagram-gist, .swipe-hint { font-size: 15px; }
+  .diagram svg { min-width: 1080px; }
 }
 @media (max-width: 680px) {
   h1 { font-size: 24px; }
@@ -255,13 +250,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   .grid, .gates { grid-template-columns: minmax(0, 1fr); }
   .scene-head p { grid-column: 1 / -1; }
   .scene-head .mark { grid-row: auto; }
-  .wide-only { display: none; }
   .toolbar.inline .search { flex: 1 1 100%; }
-  .host-bar.has-target { flex-wrap: nowrap; gap: 8px; padding: 7px 9px; }
-  .has-target [role="status"] { flex: 0 1 auto; min-width: 0; max-width: 40%; }
-  .has-target .host-label { position: absolute; clip-path: inset(50%); }
-  .has-target .pill { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .has-target .pill .icon { margin-right: 5px; vertical-align: -2px; }
   .pitfall-table, .pitfall-table tbody, .pitfall-table tr, .pitfall-table td { display: block; width: auto; }
   .pitfall-table thead { display: none; }
   .pitfall-table tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
@@ -278,8 +267,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   .brand .glyph { display: none; }
   .theme-seg button { min-width: 28px; }
 }
-@media (pointer: coarse) {
-  .btn, .chip, .tabs button, .theme-seg button, .host-bar select { min-height: 44px; }
+@media (pointer: coarse), (max-width: 680px) {
+  .btn, .chip, .tabs button, .theme-seg button { min-height: 44px; }
 }
 @media (max-width: 680px) and (pointer: coarse) {
   #promptTabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -302,13 +291,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zm0 0V20"/></symbol>
-<symbol id="i-loop" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15m0 5v-5h-5"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500 10 17l9-10"/></symbol>
-<symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
-<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="scene-01" viewBox="0 0 48 48"><path d="M7 17h10M17 17c7 0 6-10 14-10M17 17h14M17 17c7 0 6 10 14 10"/><circle class="mark-fill" cx="8" cy="17" r="2.5"/><path d="m36 4 5 3-5 3zM36 14l5 3-5 3zM36 24l5 3-5 3z" class="mark-fill"/></symbol>
 <symbol id="scene-02" viewBox="0 0 48 48"><path d="M8 8h13M8 14h8M8 20h8M8 26h11"/><circle cx="28" cy="15" r="8"/><path d="m34 21 6 6"/><circle class="mark-fill" cx="28" cy="15" r="2.5"/></symbol>
 <symbol id="scene-03" viewBox="0 0 48 48"><rect x="6" y="5" width="10" height="10" rx="2"/><rect x="6" y="19" width="10" height="10" rx="5"/><path d="M16 10h5v14h-5M21 17h7"/><path class="mark-fill" d="m35 9 8 8-8 8-8-8z"/></symbol>
@@ -316,7 +301,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 <symbol id="scene-05" viewBox="0 0 48 48"><path class="mark-fill" d="M27 24A10.5 10.5 0 1 1 20 5a8.5 8.5 0 0 0 7 19z"/><path d="M32 6v6M29 9h6M39 15v4M37 17h4M33 27h8"/></symbol>
 <symbol id="scene-06" viewBox="0 0 48 48"><path d="M33 9A12 11 0 0 0 13 13M15 25a12 11 0 0 0 20-4M33 3v6h-6M15 31v-6h6"/><path class="mark-fill" d="M20 13h8v2h-8zM20 18h8v2h-8z"/></symbol>
 <symbol id="i-swipe" viewBox="0 0 24 24"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></symbol>
-<symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></symbol>
 </svg>
 
 <aside class="side" id="side">
@@ -332,7 +316,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 </aside>
 
 <main>
-  <div id="hostBar"></div>
 
   <section id="autonomy" aria-labelledby="autonomyTitle">
     <header class="hero">
@@ -371,7 +354,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       <div class="tabs" role="tablist" id="promptTabs"></div>
       <p class="muted" id="promptCount" role="status"></p>
     </div>
-    <div id="promptNotice"></div>
     <div class="grid" id="promptGrid" role="tabpanel" tabindex="0"></div>
   </section>
 
@@ -400,7 +382,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 <noscript><p>This guide needs JavaScript. 本指南需要启用 JavaScript。</p></noscript>
 
 <script type="application/json" id="pstack-guide-data">__PSTACK_GUIDE_DATA__</script>
-<script type="application/json" id="pstack-host-config">null</script>
 <script>
 (() => {
   'use strict'
@@ -452,26 +433,18 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     ladderTitle: ['四阶路径：今天跑哪一步，何时放手', 'Four stages: what to run today, when to let go'],
     pitfallTitle: ['先避开这个写法：时长不是完成条件', 'Avoid this one first: a duration is not a finish condition'],
     wfTitle: ['六大高频场景', 'Six core workflows'],
-    wfLead: {
-      offline: ['按手头的任务找到对应场景，复制提示词，粘贴到你的 Agent 命令行。', 'Find the workflow that matches your task, copy the prompt, and paste it into your agent CLI.'],
-      hosted: ['按手头的任务找到对应场景，复制提示词，或直接填入选中的终端。', 'Find the workflow that matches your task, then copy the prompt or fill it into the selected terminal.'],
-    },
+    wfLead: ['按手头的任务找到对应场景，复制提示词，粘贴到你的 Agent 命令行。', 'Find the workflow that matches your task, copy the prompt, and paste it into your agent CLI.'],
     diagTitle: ['三张核心流程图', 'Three core flowcharts'],
     diagLead: ['对应上游第 2、4、7 章的三个执行流程，每张图先给一句结论。', 'The three execution flows from upstream chapters 2, 4, and 7, each with its logic in one line.'],
     swipe: ['左右滑动查看全图', 'Swipe sideways to see the whole chart'],
     diagSteps: ['文字版步骤', 'Steps as text'],
     promptTitle: ['提示词工作台', 'Prompt workbench'],
-    promptLead: {
-      offline: ['填写空格，预览会实时拼出完整提示词，然后复制到你的 Agent 命令行。', 'Fill in the blanks and the preview assembles the full prompt. Copy it into your agent CLI.'],
-      hosted: ['填写空格，预览会实时拼出完整提示词。可以填入终端（不会自动回车）、发送给对话或新开 Agent。提示词与 pstack prompts 面板共用同一份库。', 'Fill in the blanks and the preview assembles the full prompt. Fill it into a terminal without pressing Enter, send it to a chat, or launch a new agent. The library is shared with the pstack prompts panel.'],
-    },
+    promptLead: ['填写空格，预览会实时拼出完整提示词，然后复制到你的 Agent 命令行。', 'Fill in the blanks and the preview assembles the full prompt. Copy it into your agent CLI.'],
     promptTabs: ['提示词分类', 'Prompt categories'],
     promptSearch: ['搜索场景、技能或关键词', 'Search scenarios, skills, or keywords'],
     promptCount: ['条提示词', 'prompts'],
     promptCountOne: ['条提示词', 'prompt'],
     promptNone: ['没有匹配的提示词，换个关键词或分类试试。', 'No matching prompts. Try another keyword or category.'],
-    promptsFailed: ['提示词库读取失败，当前显示内置版本。', 'Could not read your prompt library. Showing the built-in prompts.'],
-    pinned: ['已置顶', 'Pinned'],
     catTitle: ['速查索引', 'Catalog'],
     catLead: ['从上游 README 解析得到，说明保留英文原文。', 'Parsed from the upstream README.'],
     catalogTabs: ['索引分类', 'Catalog categories'],
@@ -496,25 +469,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     copy: ['复制', 'Copy'],
     copied: ['已复制到剪贴板', 'Copied to clipboard'],
     copyFailed: ['无法写入剪贴板。文本已选中，请手动复制。', 'Could not reach the clipboard. The text is selected, copy it by hand.'],
-    fill: ['填入终端', 'Fill terminal'],
-    send: ['直接发送', 'Send'],
-    launch: ['新开 Agent', 'Launch agent'],
-    save: ['存为我的模板', 'Save to my prompts'],
-    saved: ['已存入提示词库', 'Saved to your prompt library'],
-    delivered: ['已送达', 'Delivered'],
-    failed: ['操作失败', 'Request failed'],
     openChapter: ['看对应章节', 'Read chapter'],
-    hostConnecting: ['正在连接 Orca', 'Connecting to Orca'],
-    hostReady: ['已连接 Orca', 'Connected to Orca'],
-    hostError: ['Orca 连接失败', 'Orca connection failed'],
-    hostErrorHelp: ['发送功能已停用，复制仍可使用。', 'Sending is off. Copy still works.'],
-    target: ['发送目标', 'Send to'],
-    noTarget: ['没有活跃的终端或对话，可以先复制。', 'No active terminal or chat. You can still copy.'],
-    refresh: ['刷新目标', 'Refresh targets'],
-    retry: ['重试', 'Retry'],
-    terminal: ['终端', 'Terminal'],
-    chat: ['对话', 'Chat'],
-    newAgent: ['新开', 'New'],
   }
 
   const CATEGORIES = {
@@ -524,7 +479,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     understand: ['理解代码', 'Understand'],
     design: ['设计与对抗', 'Design and panels'],
     verify: ['验收与交付', 'Verify and ship'],
-    custom: ['我的自定义', 'My prompts'],
   }
 
   const GATES = [
@@ -538,10 +492,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     {
       badge: ['L0 准备，每个仓库一次', 'L0 Setup, once per repo'],
       title: ['建立项目验证技能', 'Create the project verification skill'],
-      desc: {
-        offline: ['安装 pstack 后，先在你的仓库运行这条命令，让 Agent 拿到和你一样的验收方法。没有这一步就不要挂机。', 'After installing pstack, run this in your repo first so agents verify work the way you do. Do not leave runs unattended without it.'],
-        hosted: ['在 pstack setup 面板完成安装和同步后，先在你的仓库运行这条命令，让 Agent 拿到和你一样的验收方法。没有这一步就不要挂机。', 'After installing and syncing in the pstack setup panel, run this in your repo first so agents verify work the way you do. Do not leave runs unattended without it.'],
-      },
+      desc: ['安装 pstack 后，先在你的仓库运行这条命令，让 Agent 拿到和你一样的验收方法。没有这一步就不要挂机。', 'After installing pstack, run this in your repo first so agents verify work the way you do. Do not leave runs unattended without it.'],
       prompt: ['/create-verification-skill', '/create-verification-skill'],
     },
     {
@@ -797,72 +748,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   let textLang = lang
   const query = { prompts: '', catalog: '' }
   const blanks = {}
-  let selectedTarget = ''
-
-  function createHostAdapter(onChange) {
-    const token = JSON.parse(byId('pstack-host-config').textContent)?.token
-    const managed = Boolean(token) && location.protocol === 'http:'
-    let latest = 0
-    let state = { status: managed ? 'connecting' : 'offline', workspace: '', targets: [], lang: '', prompts: null, message: '', promptsMessage: '' }
-    const update = (next) => {
-      state = { ...state, ...next }
-      onChange()
-    }
-
-    async function request(path, body) {
-      try {
-        const res = await fetch(path, {
-          method: body ? 'POST' : 'GET',
-          headers: { 'Content-Type': 'application/json', 'X-Pstack-Token': token },
-          body: body && JSON.stringify(body),
-        })
-        const data = await res.json()
-        return data?.ok ? data : { ok: false, message: data?.message || '' }
-      } catch (err) {
-        return { ok: false, message: err.message }
-      }
-    }
-
-    const toTargets = ({ terminals = [], chats = [], agents = [] }) => [
-      ...terminals.map((t) => ({ kind: 'terminal', id: t.id, name: t.title || t.agent || t.id })),
-      ...chats.map((c) => ({ kind: 'chat', id: c.id, name: c.title || c.agent || c.id })),
-      ...agents.map((a) => ({ kind: 'agent', id: a.id, name: a.name || a.id })),
-    ]
-
-    return {
-      get state() { return state },
-      async sync(nextLang) {
-        if (!managed) return
-        latest += 1
-        const version = latest
-        update({ status: 'connecting', message: '', promptsMessage: '', lang: nextLang, prompts: nextLang === state.lang ? state.prompts : null })
-        const [targets, prompts] = await Promise.all([request('/api/targets'), request(`/api/prompts?lang=${nextLang}`)])
-        if (version !== latest) return
-        update({
-          ...(targets.ok
-            ? { status: 'ready', targets: toTargets(targets), workspace: targets.workspace?.displayName || targets.workspace?.branch || '' }
-            : { status: 'error', targets: [], workspace: '', message: targets.message }),
-          prompts: prompts.ok ? prompts.items : null,
-          promptsMessage: prompts.ok ? '' : prompts.message || t('failed'),
-        })
-      },
-      copy: (text) => (managed ? request('/api/dispatch', { mode: 'copy', text }) : { ok: false }),
-      deliver: ({ kind, id }, act, text) => request('/api/dispatch', {
-        terminal: { mode: act === 'fill' ? 'fill-terminal' : 'send-terminal', targetId: id, text },
-        chat: { mode: 'send-chat', targetId: id, text },
-        agent: { mode: 'launch-agent', agent: id, text },
-      }[kind]),
-      savePrompt: (item, itemLang) => request('/api/prompts', { action: 'save', lang: itemLang, item }),
-    }
-  }
-
-  const host = createHostAdapter(renderHostParts)
-  const offline = host.state.status === 'offline'
-
-  const pick = (value) => {
-    const pair = Array.isArray(value) ? value : value[offline ? 'offline' : 'hosted']
-    return pair[LANGS.indexOf(lang)]
-  }
+  const pick = (pair) => pair[LANGS.indexOf(lang)]
   const t = (key) => pick(TEXT[key])
   const countLabel = (n, key) => `${n} ${t(n === 1 ? `${key}One` : key)}`
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -910,7 +796,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       await navigator.clipboard.writeText(text)
       return true
     } catch {
-      return legacyCopy(text) || (await host.copy(text)).ok
+      return legacyCopy(text)
     }
   }
 
@@ -920,79 +806,11 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     toast(t('copyFailed'), true)
   }
 
-  async function deliver(act, text) {
-    const target = host.state.targets.find((item) => targetValue(item) === selectedTarget)
-    const res = await host.deliver(target, act, text)
-    toast(res.ok ? res.detail || t('delivered') : res.message || t('failed'), !res.ok)
-  }
-
-  const firstSkill = (text) => /(?:^|\s)(\/[a-z][a-z-]*)/.exec(text)?.[1] ?? ''
-
-  async function saveSnippet(bar, text) {
-    const { title, when } = bar.dataset
-    const res = await host.savePrompt({ title, category: 'custom', when, example: text, template: text, skill: firstSkill(text) }, lang)
-    if (!res.ok) return toast(res.message || t('failed'), true)
-    toast(t('saved'))
-    await host.sync(lang)
-  }
-
-  const targetValue = ({ kind, id }) => `${kind}::${id}`
-  const DELIVERY = { terminal: ['fill', 'send'], chat: ['send'], agent: ['launch'] }
-  const ACT_ICON = { fill: 'term', send: 'send', launch: 'plus' }
-
-  function actionButtons(bar) {
-    const { save, chapter } = bar.dataset
-    const { status, targets } = host.state
-    const target = targets.find((item) => targetValue(item) === selectedTarget)
-    const waiting = status === 'connecting' ? ' aria-disabled="true"' : ''
-    const button = (act, name, extra = '') => `<button type="button" class="btn${extra}" id="${esc(bar.id)}-${act}" data-act="${act}"${act === 'copy' ? '' : waiting}>${icon(name)}${esc(t(act))}</button>`
-    const delivery = target ? DELIVERY[target.kind].map((act, i) => button(act, ACT_ICON[act], i === 0 ? ' primary' : '')) : []
-    return [
-      ...delivery,
-      button('copy', 'copy'),
-      save && (status === 'ready' || (status === 'connecting' && targets.length > 0)) ? button('save', 'plus') : '',
-      chapter ? `<button type="button" class="btn" data-open-chapter="${esc(chapter)}">${icon('book')}${esc(t('openChapter'))}</button>` : '',
-    ].join('')
-  }
-
-  function snippet(key, text, { save = false, chapter = '', title = '', when = '' } = {}) {
-    return `<div class="snippet"><pre class="code-snippet">${esc(text)}</pre><div class="snippet-actions" id="bar-${esc(key)}" lang="${HTML_LANG[lang]}" data-save="${save ? 'yes' : ''}" data-chapter="${esc(chapter)}" data-title="${esc(title)}" data-when="${esc(when)}"></div></div>`
-  }
-
-  function renderActions(root) {
-    for (const bar of root.querySelectorAll('.snippet-actions')) setHtml(bar, actionButtons(bar))
-  }
-
-  function renderHostBar() {
-    const { status, targets, workspace, message } = host.state
-    if (offline) return
-    const pill = {
-      connecting: `<span class="pill">${icon('loop')}${esc(t('hostConnecting'))}</span>`,
-      ready: `<span class="pill ok" title="${esc([t('hostReady'), workspace].filter(Boolean).join(' · '))}">${icon('check')}${workspace ? `<span class="host-label">${esc(t('hostReady'))} · </span>${esc(workspace)}` : esc(t('hostReady'))}</span>`,
-      error: `<span class="pill danger">${icon('cross')}${esc(t('hostError'))}</span>`,
-    }[status]
-    const label = ({ kind, name }) => `${t(kind === 'agent' ? 'newAgent' : kind)}: ${name}`
-    const current = targets.find((item) => targetValue(item) === selectedTarget)
-    const note = {
-      connecting: '',
-      ready: t('noTarget'),
-      error: `${message ? `${message} ` : ''}${t('hostErrorHelp')}`,
-    }[status]
-    const options = targets.map((item) => `<option value="${esc(targetValue(item))}"${item === current ? ' selected' : ''}>${esc(label(item))}</option>`).join('')
-    const body = current
-      ? `<select id="targetSelect" aria-label="${esc(t('target'))}" title="${esc(label(current))}"${status === 'connecting' ? ' disabled' : ''}>${options}</select>`
-      : `<p>${esc(note)}</p>`
-    const refresh = esc(t(status === 'error' ? 'retry' : 'refresh'))
-    setHtml(byId('hostBar'), `<div class="host-bar${current ? ' has-target' : ''}"><span role="status">${pill}</span>${body}<button type="button" class="btn" id="refreshTargetsBtn" aria-label="${refresh}" title="${refresh}">${icon('loop')}<span${status === 'error' ? '' : ' class="wide-only"'}>${refresh}</span></button></div>`)
-  }
-
-  function renderHostParts() {
-    const { targets } = host.state
-    if (!targets.some((item) => targetValue(item) === selectedTarget)) selectedTarget = targets[0] ? targetValue(targets[0]) : ''
-    renderHostBar()
-    renderPrompts()
-    renderActions(document)
-    keepRoutedSectionInView()
+  function snippet(key, text, chapter) {
+    const link = chapter ? `<button type="button" class="btn" data-open-chapter="${esc(chapter)}">${icon('book')}${esc(t('openChapter'))}</button>` : ''
+    return `<div class="snippet"><pre class="code-snippet">${esc(text)}</pre><div class="snippet-actions" lang="${HTML_LANG[lang]}">
+      <button type="button" class="btn primary" id="bar-${esc(key)}-copy" data-act="copy">${icon('copy')}${esc(t('copy'))}</button>${link}
+    </div></div>`
   }
 
   function renderShell() {
@@ -1048,9 +866,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   }
 
   function renderAutonomy() {
-    if (offline) {
-      byId('installHelp').innerHTML = `<details><summary>${icon('chev')}<span>${esc(t('installTitle'))}</span></summary><div class="details-body"><p>${esc(t('installBody'))}</p>${snippet('install', 'orca plugin install parkth1026/pstack-orca')}</div></details>`
-    }
+    byId('installHelp').innerHTML = `<details><summary>${icon('chev')}<span>${esc(t('installTitle'))}</span></summary><div class="details-body"><p>${esc(t('installBody'))}</p>${snippet('install', 'orca plugin install parkth1026/pstack-orca')}</div></details>`
     byId('origins').innerHTML = `<summary>${icon('chev')}<span>${esc(t('originTitle'))}</span></summary>
       <div class="details-body"><p class="muted">${esc(t('originLead'))}</p><div class="grid">${ORIGINS.map((o) => `<div class="origin"><h3>${esc(pick(o.title))}</h3><p>${esc(pick(o.body))}</p><p class="muted">${esc(t('originSources'))} ${o.sources.map(originSource).join(' · ')}</p></div>`).join('')}</div></div>`
     byId('ladderGrid').innerHTML = STAGES.map((s, i) => `
@@ -1058,7 +874,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
         <div class="pills"><span class="pill${s.featured ? ' accent' : ''}">${esc(pick(s.badge))}</span></div>
         <h3>${esc(pick(s.title))}</h3>
         <p class="muted">${esc(pick(s.desc))}</p>
-        ${snippet(`stage-${i}`, pick(s.prompt), { save: true, title: pick(s.title), when: pick(s.desc) })}
+        ${snippet(`stage-${i}`, pick(s.prompt))}
       </article>`).join('')
     const [first, ...rest] = PITFALLS
     byId('pitfallFirst').innerHTML = `<h3>${esc(t('pitfallTitle'))}</h3>${pitfallTable([first])}`
@@ -1074,7 +890,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       <article class="card scene-card">
         <div class="scene-head">${sceneMark(i)}<h3>${esc(pick(s.title))}</h3><span class="pill">${esc(s.stage)}</span><p class="muted">${esc(pick(s.when))}</p></div>
         <div class="pills">${s.chips.map((chip) => `<button type="button" class="chip" data-find-prompt="${esc(chip)}">${esc(chip)}</button>`).join('')}</div>
-        ${snippet(`scene-${i}`, s.prompt, { save: true, title: pick(s.title), when: pick(s.when), chapter: s.chapter })}
+        ${snippet(`scene-${i}`, s.prompt, s.chapter)}
       </article>`).join('')
   }
 
@@ -1108,12 +924,11 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     centerRouter(byId('diagramGrid'))
   }
 
-  const BLANK_RE = /<([^<>\r\n]{1,40})>/g
+  const BLANK_RE = /<([^<>\r\n]+)>/g
   const blankNames = (template) => [...new Set([...template.matchAll(BLANK_RE)].map((m) => m[1].trim()).filter(Boolean))]
   const fillBlanks = (template, values = {}) => template.replace(BLANK_RE, (whole, name) => (values[name.trim()]?.trim() ? values[name.trim()] : whole))
 
-  const promptItems = () => host.state.prompts
-    || DATA.builtinPrompts.map((p) => ({ id: p.id, category: p.category, stage: p.stage, skill: p.skill, ...p[lang] }))
+  const promptItems = () => DATA.builtinPrompts.map((p) => ({ id: p.id, category: p.category, stage: p.stage, skill: p.skill, ...p[lang] }))
 
   const CATALOGS = { playbooks: 'Playbooks', skills: 'Skills', principles: 'Principles' }
 
@@ -1154,8 +969,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 
   function renderPrompts() {
     renderTabs('promptTabs')
-    const { promptsMessage } = host.state
-    byId('promptNotice').innerHTML = promptsMessage ? `<p class="callout danger" style="margin-bottom:14px" role="alert">${esc(t('promptsFailed'))} ${esc(promptsMessage)}</p>` : ''
     const category = TABS.promptTabs.active
     const needle = query.prompts.trim().toLowerCase()
     const items = promptItems().filter((p) => (category === 'all' || p.category === category)
@@ -1165,14 +978,12 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       <article class="card prompt-card" data-prompt="${esc(p.id)}">
         <div><h3>${esc(p.title)}</h3><p class="muted">${esc(p.when)}</p></div>
         <div class="pills">
-          ${p.pinned ? `<span class="pill accent">${icon('pin')}${esc(t('pinned'))}</span>` : ''}
           ${p.stage ? `<span class="pill">${esc(p.stage)}</span>` : ''}
           ${p.skill ? `<span class="pill">${esc(p.skill)}</span>` : ''}
         </div>
         ${blankNames(p.template).length ? `<div class="blanks">${blankNames(p.template).map((name, i) => `<label>${esc(name)}<input type="text" id="blank-${esc(p.id)}-${i}" data-blank="${esc(name)}" value="${esc(blanks[p.id]?.[name] || '')}" autocomplete="off"></label>`).join('')}</div>` : ''}
-        ${snippet(`prompt-${p.id}`, fillBlanks(p.template, blanks[p.id]), { title: p.title, when: p.when })}
+        ${snippet(`prompt-${p.id}`, fillBlanks(p.template, blanks[p.id]))}
       </article>`).join('') || `<p class="muted">${esc(t('promptNone'))}</p>`)
-    renderActions(byId('promptGrid'))
   }
 
   function renderCatalog() {
@@ -1233,7 +1044,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
         i += 1
         const code = takeWhile((l) => !l.startsWith('```')).join('\n')
         i += 1
-        out.push(line === '```mermaid' ? diagramSvg(diagrams.shift(), textLang) : snippet(`code-${i}`, code, { save: true, title: chapterTitle(chapter, textLang) }))
+        out.push(line === '```mermaid' ? diagramSvg(diagrams.shift(), textLang) : snippet(`code-${i}`, code))
       } else if (heading) {
         const tag = `h${heading[1].length + 2}`
         out.push(`<${tag} id="chapter-${anchors.shift()}" tabindex="-1">${inlineMarkdown(heading[2])}</${tag}>`)
@@ -1274,7 +1085,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     byId('chapterContent').lang = HTML_LANG[textLang]
     setHtml(byId('chapterContent'), `${chapterGuide(DATA.chapters[index])}${chapterSource()}<div class="chapter-text" id="chapterText" lang="${HTML_LANG[textLang]}">${renderMarkdown(DATA.chapters[index])}</div>`)
     centerRouter(byId('chapterContent'))
-    renderActions(byId('chapterContent'))
     const [previous, next] = [DATA.chapters[index - 1], DATA.chapters[index + 1]]
     byId('chapterPager').setAttribute('aria-label', t('chapterTabs'))
     byId('chapterPager').innerHTML = `<span>${previous ? chapterLink(previous, `← ${esc(chapterTitle(previous))}`) : ''}</span><span>${next ? chapterLink(next, `${esc(chapterTitle(next))} →`) : ''}</span>`
@@ -1296,7 +1106,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     renderDiagrams()
     renderCatalog()
     renderChapter()
-    renderHostParts()
+    renderPrompts()
+    keepRoutedSectionInView()
   }
 
   let routedSection = null
@@ -1322,7 +1133,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     const side = byId('side')
     const pinned = matchMedia('(max-width: 959px)').matches ? side.offsetHeight + parseFloat(getComputedStyle(side).top) : 0
     document.documentElement.style.setProperty('--pinned', `${pinned}px`)
-    document.documentElement.style.setProperty('--host-bar', `${byId('hostBar').offsetHeight}px`)
     keepRoutedSectionInView()
   }
 
@@ -1330,7 +1140,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     lang = next
     textLang = next
     renderAll()
-    host.sync(lang)
   }
 
   function applyRoute() {
@@ -1359,12 +1168,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     const act = e.target.closest('[data-act]')
     if (act) {
       if (act.getAttribute('aria-disabled') === 'true') return
-      const bar = act.closest('.snippet-actions')
-      const code = bar.closest('.snippet').querySelector('.code-snippet')
-      const run = { copy: () => copySnippet(code), save: () => saveSnippet(bar, code.textContent) }[act.dataset.act]
-        || (() => deliver(act.dataset.act, code.textContent))
+      const code = act.closest('.snippet').querySelector('.code-snippet')
       act.setAttribute('aria-disabled', 'true')
-      run().finally(() => { if (host.state.status !== 'connecting' || act.dataset.act === 'copy') act.removeAttribute('aria-disabled') })
+      copySnippet(code).finally(() => act.removeAttribute('aria-disabled'))
       return
     }
     const chapter = e.target.closest('[data-open-chapter]')
@@ -1406,10 +1212,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       renderChapter()
       return
     }
-    if (e.target.closest('#refreshTargetsBtn')) {
-      host.sync(lang)
-      return
-    }
     if (e.target.closest('#langBtn')) {
       switchLang(lang === 'zh' ? 'en' : 'zh')
       store.write('lang', lang)
@@ -1436,9 +1238,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       gates[e.target.dataset.gate] = e.target.checked
       store.write('gates', gates)
       renderGates()
-    } else if (e.target.matches('#targetSelect')) {
-      selectedTarget = e.target.value
-      renderHostParts()
     }
   })
 
@@ -1462,11 +1261,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   addEventListener('scroll', markActiveSection, { passive: true })
   const pinnedBars = new ResizeObserver(measurePinnedBars)
   pinnedBars.observe(byId('side'))
-  pinnedBars.observe(byId('hostBar'))
 
   renderAll()
   applyRoute()
-  host.sync(lang)
 })()
 </script>
 </body>

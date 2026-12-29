@@ -17,9 +17,15 @@ Requirements: **Orca 1.4.248+** and **Node.js 22+**.
 orca plugin install parkth1026/pstack-orca
 ```
 
-Open **pstack setup** in the Orca sidebar for the single-page three-step setup flow: **1. Install** (detect local CLIs and sync `codex`, `antigravity`, and/or `claude`, while listing other detected passthrough CLIs), **2. Role Overrides** (optional sparse overrides across `code`, `judgment`, `swarm`, `reviewers`, and `judge`, with primary + backup fallback for single roles and upstream `large` / `medium` / `small` presets, stored in `~/.config/pstack-orca/config.json`), and **3. Quick Start** (core spirit, copy-ready prompt recipes, project verification skills, and one-click launch of the built-in **pstack Visual Guide** web page with the 4-stage hands-off autonomy ladder, six core workflows, 3 flowcharts, 23 editable prompts, and the full upstream guide, overview plus 10 chapters, in Chinese and English with a per-chapter switch). The guide is one self-contained file, `guide/index.html`, that also opens offline from disk.
+Open **pstack setup**, the only sidebar panel.
 
-Open **pstack prompts** (`Mod+Alt+P` in the right sidebar) for an editable prompt workbench persisted in `~/.config/pstack-orca/prompts.json`: browse when-to-use examples, fill `<placeholder>` forms, fill active CLI terminal inputs without submitting (`enter: false`), send to Orca Chat, or launch a fresh agent.
+1. **Install** detects local CLIs. Sync skills to Codex, Antigravity or Claude Code.
+2. **Role Overrides** optionally sets the five roles in `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles.
+3. **Quick Start** lets you copy commands and starter prompts. Choose `$name` for Codex or `/name` for Claude Code and Antigravity. Start with `/poteto-mode` and describe the goal, the checks and the evidence you want.
+
+Select **Open Visual Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 23 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
+
+The trusted worker runs under your user account. The manifest requests no additional Orca capabilities.
 
 Or run the direct installer CLI from a checkout:
 

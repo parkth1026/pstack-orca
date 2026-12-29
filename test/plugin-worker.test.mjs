@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict'
+import childProcess from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import activate, { collectTargets, deactivate, detectAgents, dispatchPrompt, listAgentModels, orcaLaunch } from '../main.mjs'
+import activate, { deactivate, detectAgents, listAgentModels, orcaLaunch } from '../main.mjs'
 
-const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version
+const manifest = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8'))
+const PLUGIN_VERSION = manifest.version
+
+test('the plugin contributes only setup, status and guide, with no shortcut or host grants', () => {
+  assert.deepEqual(manifest.capabilities, [])
+  assert.deepEqual(manifest.contributes.panels.map((p) => p.id), ['pstack-setup'])
+  assert.deepEqual(manifest.contributes.commands.map((c) => c.id), ['parkth1026-pstack.status', 'parkth1026-pstack.guide'])
+  assert.equal(manifest.contributes.keybindings, undefined)
+})
 
 function makeMockOrca() {
   const handlers = new Map()
@@ -27,7 +37,7 @@ function makeMockOrca() {
   return { orca, handlers, commands, statusUpdates, logs }
 }
 
-test('plugin worker registers 10 handlers, updates statusBar, and auto-resyncs drifted installs', async (t) => {
+test('plugin worker registers seven handlers, updates statusBar, and auto-resyncs drifted installs', async (t) => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'pstack-worker-test-'))
   const savedEnv = {
     HOME: process.env.HOME,
@@ -50,15 +60,12 @@ test('plugin worker registers 10 handlers, updates statusBar, and auto-resyncs d
 
   assert.deepEqual(
     [...mock.handlers.keys()].sort(),
-    ['agent-models', 'cleanup-legacy', 'dispatch', 'open-guide', 'prompts', 'remove', 'save-routing', 'status', 'sync', 'targets']
+    ['agent-models', 'cleanup-legacy', 'open-guide', 'remove', 'save-routing', 'status', 'sync']
   )
   assert.deepEqual(
     [...mock.commands.keys()].sort(),
-    ['parkth1026-pstack.guide', 'parkth1026-pstack.prompts', 'parkth1026-pstack.status']
+    ['parkth1026-pstack.guide', 'parkth1026-pstack.status']
   )
-  const listedPrompts = await mock.handlers.get('prompts')({ action: 'list', lang: 'zh' })
-  assert.equal(listedPrompts.ok, true)
-  assert.ok(listedPrompts.items.length >= 15)
   await deactivate()
   assert.equal((await mock.handlers.get('agent-models')({ agent: 'x & calc' })).code, 'invalid_config')
   assert.match(mock.statusUpdates.at(-1).text, /not installed/)
@@ -211,79 +218,41 @@ test('Windows .cmd/.bat launch rejects unsafe cmd.exe metacharacters before spaw
   assert.ok(mock.logs.some((l) => l.includes('Unsafe cmd.exe argument')))
 })
 
-test('collectTargets and dispatchPrompt fill terminal without Enter, send with Enter, launch agent, and reject invalid inputs', async () => {
-  const calls = []
-  const orca = {
-    log: () => {},
-    host: {
-      call: async (method, params) => {
-        calls.push({ method, params })
-        if (method === 'workspace.readContext') {
-          return { workspaceId: 'ws-1', displayName: 'demo', branch: 'main', terminals: [{ id: 'term-1', title: 'Codex' }] }
-        }
-        if (method === 'agents.list') {
-          return { agents: [{ terminalId: 'term-1', title: 'Codex CLI', agent: 'codex', state: 'waiting' }] }
-        }
-        if (method === 'terminal.sendText') return { accepted: true }
-        if (method === 'agent.launch') return { terminalId: 'term-new' }
-        return { ok: true }
-      },
-    },
-  }
-
-  const targets = await collectTargets(orca, async () => [{ id: 'codex', name: 'Codex' }])
-  assert.equal(targets.ok, true)
-  assert.equal(targets.terminals[0].id, 'term-1')
-  assert.equal(targets.terminals[0].title, 'Codex CLI')
-
-  const fill = await dispatchPrompt(orca, { mode: 'fill-terminal', targetId: 'term-1', text: '/poteto-mode fix bug' })
-  assert.equal(fill.ok, true)
-  assert.deepEqual(calls.at(-1), { method: 'terminal.sendText', params: { terminalId: 'term-1', text: '/poteto-mode fix bug', enter: false } })
-
-  const send = await dispatchPrompt(orca, { mode: 'send-terminal', targetId: 'term-1', text: '/poteto-mode fix bug' })
-  assert.equal(send.ok, true)
-  assert.deepEqual(calls.at(-1), { method: 'terminal.sendText', params: { terminalId: 'term-1', text: '/poteto-mode fix bug', enter: true } })
-
-  const launch = await dispatchPrompt(orca, { mode: 'launch-agent', agent: 'codex', text: '/poteto-mode build' })
-  assert.equal(launch.ok, true)
-  assert.equal(launch.terminalId, 'term-new')
-
-  assert.equal((await dispatchPrompt(orca, { mode: 'fill-terminal', targetId: 'term-1', text: '   ' })).code, 'invalid_config')
-  assert.equal((await dispatchPrompt(orca, { mode: 'send-chat', targetId: 'bad', text: 'hi' })).code, 'invalid_config')
-  assert.equal((await dispatchPrompt(orca, { mode: 'launch-agent', agent: 'bad & cli', text: 'hi' })).code, 'invalid_config')
-})
-
-test('collectTargets reports a failure only when no target source answers', async (t) => {
-  const savedCli = process.env.ORCA_CLI_COMMAND
-  process.env.ORCA_CLI_COMMAND = join(tmpdir(), 'pstack-missing-orca.exe')
-  t.after(() => {
-    if (savedCli === undefined) delete process.env.ORCA_CLI_COMMAND
-    else process.env.ORCA_CLI_COMMAND = savedCli
+test('Quick Start passes literal UTF-8 to the clipboard utility and reports a failed write', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'pstack-copy-test-'))
+  const saved = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = home
+  const output = join(home, 'clipboard')
+  const spawn = childProcess.spawn
+  const command = '$poteto-mode <现象>。复现并验证。'
+  let exitCode = 0
+  const utility = t.mock.method(childProcess, 'spawn', (cmd, args, options) => {
+    assert.ok(['powershell.exe', 'pbcopy', 'wl-copy', 'xclip'].includes(cmd))
+    assert.ok(!args.join(' ').includes(command))
+    return spawn(process.execPath, ['-e', `
+      const fs = require('node:fs')
+      fs.writeFileSync(process.argv[1], fs.readFileSync(0))
+      process.exitCode = ${exitCode}
+    `, output], options)
   })
-  const orcaWith = (answers) => ({
-    log: () => {},
-    host: {
-      call: async (method) => {
-        if (!(method in answers)) throw new Error(`${method} is down`)
-        return answers[method]
-      },
-    },
+  syncBuiltinESMExports()
+  t.after(async () => {
+    utility.mock.restore()
+    syncBuiltinESMExports()
+    await deactivate()
+    if (saved === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = saved
+    rmSync(home, { recursive: true, force: true })
   })
-  const collect = (answers, agentsCache) => {
-    const orca = orcaWith(answers)
-    return collectTargets(orca, agentsCache ?? (() => detectAgents(orca)))
-  }
-
-  const down = await collect({})
-  assert.deepEqual([down.ok, down.code], [false, 'io_error'])
-  assert.match(down.message, /workspace\.readContext is down/)
-  assert.equal((await collect({}, async () => { throw new Error('cache is down') })).ok, false)
-  assert.equal((await collectTargets({}, async () => [])).ok, false)
-
-  const nothing = { ok: true, workspace: null, terminals: [], chats: [], agents: [] }
-  assert.deepEqual(await collect({ 'workspace.readContext': null }), nothing)
-  assert.deepEqual(await collect({ 'agents.list': { agents: [] } }), nothing)
-  assert.deepEqual(await collect({}, async () => [{ id: 'codex', name: 'Codex' }]), { ...nothing, agents: [{ id: 'codex', name: 'Codex' }] })
+  const mock = makeMockOrca()
+  await activate(mock.orca)
+  const copy = (text) => mock.handlers.get('open-guide')({ action: 'copy-command', command: text })
+  assert.equal((await copy('/how\n/why')).code, 'invalid_config')
+  assert.equal(utility.mock.callCount(), 0)
+  assert.deepEqual(await copy(command), { ok: true, copied: true })
+  assert.equal(readFileSync(output, 'utf8'), command)
+  exitCode = 1
+  assert.equal((await copy('/how')).code, 'io_error')
 })
 
 test('concurrent open-guide calls share one server and deactivate stops it', async (t) => {

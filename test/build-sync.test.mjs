@@ -5,9 +5,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { DATA_SLOT, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
+import { DEFAULT_GUIDE_OUT, DATA_SLOT, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
 import { buildTree, readPinnedVersion, render, sha256Normalized, UPSTREAM_ANCHORS, validate } from '../scripts/build-tree.mjs'
-import { HOST_CONFIG_SLOT } from '../scripts/guide-server.mjs'
 import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -170,10 +169,10 @@ function writeTranslations(source, guideDir) {
   const hashes = {}
   for (const name of readdirSync(upstream).filter((n) => n.endsWith('.md'))) {
     const english = readFileSync(join(upstream, name), 'utf8').replace(/\r\n/g, '\n')
-    let inFence = false
+    let inDiagram = false
     const chinese = english.split('\n').map((line) => {
-      if (line.startsWith('```')) inFence = !inFence
-      return inFence || line.trim() === '' || line.startsWith('```') ? line : `${line} 中文`
+      if (line.startsWith('```')) inDiagram = line === '```mermaid'
+      return inDiagram || /^\/[\w-]+$|^\/add-plugin pstack$/.test(line) || line.trim() === '' || line.startsWith('```') ? line : `${line} 中文`
     })
     writeFileSync(join(dir, name), chinese.join('\n'))
     hashes[name] = sha256Normalized(english)
@@ -392,10 +391,9 @@ test('a custom tree output leaves the guide alone unless a guide output is named
 
 test('text that looks like markup or a replacement pattern survives into the guide data unchanged', () => {
   const template = readFileSync(TEMPLATE_PATH, 'utf8')
-  const html = renderTemplate(template, { text: HOSTILE_TEXT, slot: HOST_CONFIG_SLOT })
-  assert.deepEqual(guideData(html), { text: HOSTILE_TEXT, slot: HOST_CONFIG_SLOT })
+  const html = renderTemplate(template, { text: HOSTILE_TEXT, slot: DATA_SLOT })
+  assert.deepEqual(guideData(html), { text: HOSTILE_TEXT, slot: DATA_SLOT })
   assert.equal(html.split('</script>').length, template.split('</script>').length)
-  assert.equal(html.split(HOST_CONFIG_SLOT).length, 2)
 })
 
 test('--check reports a stale or missing guide/index.html', (t) => {
@@ -423,9 +421,7 @@ test('a broken template or upstream guide fails before tree/ or the guide is tou
     [/Missing guide template/, () => rmSync(f.guideTemplate)],
     [/__PSTACK_GUIDE_DATA__ exactly once/, setTemplate(template.replace(DATA_SLOT, ''))],
     [/__PSTACK_GUIDE_DATA__ exactly once/, setTemplate(template.replace(DATA_SLOT, DATA_SLOT.repeat(2)))],
-    [/pstack-host-config.* exactly once/, setTemplate(template.replace(HOST_CONFIG_SLOT, ''))],
-    [/pstack-host-config.* exactly once/, setTemplate(template.replace(HOST_CONFIG_SLOT, HOST_CONFIG_SLOT.repeat(2)))],
-    [/both slots before its script/, setTemplate(template.replace(HOST_CONFIG_SLOT, '').replace('</body>', () => `${HOST_CONFIG_SLOT}</body>`))],
+    [/the data slot before its script/, setTemplate(template.replace(DATA_SLOT, '').replace('</body>', () => `${DATA_SLOT}</body>`))],
     [/Missing upstream guide chapter: .*03-/, () => rmSync(f.chapter(chapterFile))],
     [/Duplicate upstream guide chapter 03-/, () => writeFileSync(f.chapter('03-again.md'), '# Again\n')],
     [/Unexpected upstream guide chapter: .*11-extra\.md/, () => writeFileSync(f.chapter('11-extra.md'), '# Extra\n')],
@@ -460,7 +456,7 @@ test('a Chinese chapter that is missing, extra, incomplete, or older than its so
   const append = (text) => {
     for (const path of [f.chapter(ninth), f.translation(ninth)]) writeFileSync(path, `${readFileSync(path, 'utf8').trimEnd()}\n\n${text}\n`)
   }
-  append('## Prune 精简\n\nCovers `.cursor/rules/**` and `.cursor/skills/**`, 见 [setup 配置](./01-setup.md).\n\n- First 一\n- Second 二\n\n```text\n/verify-<app> with check.sh --json\n```')
+  append('## Prune 精简\n\nCovers `.cursor/rules/**` and `.cursor/skills/**`, 见 [setup 配置](./01-setup.md).\n\n- First 一\n- Second 二\n\n```text\n/verify-<app> 检查 check.sh --json\n```')
   const recordHashes = () => {
     const hashes = Object.fromEntries(readdirSync(f.translation('')).filter((n) => n.endsWith('.md')).map((n) => [n, sha256Normalized(readFileSync(f.chapter(n), 'utf8'))]))
     writeFileSync(f.translation(SOURCE_HASHES), JSON.stringify(hashes))
@@ -485,7 +481,7 @@ test('a Chinese chapter that is missing, extra, incomplete, or older than its so
     [/missing \[`\.cursor\/rules\/\*\*`\]/, edit(ninth, '`.cursor/rules/**`', '规则目录')],
     [/missing \[`\.cursor\/skills\/\*\*`\], added \[`\.cursor\/skills\/`\]/, edit(ninth, '`.cursor/skills/**`', '`.cursor/skills/`')],
     [/missing \[\]\(\.\/01-setup\.md\)\]/, edit(ninth, '[setup 配置](./01-setup.md)', '配置')],
-    [/missing \[<app>\]/, edit(ninth, '/verify-<app> with', '/verify- with')],
+    [/missing \[<app>\]/, edit(ninth, '/verify-<app> 检查', '/verify- 检查')],
     [/must be - like the upstream text "- Second/, edit(ninth, '\n- Second 二', '')],
     [/must be ## like the upstream text "## Prune/, edit(ninth, '## Prune 精简', 'Prune 精简')],
     [/is not translated: "- First/, edit(ninth, '- First 一', '- First')],
@@ -506,6 +502,54 @@ test('a Chinese chapter that is missing, extra, incomplete, or older than its so
     rmSync(f.translation('11-extra.md'), { force: true })
   }
   assert.equal(f.build().ok, true)
+})
+
+test('the six translation regressions stop dry run, write and check before either output changes', (t) => {
+  const f = guideFixture(t)
+  const { chapters } = guideData(readFileSync(DEFAULT_GUIDE_OUT, 'utf8'))
+  const names = readdirSync(f.translation('')).filter((name) => name.endsWith('.md'))
+  const hashes = {}
+  for (const name of names) {
+    const chapter = chapters.find((c) => name.startsWith(c.number))
+    if (chapter) {
+      for (const [path, text] of [[f.chapter(name), chapter.markdown], [f.translation(name), chapter.markdownZh]]) {
+        const examples = text.match(/^```text\n[\s\S]*?^```$|^\*\*.*\/architect.*$/gm) ?? []
+        writeFileSync(path, [readFileSync(path, 'utf8'), ...examples, ''].join('\n\n'))
+      }
+    }
+    hashes[name] = sha256Normalized(readFileSync(f.chapter(name), 'utf8'))
+  }
+  writeFileSync(f.translation(SOURCE_HASHES), JSON.stringify(hashes))
+  const baseline = f.build({ dryRun: true })
+  assert.equal(baseline.ok, true, baseline.problems?.join('\n'))
+  writeFileSync(f.guideOut, 'old guide')
+  mkdirSync(f.outDir)
+  writeFileSync(join(f.outDir, 'existing.md'), 'keep')
+
+  for (const [number, pattern, replacement, expected] of [
+    ['01', /\/add-plugin pstack/, '/add-plugin', /command/],
+    ['02', /先用 \/architect/, '先用', /missing \[\/architect\]/],
+    ['02', /^继续$/m, '', /empty/],
+    ['04', /packages\//, 'services/', /missing \[packages\//],
+    ['07', /^完成标准是旧调用方.*\n/m, '', /lines/],
+    ['10', /^\/interrogate .+$/m, chapters[10].markdown.match(/^\/interrogate .+$/m)[0], /not translated/],
+  ]) {
+    const file = names.find((name) => name.startsWith(number))
+    const path = f.translation(file)
+    const original = readFileSync(path, 'utf8')
+    const broken = original.replace(pattern, replacement)
+    assert.notEqual(broken, original, String(pattern))
+    writeFileSync(path, broken)
+    for (const mode of [{ dryRun: true }, {}, { check: true }]) {
+      const res = f.build(mode)
+      assert.equal(res.code, 'validation_failed', String(pattern))
+      assert.ok(res.problems.some((p) => p.includes(file) && expected.test(p)), res.problems.join('\n'))
+      assert.equal(readFileSync(f.guideOut, 'utf8'), 'old guide')
+      assert.deepEqual(readdirSync(f.outDir), ['existing.md'])
+      assert.equal(readFileSync(join(f.outDir, 'existing.md'), 'utf8'), 'keep')
+    }
+    writeFileSync(path, original)
+  }
 })
 
 test('the committed guide matches its template, its translations, the built-in prompts, and the pinned upstream', () => {

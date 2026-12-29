@@ -17,9 +17,15 @@
 orca plugin install parkth1026/pstack-orca
 ```
 
-打开侧边栏 **pstack setup**，按单页三段入职流程操作：**1. 安装**（展示本机检测态、一键同步 `codex` / `antigravity` / `claude`，并列出其余可透传的已检测 CLI）、**2. Role Overrides**（可选稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge`，单角色支持主备顺延，并提供上游 `large` / `medium` / `small` 三档推荐预览，配置保存在 `~/.config/pstack-orca/config.json`）、**3. Quick Start**（核心原则、可复制 Prompt 模板、项目验证技能，以及一键在 Orca 内置浏览器大屏打开 **pstack Visual Guide**——含 4 阶放心挂机路线图、六大高频场景、3 张流程图、23 条可编辑提示词，以及上游指南总览与 10 个章节的中英双语全文，章内可一键对照。指南是单个自包含文件 `guide/index.html`，也可以直接从磁盘离线打开）。
+打开唯一的侧栏面板 **pstack setup**。
 
-打开右侧栏 **pstack prompts**（快捷键 `Mod+Alt+P`）使用可编辑快捷 Prompt 工作台（持久化在 `~/.config/pstack-orca/prompts.json`）：按场景查用法与示例、表单填空 `<占位符>`，一键填入当前 CLI 终端输入框（不自动回车）、直接发送到对话或新开 Agent。
+1. **安装** 会检测本机 CLI（命令行工具）。选择 Codex、Antigravity 或 Claude Code 同步技能。
+2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色选择主备 Agent。设置保存在 `~/.config/pstack-orca/config.json`。
+3. **Quick Start（快速入门）** 可一键复制常用命令和起手式。Codex 选 `$name`，Claude Code 和 Antigravity 选 `/name`。日常从 `/poteto-mode` 开始，写清目标、验收条件和想看的证据。
+
+点击 **打开可视化指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 23 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
+
+插件的 trusted worker（受信任工作进程）使用当前用户账户运行，清单不申请额外的 Orca 权限。
 
 也可以在仓库目录运行安装 CLI：
 

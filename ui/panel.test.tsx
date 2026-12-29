@@ -41,6 +41,7 @@ const hasCallout = (view: { findAll(q: { type: string }): { props?: Record<strin
   view.findAll({ type: 'Callout' }).some((node) => node.props?.title === title)
 
 type Setup = {
+  copyWorks?: boolean
   locale?: string
   agents?: { id: string, name: string }[]
   modelCatalogs?: Record<string, { id: string, label: string, isDefault: boolean, efforts: string[] }[]>
@@ -53,6 +54,7 @@ type Setup = {
 }
 
 async function mountPanel({
+  copyWorks = true,
   locale = 'en',
   agents = defaultAgents,
   modelCatalogs = catalogs,
@@ -72,6 +74,14 @@ async function mountPanel({
 
   const host = mockHost({
     requests: {
+      'open-guide': (input) => {
+        if ('action' in input) {
+          calls.push(`copy:${input.command}`)
+          return copyWorks ? { ok: true, copied: true } : { ok: false, code: 'io_error', message: 'blocked' }
+        }
+        calls.push(`guide:${input.section}:${input.lang}`)
+        return { ok: true, url: 'http://127.0.0.1/' }
+      },
       status: () => ({
         ok: true as const,
         version: '0.7.1',
@@ -128,6 +138,45 @@ async function mountPanel({
   }
   return { view, saves, calls, cleanup }
 }
+
+test('Quick Start copies each visible skill and localizes templates and guide navigation', async () => {
+  const { view, calls, cleanup } = await mountPanel()
+  const skills = ['poteto-mode', 'create-verification-skill', 'poteto-help', 'how', 'why', 'architect', 'arena',
+    'interrogate', 'deslop', 'no-comments', 'ketchup', 'correct', 'show-me-your-work']
+  const copy = async (command: string) => {
+    assert.ok(view.find({ text: command, type: 'Code' }), command)
+    const control = view.findAll({ type: 'Button' }).find((node) => node.props?.tooltip === command)
+    assert.ok(control, command)
+    await view.press(control!)
+    assert.equal(calls.at(-1), `copy:${command}`)
+  }
+  assert.ok(view.find({ text: /Codex uses \$name/ }))
+  for (const skill of skills) {
+    await copy('/' + skill)
+    assert.equal(view.findAll({ type: 'Button', text: 'Copied' }).length, 1)
+  }
+  await view.press({ text: 'Open Visual Guide', type: 'Button' })
+  assert.equal(calls.at(-1), 'guide:autonomy:en')
+  await view.press({ text: '中文', type: 'Button' })
+  assert.ok(view.find({ text: '3. 快速入门' }))
+  assert.ok(view.find({ text: /23 条可填空复制/ }))
+  await view.press({ text: '$ Codex', type: 'Button' })
+  for (const skill of skills) await copy('$' + skill)
+  await copy('$poteto-mode <现象>。先复现再修复，给出修复前后的输出。')
+  assert.ok(view.find({ type: 'Button', text: '已复制' }))
+  await view.press({ text: '打开可视化指南', type: 'Button' })
+  assert.equal(calls.at(-1), 'guide:autonomy:zh')
+  await cleanup()
+})
+
+test('Quick Start defaults to $ for Codex alone and gives a manual fallback on failure', async () => {
+  const { view, calls, cleanup } = await mountPanel({ installed: { codex: true }, copyWorks: false })
+  await view.press(view.findAll({ type: 'Button', text: 'Copy' })[0])
+  assert.equal(calls.at(-1), 'copy:$poteto-mode')
+  assert.ok(view.find({ text: /copy it manually/ }))
+  assert.equal(view.find({ text: 'Copied', type: 'Button' }), null)
+  await cleanup()
+})
 
 test('renders single-page 3-stage panel with passthrough CLIs and bilingual toggle', async () => {
   const { view, cleanup } = await mountPanel({ locale: 'en' })

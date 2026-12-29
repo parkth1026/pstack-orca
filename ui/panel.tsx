@@ -1,5 +1,5 @@
 import {
-  atom, Badge, Box, Button, Callout, Card, Code, Collapsible, derived, env, Grid, Heading, IconButton, plugin, read, Row,
+  atom, Badge, Box, Button, Callout, Card, Code, derived, env, Grid, Heading, IconButton, plugin, read, Row,
   Select, Separator, set, Spinner, Stack, Text, update,
 } from 'orca'
 import { strings } from './strings'
@@ -36,7 +36,10 @@ declare module 'orca' {
     'save-routing': { input: { routing: Routing }, output: { ok: true, routing: Routing } | Failure }
     'cleanup-legacy': { input: { confirm: boolean }, output: { ok: true, removedPaths: string[], skipped?: Skip[] } | Failure }
     'agent-models': { input: { agent: string }, output: { ok: true, agent: string, models: Model[] } | Failure }
-    'open-guide': { input: { section?: string, lang?: Lang }, output: { ok: true, url: string, reused?: boolean, navigated?: boolean } | Failure }
+    'open-guide': {
+      input: { section?: string, lang?: Lang } | { action: 'copy-command', command: string }
+      output: { ok: true, url: string, reused?: boolean, navigated?: boolean } | { ok: true, copied: true } | Failure
+    }
   }
 }
 
@@ -737,10 +740,34 @@ function RolesStep({ data }: { data: Status }) {
   )
 }
 
+const prefixChoice = atom<'/' | '$' | null>(null)
+const copyResult = atom<{ command: string, ok: boolean } | null>(null)
+
+async function copyCommand(command: string) {
+  if (read(busy)) return
+  const gen = mountGen
+  set(busy, 'copy-command')
+  set(copyResult, null)
+  const res = await plugin.request('open-guide', { action: 'copy-command', command }).catch(() => null)
+  if (gen !== mountGen) return
+  set(copyResult, { command, ok: Boolean(res?.ok && 'copied' in res && res.copied) })
+  set(busy, '')
+}
+
 function Command({ code, body }: { code: string, body: string }) {
+  const s = t()
+  const result = read(copyResult)
+  const copied = result?.command === code && result.ok
   return (
     <Stack gap="xs">
-      <Row><Code>{code}</Code></Row>
+      <Row wrap justify="between" gap="xs">
+        <Code>{code}</Code>
+        <Button size="sm" variant="outline" icon={copied ? 'check' : 'copy'} tooltip={code}
+          disabled={read(busy) !== ''} onPress={() => copyCommand(code)}>
+          {copied ? s.copied : s.copy}
+        </Button>
+      </Row>
+      {result?.command === code && !result.ok && <Text size="sm" tone="danger">{s.copyFailed}</Text>}
       <Text size="sm" muted>{body}</Text>
     </Stack>
   )
@@ -763,70 +790,47 @@ async function openVisualGuide() {
 
 function QuickStartStep({ data }: { data: Status }) {
   const s = t()
-  const on = (id: HostId) => data.firstClassHosts.some((h) => h.id === id && h.installed)
-  const guideCard = (
-    <Card>
-      <Stack gap="xs">
-        <Button size="sm" variant="solid" icon="book" disabled={read(busy) !== ''} onPress={() => void openVisualGuide()}>
-          {read(busy) === 'open-guide' ? s.openGuideOpening : s.openGuide}
-        </Button>
-        <Text size="xs" muted>{s.openGuideHint}</Text>
-      </Stack>
-    </Card>
-  )
-  if (!data.firstClassHosts.some((h) => h.installed)) {
-    return (
-      <Stack gap="sm">
-        <StepHeader title="3. Quick Start" />
-        <Text size="sm" muted>{s.quickLocked}</Text>
-        {guideCard}
-      </Stack>
-    )
-  }
+  const installed = data.firstClassHosts.filter((h) => h.installed)
+  const prefix = read(prefixChoice) ?? (installed.length === 1 && installed[0].id === 'codex' ? '$' : '/')
   return (
     <Stack gap="sm">
-      <StepHeader title="3. Quick Start" />
-      {guideCard}
-      <Text size="sm" muted>{s.quickIntro}</Text>
-      <Card title={s.spiritTitle}>
-        <Stack gap="xs">
-          {s.spiritLines.map((line) => <Text key={line} size="xs" muted>{line}</Text>)}
-          {on('codex') && <Text size="xs">{s.quickCodexHint}</Text>}
-        </Stack>
-      </Card>
-      <Card title={s.quickCoreTitle}>
+      <StepHeader title={`3. ${s.quickTitle}`} />
+      <Card>
         <Stack gap="sm">
-          <Command code={`/poteto-mode ${s.task}`} body={s.quickMode} />
-          {on('codex') && <Command code={`$poteto-mode ${s.task}`} body={s.quickCodex} />}
-          <Separator />
-          {s.quickExamples.map((item) => <Command key={item.code} code={item.code} body={item.body} />)}
-          <Separator />
-          <Command code="/poteto-help" body={s.quickHelp} />
+          <Button variant="solid" icon="book" disabled={read(busy) !== ''} onPress={openVisualGuide}>
+            {read(busy) === 'open-guide' ? s.openGuideOpening : s.openGuide}
+          </Button>
+          <Text size="sm" muted>{s.openGuideHint}</Text>
         </Stack>
       </Card>
+      <Text size="sm">{s.quickIntro}</Text>
+      <Text size="sm" muted>{s.quickPrefix}</Text>
+      <Row gap="xs" wrap>
+        {(['/', '$'] as const).map((choice) => (
+          <Button key={choice} size="sm" variant={prefix === choice ? 'solid' : 'outline'}
+            onPress={() => {
+              set(prefixChoice, choice)
+              set(copyResult, null)
+            }}
+          >
+            {choice === '/' ? '/ Claude · Antigravity' : '$ Codex'}
+          </Button>
+        ))}
+      </Row>
       {s.guideGroups.map((group) => (
-        <Collapsible key={group.title} title={group.title} description={group.description}>
+        <Card key={group.title} title={group.title}>
           <Stack gap="sm">
-            {group.items.map((item, i) => (
-              <Stack key={item.code} gap="sm">
-                {i > 0 && <Separator />}
-                <Command code={item.code} body={item.body} />
-              </Stack>
-            ))}
+            {group.items.map((item) => <Command key={item.code} code={prefix + item.code} body={item.body} />)}
           </Stack>
-        </Collapsible>
+        </Card>
       ))}
-      <Card title={s.verifyTitle} description={s.verifyBody}>
-        <Stack gap="sm">
-          <Command code="/create-verification-skill" body={s.verifyApp} />
-          <Command code="/create-formal-verification-skill" body={s.verifyFormal} />
-        </Stack>
-      </Card>
     </Stack>
   )
 }
 
 export function setup() {
+  set(prefixChoice, null)
+  set(copyResult, null)
   mountGen += 1
   saveEpoch += 1
   confirmedRouting = {}
@@ -868,6 +872,7 @@ export default function Panel() {
           icon="globe"
           onPress={() => {
             set(notice, '')
+            set(copyResult, null)
             set(langChoice, read(lang) === 'zh' ? 'en' : 'zh')
           }}
         >

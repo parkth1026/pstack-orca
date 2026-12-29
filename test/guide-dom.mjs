@@ -130,7 +130,6 @@ function parseInto(root, html) {
   if (parent !== root) throw new Error(`guide-dom: <${parent.tag}> is never closed`)
 }
 
-// Pass `server` to load the page the way Orca does. Omit it to load the files from disk without an API token.
 export async function openGuidePage({ server, hash = '', language = 'en-US', storage = {}, storageWorks = true, clipboardWorks = true, legacyCopyWorks = false } = {}) {
   const document = new Element('#document')
   parseInto(document, server ? await (await fetch(server.url)).text() : readFileSync(new URL('../guide/index.html', import.meta.url), 'utf8'))
@@ -147,13 +146,6 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
   let requests = 0
 
   const clipboard = []
-  const pending = new Set()
-  const settle = async () => {
-    do {
-      await Promise.allSettled(pending)
-      await nextTick()
-    } while (pending.size > 0)
-  }
   const location = { hash, protocol: server ? 'http:' : 'file:' }
   const storageAccess = (action) => (...args) => {
     if (!storageWorks) throw new Error('storage blocked')
@@ -185,16 +177,9 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
         },
       },
     },
-    fetch: (path, options) => {
+    fetch: (path) => {
       requests += 1
-      const request = fetch(new URL(path, server.url), options).then(async (res) => {
-        const body = await res.text()
-        return { json: async () => JSON.parse(body) }
-      })
-      pending.add(request)
-      const done = () => pending.delete(request)
-      request.then(done, done)
-      return request
+      throw new Error(`Unexpected request: ${path}`)
     },
   })
   context.window = context
@@ -202,7 +187,7 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
     if (script.attrs.src) throw new Error(`guide-dom: the guide must not load ${script.attrs.src}`)
     if (!script.attrs.type) vm.runInContext(script.textContent, context)
   }
-  await settle()
+  await nextTick()
 
   const byId = (id) => document.getElementById(id)
   return {
@@ -211,7 +196,6 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
     clipboard,
     legacyCopies,
     storage,
-    settle,
     get selectedText() { return selection?.textContent ?? null },
     get requests() { return requests },
     // Chrome fires popstate even when the hash is unchanged, and hashchange only when it differs.
@@ -220,18 +204,11 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
       location.hash = next
       document.scrolledTo = null
       for (const type of types) for (const l of windowListeners) if (l.type === type) l.fn()
-      await settle()
+      await nextTick()
     },
-    click: async (el) => { el.fire('click'); await settle() },
-    press: async (key) => { document.activeElement.fire('keydown', { key }); await settle() },
-    type: async (el, value) => { el.value = value; el.fire('input'); await settle() },
-    check: async (el, checked) => { el.checked = checked; el.fire('change'); await settle() },
-    selectTarget: async (value) => {
-      const select = byId('targetSelect')
-      if (!select.querySelectorAll('option').some((o) => o.value === value)) throw new Error(`No target option ${value}`)
-      select.value = value
-      select.fire('change')
-      await settle()
-    },
+    click: async (el) => { el.fire('click'); await nextTick() },
+    press: async (key) => { document.activeElement.fire('keydown', { key }); await nextTick() },
+    type: async (el, value) => { el.value = value; el.fire('input'); await nextTick() },
+    check: async (el, checked) => { el.checked = checked; el.fire('change'); await nextTick() },
   }
 }
