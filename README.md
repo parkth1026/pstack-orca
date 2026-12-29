@@ -7,7 +7,7 @@ English · [简体中文](./README.zh-CN.md)
 
 **Coordinate multiple CLIs in Orca with [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack).**
 
-Sync 61 Markdown skill entries with companion scripts and 2 native roles (`poteto-agent` and `comment-sicko`) to three first-class hosts. One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults; optional sparse overrides let you customize per-role CLI, model, and effort (`code`, `judgment`, `swarm`, `reviewers`, `judge`) and reset any role back to default.
+Sync 62 Markdown skill entries with companion scripts and 2 native roles (`poteto-agent` and `comment-sicko`) to three first-class hosts. One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults; optional sparse overrides let you customize per-role CLI, model, and effort (`code`, `judgment`, `swarm`, `reviewers`, `judge`) and reset any role back to default.
 
 ## Install
 
@@ -22,8 +22,10 @@ orca plugin install parkth1026/pstack-orca
 Open **pstack setup**, the only sidebar panel.
 
 1. **Install** detects local CLIs. Sync skills to Codex, Antigravity or Claude Code.
-2. **Role Overrides** optionally sets the five roles in `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles.
-3. **Quick Start** indexes 37 skills and 24 callable principles, plus 13 workflow examples. Search by command, scenario or group in English or Chinese. Matching groups expand as you type. Select `$` for Codex or `/` for Claude Code and Antigravity, then copy the command.
+2. **Role Overrides** optionally sets the five roles in `$XDG_CONFIG_HOME/pstack-orca/config.json` or, by default, `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles.
+3. **Quick Start** indexes 38 skills and 24 callable principles, plus 13 workflow examples. Search by command, scenario or group in English or Chinese. Matching groups expand as you type. Select `$` for Codex or `/` for Claude Code and Antigravity, then copy the command.
+
+Use `/pstack-autopilot` (`$pstack-autopilot` in Codex) or the [project Bot template](docs/orca-bot-contract.md) to run the same workflow. Both use these role settings and stop at a verified local branch. Code changes need an independent reviewer from another model vendor by default.
 
 Select **Open full Visual Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 23 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
 
@@ -51,7 +53,7 @@ Other installed Orca CLIs can still be used as passthrough targets in `routing` 
 
 The `trusted-worker` runs with your account's access to this machine. `capabilities: []` means no additional Orca API grants require consent. The plugin sends no telemetry.
 
-- On activation, `main.mjs` can automatically sync previously installed hosts when the version or tracked content changes. Manual and automatic sync write to the host directories above. Routing and file hashes live in `~/.config/pstack-orca/config.json` or `$XDG_CONFIG_HOME/pstack-orca/config.json` when set.
+- On activation, `main.mjs` can automatically sync previously installed hosts when the version changes, the bundle adds a file or tracked content changes. Manual and automatic sync write to the host directories above. Routing and file hashes live in `~/.config/pstack-orca/config.json` or `$XDG_CONFIG_HOME/pstack-orca/config.json` when set.
 - The worker calls `statusBar.update` and runs the `orca` CLI to list installed agents and models and open or reuse a guide tab. Copying a command starts a clipboard subprocess (PowerShell, `pbcopy`, `wl-copy` or `xclip`).
 - Opening the offline guide starts a read-only server on `127.0.0.1` with a temporary port. It checks the HTTP `Host` header and serves only GET and HEAD requests.
 - If you invoke `watch-pr`, it can run `bun install --frozen-lockfile` under `poteto-mode/scripts/`, download dependencies into `node_modules/` and query GitHub through `gh`.

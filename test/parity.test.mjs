@@ -56,11 +56,30 @@ test('routing role keys match all English, Chinese, ADR, and adapter docs', () =
   }
 })
 
+test('the local autopilot is portable, linked and identical to its bundled copy', () => {
+  const source = readFileSync(join(ROOT, 'local-skills/pstack-autopilot/SKILL.md'))
+  const dir = join(ROOT, 'tree/skills/pstack-autopilot')
+  assert.deepEqual(readFileSync(join(dir, 'SKILL.md')), source)
+  const text = source.toString('utf8')
+  assert.match(text, /^---\nname: pstack-autopilot\ndescription: .+\n---\n/)
+  assert.ok(text.split('\n').length <= 100)
+  assert.doesNotMatch(text, /workflow-interview|bot-secretary/i)
+  for (const [, link] of text.matchAll(/\]\(([^)]+)\)/g)) assert.ok(readFileSync(join(dir, link)).length)
+  for (const file of ['pstack-autopilot/SKILL.md', 'poteto-mode/orca.md', 'setup-pstack/SKILL.md', 'poteto-help/SKILL.md']) {
+    assert.match(readText('tree/skills/' + file), /\$XDG_CONFIG_HOME\/pstack-orca\/config\.json.*~\/\.config\/pstack-orca\/config\.json/)
+  }
+  const shell = readText('docs/orca-bot-contract.md').match(/```markdown\n([\s\S]+?)\n```/)[1]
+  assert.ok([3, 4].includes(shell.split('\n').length))
+  assert.match(shell, /pstack-autopilot/)
+  assert.doesNotMatch(shell, /workflow-interview|bot-secretary/i)
+})
+
 test('adapter/orca.md matches tree copy byte-for-byte, stays <= 120 lines, and isolates Phase C judge fallback', () => {
   const srcBytes = readFileSync(join(ROOT, 'adapter/orca.md'))
   assert.equal(srcBytes.equals(readFileSync(join(ROOT, 'tree/skills/poteto-mode/orca.md'))), true)
   const text = srcBytes.toString('utf8').replace(/\r\n/g, '\n')
   assert.ok(text.split('\n').length <= 120, 'adapter/orca.md exceeds 120 lines')
+  assert.match(text, /selected `code` author, implement directly/)
   assert.match(text, /Unavailable model\/CLI fallback:[\s\S]*For single roles \(`code`, `judgment`, `swarm`\)/)
   assert.match(text, /List roles do not use this default fallback[\s\S]*`judge` follows Arena Phase C \(never falling back to a same-vendor default\)/)
 })

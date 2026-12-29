@@ -24,7 +24,7 @@ Infer the need from the message and the conversation. A named situation, such as
 
 Check the state that changes the answer, and mention it only when it does:
 
-- No `~/.config/pstack-orca/config.json` means pstack-orca has not been synced yet; each CLI uses Orca **Settings > Agents** defaults.
+- If the active `config.json` is missing, each CLI uses Orca **Settings > Agents** defaults.
 - No `verify-*` skill or other app harness in the project means agents have no scripted way to drive the app. Mention `/create-verification-skill` when the question is about proving a change works.
 - No formal verification skill in the project means no property is checked past what tests reach. Mention `/create-formal-verification-skill` when the question is about a race, an invariant, or another case tests rarely hit. When one exists and the code it covers changed after the commit it records as last in sync, mention `/maintain-formal-verification-skill` if the question touches that code.
 
@@ -36,7 +36,7 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 ## Get set up
 
 1. Open **pstack setup** in the Orca sidebar (**1. Install**) and sync `codex`, `antigravity`, and/or `claude` (or run `node scripts/install.mjs sync --hosts codex,antigravity`).
-2. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults. Optionally override `code`, `judgment`, `swarm` (single seat or ordered primary + backup list), `reviewers`, or `judge` in **2. Role Overrides** or `~/.config/pstack-orca/config.json`.
+2. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults. Optionally override `code`, `judgment`, `swarm` (single seat or ordered primary + backup list), `reviewers`, or `judge` in **2. Role Overrides** or in the active config file (`$XDG_CONFIG_HOME/pstack-orca/config.json` when set, otherwise `~/.config/pstack-orca/config.json`).
 3. Start a new Orca chat with `$poteto-mode` in Codex or `/poteto-mode` in Claude Code and Antigravity CLI, or copy a prompt recipe from **3. Quick Start**.
 
 See the [README](https://github.com/parkth1026/pstack-orca/blob/main/README.md), [Orca adapter](../poteto-mode/orca.md), [setup skill](../setup-pstack/SKILL.md), and [guide page 1](references/guide/01-setup.md).

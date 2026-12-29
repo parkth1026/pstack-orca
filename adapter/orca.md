@@ -6,7 +6,7 @@ Minimal adapter for running pstack inside Orca. Keep upstream workflows and prin
 
 Resolve the Orca executable once per session: `$ORCA_CLI_COMMAND` when set, `orca-dev` in a dev checkout, `orca-ide` on Linux outside an Orca terminal, or `orca` otherwise.
 
-Read `~/.config/pstack-orca/config.json` (read only the top `routing` block and stop at `installed`). `routing` stores sparse overrides only (`{}` or missing/invalid `routing` means Orca **Settings > Agents** defaults, omitting `--model` and `--effort`). Seat shape: `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`effort` requires `model`). Single roles (`code`, `judgment`, `swarm`) accept one seat or an ordered `[primary, backup, ...]` list. Never edit `config.json` or Orca settings.
+Read `$XDG_CONFIG_HOME/pstack-orca/config.json` when `XDG_CONFIG_HOME` is nonempty, otherwise `~/.config/pstack-orca/config.json` (read only the top `routing` block and stop at `installed`). `routing` stores sparse overrides only (`{}` or missing/invalid `routing` means Orca **Settings > Agents** defaults, omitting `--model` and `--effort`). Seat shape: `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`effort` requires `model`). Single roles (`code`, `judgment`, `swarm`) accept one seat or an ordered `[primary, backup, ...]` list. Never edit `config.json` or Orca settings.
 
 ```json
 { "routing": { "code": { "agent": "codex", "model": "gpt-5.4", "effort": "high" } } }
@@ -22,7 +22,9 @@ Read `~/.config/pstack-orca/config.json` (read only the top `routing` block and 
 
 ## Dispatching Work, Fallbacks, and Receipts
 
-The lead session owns planning, delegation, review, and verification. Keep read-only lookups on your native subagent tool (using roles under `~/.codex/agents/`, `~/.gemini/config/agents/`, or `~/.claude/agents/` when installed). Delegate implementation edits in `feature`, `refactoring`, `bug-fix`, and multi-file `autonomous-run` tasks to `poteto-agent`. Use Orca workers for overridden roles, cross-CLI work, edits, reviews, and Arena candidates:
+If an outer caller already dispatched you as the selected `code` author, implement directly. This overrides playbook delegation for that same writing task. Do not resolve or spawn another `code` author. Other roles still follow routing.
+
+The lead session owns planning, delegation, review, and verification. For unoverridden read-only lookups, use your native subagent tool (using roles under `~/.codex/agents/`, `~/.gemini/config/agents/`, or `~/.claude/agents/` when installed). Delegate implementation edits in `feature`, `refactoring`, `bug-fix`, and multi-file `autonomous-run` tasks to `poteto-agent`. Use Orca workers for overridden roles, cross-CLI work, edits, reviews, and Arena candidates:
 
 ```sh
 orca orchestration worker-start --environment local --agent <cli> [--model '<id>'] [--effort <level>] --worktree <current|new-child> --task-title '<slug>' --spec-file '<abs-path>' --json

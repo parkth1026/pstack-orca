@@ -8,7 +8,7 @@ import { DEFAULT_ROUTING, FIRST_CLASS_HOSTS, formatRoutingSummary, validateRouti
 import { hasSymlinkSegment, lstatOrNull, resolveHome, writeFileAtomic } from './user-files.mjs'
 
 export { FIRST_CLASS_HOSTS }
-export const LISTED_SKILLS = ['poteto-mode', 'interrogate', 'poteto-help']
+export const LISTED_SKILLS = ['poteto-mode', 'interrogate', 'poteto-help', 'pstack-autopilot']
 export const LEGACY_MARKERS = ['.parkth1026-pstack-orca.json', '.pstack-orca.json']
 const ROLE_NAMES = ['poteto-agent', 'comment-sicko']
 const KNOWN_AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
@@ -74,9 +74,6 @@ function emptyConfig() {
     pluginVersion: PLUGIN_VERSION,
     routing: { ...DEFAULT_ROUTING },
     installed: {},
-    hasBrokenRouting: false,
-    rawBrokenRouting: undefined,
-    routingError: undefined,
   }
 }
 
@@ -85,18 +82,13 @@ function readConfig(file) {
   if (!loaded.ok) return loaded
   if (!loaded.value) return { ok: true, config: null }
   const parsed = loaded.value
-  const hasRouting = Object.prototype.hasOwnProperty.call(parsed, 'routing') && parsed.routing !== undefined
-  const checked = hasRouting ? validateRouting(parsed.routing) : { ok: true, routing: { ...DEFAULT_ROUTING } }
   return {
     ok: true,
     config: {
       version: 1,
       pluginVersion: typeof parsed.pluginVersion === 'string' ? parsed.pluginVersion : PLUGIN_VERSION,
-      routing: checked.ok ? checked.routing : { ...DEFAULT_ROUTING },
+      routing: parsed.routing === undefined ? { ...DEFAULT_ROUTING } : parsed.routing,
       installed: parsed.installed && typeof parsed.installed === 'object' && !Array.isArray(parsed.installed) ? parsed.installed : {},
-      hasBrokenRouting: !checked.ok,
-      rawBrokenRouting: checked.ok ? undefined : parsed.routing,
-      routingError: checked.ok ? undefined : checked.message,
     },
   }
 }
@@ -105,7 +97,7 @@ function writeConfig(file, config) {
   file.write({
     version: 1,
     pluginVersion: config.pluginVersion,
-    routing: config.hasBrokenRouting ? config.rawBrokenRouting : config.routing,
+    routing: config.routing,
     installed: config.installed,
   })
 }
@@ -367,6 +359,7 @@ export function statusReport({ home: explicitHome, agents, availableAgents } = {
     if (!loaded.ok) return loaded
     const config = loaded.config
     const legacy = detectLegacy(home)
+    const checked = validateRouting(config ? config.routing : DEFAULT_ROUTING)
     const installed = config?.installed || {}
     const firstClassHosts = FIRST_CLASS_HOSTS.map((id) => {
       const paths = hostPaths(id, home)
@@ -385,13 +378,27 @@ export function statusReport({ home: explicitHome, agents, availableAgents } = {
       version: PLUGIN_VERSION,
       agents: normalizeAgents(agents, availableAgents),
       firstClassHosts,
-      routing: config ? config.routing : { ...DEFAULT_ROUTING },
-      ...(config?.routingError ? { routingError: config.routingError } : {}),
+      routing: checked.ok ? checked.routing : { ...DEFAULT_ROUTING },
+      ...(checked.ok ? {} : { routingError: checked.message }),
       legacy,
     }
   } catch (err) {
     return { ok: false, code: 'io_error', message: err.message }
   }
+}
+
+function inspectDestination({ dest, stopRoot }, recordedHash, desiredHash) {
+  if (hasSymlinkSegment(dest, stopRoot)) return { reason: 'symlink_refused' }
+  const alias = findExistingCaseAlias(dest, { stopRoot })
+  if (!alias) return {}
+  if (!lstatOrNull(alias)?.isFile()) return { reason: 'existing_unmanaged_file' }
+  const diskHash = sha256(readFileSync(alias))
+  if (recordedHash) {
+    if (diskHash !== recordedHash) return { reason: 'user_modified_file' }
+  } else if (toPosix(alias) !== toPosix(dest) || diskHash !== desiredHash) {
+    return { reason: 'existing_unmanaged_file' }
+  }
+  return { diskHash }
 }
 
 export function syncHosts({ home: explicitHome, hosts } = {}) {
@@ -429,48 +436,21 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
       const prevFiles = config.installed[hostId]?.files || {}
       const nextFiles = {}
 
-      for (const { dest, stopRoot, content } of files) {
+      for (const file of files) {
+        const { dest, stopRoot, content } = file
         const destKey = toPosix(dest)
         const folded = foldPath(dest)
-        if (hasSymlinkSegment(dest, stopRoot)) {
-          recordSkip(destKey, 'symlink_refused')
-          continue
-        }
-        const alias = findExistingCaseAlias(dest, { stopRoot })
-        if (alias) {
-          const existingStat = lstatOrNull(alias)
-          if (!existingStat || existingStat.isSymbolicLink() || !existingStat.isFile()) {
-            recordSkip(destKey, 'existing_unmanaged_file')
-            continue
-          }
-          const recordedHash = known.get(folded)
-          const diskHash = sha256(readFileSync(alias))
-          const desiredHash = sha256(content)
-          if (!recordedHash) {
-            if (toPosix(alias) === destKey && diskHash === desiredHash) {
-              nextFiles[destKey] = desiredHash
-              known.set(folded, desiredHash)
-              continue
-            }
-            recordSkip(destKey, 'existing_unmanaged_file')
-            continue
-          }
-          if (diskHash !== recordedHash) {
-            recordSkip(destKey, 'user_modified_file')
-            if (prevFiles[destKey]) nextFiles[destKey] = prevFiles[destKey]
-            continue
-          }
-          if (diskHash !== desiredHash) {
-            writeFileAtomic(dest, content, stopRoot)
-            writtenSet.add(folded)
-          }
-          nextFiles[destKey] = desiredHash
-          known.set(folded, desiredHash)
-          continue
-        }
         const desiredHash = sha256(content)
-        writeFileAtomic(dest, content, stopRoot)
-        writtenSet.add(folded)
+        const { reason, diskHash } = inspectDestination(file, known.get(folded), desiredHash)
+        if (reason) {
+          recordSkip(destKey, reason)
+          if (reason === 'user_modified_file' && prevFiles[destKey]) nextFiles[destKey] = prevFiles[destKey]
+          continue
+        }
+        if (diskHash !== desiredHash) {
+          writeFileAtomic(dest, content, stopRoot)
+          writtenSet.add(folded)
+        }
         nextFiles[destKey] = desiredHash
         known.set(folded, desiredHash)
       }
@@ -598,9 +578,6 @@ export function saveRouting({ home: explicitHome, routing, worker, reviewers, ju
     if (!loaded.ok) return loaded
     const config = loaded.config || emptyConfig()
     config.routing = checked.routing
-    config.hasBrokenRouting = false
-    config.rawBrokenRouting = undefined
-    config.routingError = undefined
     writeConfig(configFile, config)
     return { ok: true, routing: checked.routing }
   } catch (err) {
@@ -658,22 +635,15 @@ export function autoResyncIfNeeded({ home: explicitHome } = {}) {
     if (hosts.length === 0) return { ok: true, synced: false, reason: 'no_hosts' }
     if (detectLegacy(home).detected) return { ok: true, synced: false, reason: 'legacy_detected' }
 
-    let drifted = config.pluginVersion !== PLUGIN_VERSION
-    if (!drifted) {
-      for (const hostId of hosts) {
-        const entry = config.installed[hostId]
-        const { files } = buildDesiredFiles(hostId, home)
-        for (const { dest, content } of files) {
-          const key = toPosix(dest)
-          const recorded = entry.files?.[key]
-          if (recorded && recorded !== sha256(content)) {
-            drifted = true
-            break
-          }
-        }
-        if (drifted) break
-      }
-    }
+    const known = buildKnownManifest(config.installed)
+    const drifted = config.pluginVersion !== PLUGIN_VERSION || hosts.some((hostId) => {
+      const recorded = config.installed[hostId].files
+      return buildDesiredFiles(hostId, home).files.some((file) => {
+        const desiredHash = sha256(file.content)
+        if (recorded?.[toPosix(file.dest)] === desiredHash) return false
+        return !inspectDestination(file, known.get(foldPath(file.dest)), desiredHash).reason
+      })
+    })
     if (!drifted) return { ok: true, synced: false, reason: 'up_to_date' }
     const result = syncHosts({ home: explicitHome, hosts })
     return { ...result, autoResynced: true }

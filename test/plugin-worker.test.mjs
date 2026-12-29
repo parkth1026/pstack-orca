@@ -270,14 +270,14 @@ test('Quick Start passes literal UTF-8 to the clipboard utility and reports a fa
     for (const prefix of ['/', '$']) {
       const { groups } = quickStartIndex('', lang, prefix)
       const rows = groups.flatMap((group) => group.sections.flatMap((section) => section.items))
-      assert.equal(rows.length, 74)
+      assert.equal(rows.length, 75)
       for (const { code } of rows) {
         assert.deepEqual(await copy(code), { ok: true, copied: true }, code)
         assert.equal(writes.at(-1), code)
       }
     }
   }
-  assert.equal(writes.length, 296)
+  assert.equal(writes.length, 300)
 })
 
 test('concurrent open-guide calls share one server and deactivate stops it', async (t) => {

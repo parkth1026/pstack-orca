@@ -85,7 +85,7 @@ test('clean sync writes 57 openai.yaml files, listed entry frontmatter, poteto-h
   assert.match(helpFm, /\/how\b/)
   assert.match(helpFm, /\/swarm\b/)
 
-  for (const listed of ['poteto-mode', 'interrogate', 'poteto-help']) {
+  for (const listed of ['poteto-mode', 'interrogate', 'poteto-help', 'pstack-autopilot']) {
     const fm = readFileSync(join(shared, listed, 'SKILL.md'), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
     assert.equal(/^disable-model-invocation:\s*true$/m.test(fm), false)
   }
@@ -102,6 +102,26 @@ test('clean sync writes 57 openai.yaml files, listed entry frontmatter, poteto-h
     assert.equal(/~\/\.cursor\/plugins\//.test(text), false)
     assert.equal(/^model:\s*/m.test(text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''), false)
     assert.equal(/^is_background:\s*/m.test(text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''), false)
+  }
+})
+
+test('autopilot joins both shared manifests and is removed only with their last host', (t) => {
+  const home = makeTempHome(t)
+  const hosts = ['codex', 'antigravity', 'claude']
+  const shared = join(home, '.agents', 'skills', 'pstack-autopilot', 'SKILL.md')
+  const claude = join(home, '.claude', 'skills', 'pstack-autopilot', 'SKILL.md')
+  assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
+  const path = join(home, '.config', 'pstack-orca', 'config.json')
+  const config = JSON.parse(readFileSync(path, 'utf8'))
+  for (const host of hosts) {
+    const file = host === 'claude' ? claude : shared
+    assert.ok(config.installed[host].files[file.replaceAll('\\', '/')])
+    assert.match(readFileSync(file, 'utf8'), /name: pstack-autopilot/)
+  }
+  for (const host of hosts) {
+    assert.equal(removeHosts({ home, hosts: [host] }).ok, true)
+    assert.equal(existsSync(shared), host === 'codex')
+    assert.equal(existsSync(claude), host !== 'claude')
   }
 })
 
@@ -369,6 +389,77 @@ test('autoResyncIfNeeded is idempotent and updates drifted unmodified files', (t
   assert.equal(resync.ok, true)
   assert.equal(resync.autoResynced, true)
   assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).pluginVersion, PLUGIN_VERSION)
+})
+
+test('a new bundle path alone triggers one activation without normalizing saved routing', (t) => {
+  const home = makeTempHome(t)
+  const hosts = ['antigravity', 'codex']
+  assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
+  const path = join(home, '.config', 'pstack-orca', 'config.json')
+  const config = JSON.parse(readFileSync(path, 'utf8'))
+  config.routing = { code: [{ agent: 'codex' }] }
+  const added = join(home, '.agents', 'skills', 'pstack-autopilot', 'SKILL.md').replaceAll('\\', '/')
+  for (const id of hosts) delete config.installed[id].files[added]
+  rmSync(added)
+  writeFileSync(path, JSON.stringify(config))
+
+  const result = autoResyncIfNeeded({ home })
+  assert.deepEqual(result.synced, hosts)
+  assert.equal(result.writtenFiles, 1)
+  assert.deepEqual(result.skipped, [])
+  const after = JSON.parse(readFileSync(path, 'utf8'))
+  assert.deepEqual(after.routing, config.routing)
+  assert.deepEqual(statusReport({ home }).routing, { code: { agent: 'codex' } })
+  for (const id of hosts) assert.ok(after.installed[id].files[added])
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+})
+
+test('same-version activation adds missing paths once and leaves conflicts alone', (t) => {
+  const home = makeTempHome(t)
+  const hosts = ['claude']
+  const routing = { code: { agent: 'codex' }, judge: [{ agent: 'claude' }] }
+  assert.equal(saveRouting({ home, routing }).ok, true)
+  assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
+  const path = join(home, '.config', 'pstack-orca', 'config.json')
+  const config = JSON.parse(readFileSync(path, 'utf8'))
+  const skill = (name) => join(home, '.claude', 'skills', name, 'SKILL.md').replaceAll('\\', '/')
+  const files = config.installed.claude.files
+  const added = skill('pstack-autopilot')
+  const expected = readFileSync(added)
+  delete files[added]
+  rmSync(added)
+  const unmanaged = skill('teach')
+  delete files[unmanaged]
+  writeFileSync(unmanaged, 'mine')
+  const modified = skill('how')
+  files[modified] = '0'.repeat(64)
+  writeFileSync(modified, 'custom')
+  const linked = skill('arena')
+  const outside = makeTempHome(t)
+  rmSync(dirname(linked), { recursive: true })
+  symlinkSync(outside, dirname(linked), process.platform === 'win32' ? 'junction' : 'dir')
+  writeFileSync(path, JSON.stringify(config))
+
+  const result = autoResyncIfNeeded({ home })
+  assert.deepEqual(result.synced, hosts)
+  assert.equal(result.writtenFiles, 1)
+  assert.deepEqual(result.skipped.sort((a, b) => a.path.localeCompare(b.path)), [
+    { path: linked, reason: 'symlink_refused' },
+    { path: modified, reason: 'user_modified_file' },
+    { path: unmanaged, reason: 'existing_unmanaged_file' },
+  ])
+  assert.deepEqual(readFileSync(added), expected)
+  const after = JSON.parse(readFileSync(path, 'utf8'))
+  assert.deepEqual(Object.keys(after).sort(), ['installed', 'pluginVersion', 'routing', 'version'])
+  assert.deepEqual(after.routing, routing)
+  assert.deepEqual(Object.keys(after.installed), hosts)
+  assert.equal(after.pluginVersion, PLUGIN_VERSION)
+  assert.ok(after.installed.claude.files[added])
+  assert.equal(autoResyncIfNeeded({ home }).synced, false)
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+  assert.equal(readFileSync(modified, 'utf8'), 'custom')
+  assert.equal(readFileSync(unmanaged, 'utf8'), 'mine')
+  assert.deepEqual(readdirSync(outside), [])
 })
 
 test('syncHosts recovers idempotently from an interrupted first sync and preserves unmanaged files', (t) => {

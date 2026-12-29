@@ -25,9 +25,9 @@ const catalogs: Record<string, { id: string, label: string, isDefault: boolean, 
 }
 
 const hostsState = (installed: Partial<Record<HostId, boolean>>) => [
-  { id: 'codex' as const, installed: Boolean(installed.codex), skillsDir: '~/.agents/skills', agentsDir: '~/.codex/agents', fileCount: installed.codex ? 236 : 0 },
-  { id: 'antigravity' as const, installed: Boolean(installed.antigravity), skillsDir: '~/.agents/skills', agentsDir: '~/.gemini/config/agents', fileCount: installed.antigravity ? 179 : 0 },
-  { id: 'claude' as const, installed: Boolean(installed.claude), skillsDir: '~/.claude/skills', agentsDir: '~/.claude/agents', fileCount: installed.claude ? 179 : 0, grokNotice: true },
+  { id: 'codex' as const, installed: Boolean(installed.codex), skillsDir: '~/.agents/skills', agentsDir: '~/.codex/agents', fileCount: installed.codex ? 237 : 0 },
+  { id: 'antigravity' as const, installed: Boolean(installed.antigravity), skillsDir: '~/.agents/skills', agentsDir: '~/.gemini/config/agents', fileCount: installed.antigravity ? 180 : 0 },
+  { id: 'claude' as const, installed: Boolean(installed.claude), skillsDir: '~/.claude/skills', agentsDir: '~/.claude/agents', fileCount: installed.claude ? 180 : 0, grokNotice: true },
 ]
 
 const ROLE_NAMES = [
@@ -120,7 +120,7 @@ async function mountPanel({
       remove: ({ hosts }: { hosts: HostId[] }) => {
         calls.push(`remove:${hosts.join(',')}`)
         for (const h of hosts) hostState[h] = false
-        return { ok: true as const, removed: hosts, deletedFiles: 59, keptSharedFiles: 177, keptModified: [] }
+        return { ok: true as const, removed: hosts, deletedFiles: 59, keptSharedFiles: 178, keptModified: [] }
       },
       'cleanup-legacy': ({ confirm }: { confirm: boolean }) => {
         calls.push(`cleanup:${confirm}`)
@@ -146,10 +146,10 @@ test('Quick Start copies every skill in the tree and every example in both langu
   const skills = new URL('../tree/skills/', import.meta.url)
   const names = readdirSync(skills).filter((name) => existsSync(new URL(name + '/SKILL.md', skills))).sort()
   assert.equal(names.filter((name) => name.startsWith('principle-')).length, 24)
-  assert.equal(names.length, 61)
+  assert.equal(names.length, 62)
   assert.ok(view.find({ text: /Codex uses \$name/ }))
   const groups = () => view.findAll({ type: 'Collapsible' })
-  assert.equal(view.find({ label: 'Start & Core Workflows · 16' })?.props?.open, true)
+  assert.equal(view.find({ label: 'Start & Core Workflows · 17' })?.props?.open, true)
   assert.equal(groups().filter((g) => !g.props?.open).length, 7)
   for (const group of groups().filter((g) => !g.props?.open)) await view.toggle({ label: group.label! })
   for (const lang of ['en', 'zh']) {
@@ -191,10 +191,10 @@ test('search opens matching groups across languages and restores previous expans
   const { view, cleanup } = await mountPanel()
   const search = (value: string) => view.type({ type: 'Input', label: 'Search skills, scenarios or groups' }, value, { replace: true })
   const codes = () => view.findAll({ type: 'CodeView' }).map((node) => node.props?.code)
-  assert.ok(view.find({ text: '74 total · 61 skills · 13 examples' }))
-  assert.equal(codes().length, 7)
+  assert.ok(view.find({ text: '75 total · 62 skills · 13 examples' }))
+  assert.equal(codes().length, 8)
   await view.toggle({ label: 'Code Cleanup & Technical Writing · 5' })
-  assert.equal(codes().length, 12)
+  assert.equal(codes().length, 13)
   await search(' /DeSLoP ')
   assert.deepEqual(codes(), ['/deslop'])
   assert.ok(view.find({ text: '1 total · 1 skill · 0 examples' }))
@@ -211,8 +211,9 @@ test('search opens matching groups across languages and restores previous expans
   await view.press({ type: 'Button', text: '$ Codex' })
   assert.deepEqual(codes(), ['$principle-model-the-domain'])
   await search('autopilot')
-  assert.equal(codes().length, 1)
-  assert.ok(String(codes()[0]).startsWith('$poteto-mode autopilot'))
+  assert.equal(codes().length, 2)
+  assert.equal(codes()[0], '$pstack-autopilot')
+  assert.ok(String(codes()[1]).startsWith('$poteto-mode autopilot'))
   await search('architecture')
   assert.ok(view.findAll({ type: 'Collapsible' }).filter((node) => node.props?.open).length >= 2)
   await search('nothing-matches-this')
@@ -220,7 +221,7 @@ test('search opens matching groups across languages and restores previous expans
   assert.equal(codes().length, 0)
   await view.press({ type: 'Button', text: 'Clear search' })
   assert.equal(view.find({ type: 'EmptyState' }), null)
-  assert.equal(codes().length, 12)
+  assert.equal(codes().length, 13)
   assert.ok(codes().includes('$deslop'))
   await cleanup()
 })
@@ -237,12 +238,32 @@ test('Quick Start defaults to $ for Codex alone and gives a manual fallback on f
   await cleanup()
 })
 
+test('Install groups physical directories and updates or removes only the selected host', async () => {
+  const { view, calls, cleanup } = await mountPanel({ installed: { codex: true, antigravity: true, claude: true } })
+  await view.press({ text: 'Manage', type: 'Button' })
+  for (const text of ['~/.agents/skills', '~/.claude/skills']) {
+    assert.equal(view.findAll({ type: 'Code', text }).length, 1)
+  }
+  for (const [index, id] of ['codex', 'antigravity', 'claude'].entries()) {
+    await view.press(view.findAll({ type: 'Button', text: 'Update' })[index])
+    assert.equal(calls.at(-1), 'sync:' + id)
+    await view.press(view.findAll({ type: 'Button', text: 'Remove' })[index])
+    assert.equal(calls.at(-1), 'remove:' + id)
+    assert.equal(view.findAll({ type: 'Button', text: 'Install' }).length, 1)
+    await view.press({ type: 'Button', text: 'Install' })
+    assert.equal(calls.at(-1), 'sync:' + id)
+  }
+  await cleanup()
+})
+
 test('renders single-page 3-stage panel with passthrough CLIs and bilingual toggle', async () => {
   const { view, cleanup } = await mountPanel({ locale: 'en' })
   assert.equal(view.findAll({ type: 'Tabs' }).length, 0)
   assert.ok(view.find({ text: 'v0.7.1' }))
   assert.ok(view.find({ text: '1. Install' }))
   assert.ok(view.find({ text: '2. Role Overrides' }))
+  assert.equal(view.find({ label: 'Single roles' }), null)
+  assert.ok(view.find({ text: /Manual skills.*Bots.*pstack-autopilot.*code for writing.*judge.*one cross-vendor blind reviewer.*Arena judge.*reviewers.*full multi-model panel.*judgment.*read-only lookup/ }))
   assert.ok(view.find({ text: '3. Quick Start' }))
   assert.ok(view.find({ text: /OpenCode/ }))
 
@@ -256,6 +277,9 @@ test('renders single-page 3-stage panel with passthrough CLIs and bilingual togg
   assert.ok(view.find({ label: 'Single roles' }))
   assert.ok(view.find({ label: 'Panel roles' }))
   for (const name of ROLE_NAMES) assert.ok(view.find({ text: name }), `missing zh role: ${name}`)
+  await view.press({ text: '收起', type: 'Button' })
+  assert.equal(view.find({ label: 'Single roles' }), null)
+  assert.ok(view.find({ text: /手动技能.*项目 Bot.*pstack-autopilot.*code 写.*judge.*单席跨厂商盲审.*Arena 裁判.*reviewers 全员.*多模型群审.*judgment 只读查证/ }))
   await cleanup()
 })
 

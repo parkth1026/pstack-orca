@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 import { skillGroups, principleGroups } from '../ui/catalog.mjs'
 import { catalogProblems, DEFAULT_GUIDE_OUT, DATA_SLOT, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
 import { buildTree, readPinnedVersion, render, sha256Normalized, UPSTREAM_ANCHORS, validate } from '../scripts/build-tree.mjs'
@@ -87,10 +88,11 @@ function createFixture() {
   }
   for (const name of ['03-understand', '05-build', '06-verify', '08-principles', '09-yours', '10-recipes']) guide[`${name}.md`] = `# ${name}\n`
   for (const [name, text] of Object.entries(guide)) writeFileSync(join(source, 'pstack', 'docs', 'guide', name), text)
-  const regular = skillGroups.flatMap(({ items }) => items).filter(({ name }) => name !== 'deslop')
+  const extras = new Set([...LOCAL_SKILLS, ...TEAM_KIT_SKILLS])
+  const regular = skillGroups.flatMap(({ items }) => items).filter(({ name }) => !extras.has(name))
   for (const name of readdirSync(join(ROOT, 'tree', 'skills'))) {
     const dir = join(source, 'pstack', 'skills', name)
-    if (name === 'deslop' || existsSync(dir)) continue
+    if (extras.has(name) || existsSync(dir)) continue
     mkdirSync(dir)
     writeFileSync(join(dir, 'SKILL.md'), '---\nname: ' + name + '\n---\n')
   }
@@ -619,7 +621,7 @@ test('the committed guide matches its template, its translations, the built-in p
   for (const { file, markdownZh } of data.chapters) assert.ok(readFileSync(join(translations, file), 'utf8') === markdownZh, `${file} is stale in guide/index.html, run scripts/build-tree.mjs`)
   assert.deepEqual(JSON.parse(readFileSync(join(translations, SOURCE_HASHES), 'utf8')), Object.fromEntries(data.chapters.map(({ file, markdown }) => [file, sha256Normalized(markdown)])))
   assert.deepEqual(data.builtinPrompts, BUILTIN_PROMPTS)
-  assert.deepEqual([data.skills.length, data.playbooks.length, data.principles.length], [37, 22, 24])
+  assert.deepEqual([data.skills.length, data.playbooks.length, data.principles.length], [38, 22, 24])
   assert.deepEqual(catalogProblems(data), [])
   const pinned = readPinnedVersion()
   assert.deepEqual([data.version, data.commit], [pinned.version, pinned.commit])
@@ -630,7 +632,7 @@ test('the build and sync commands regenerate the guide, and --check names a stal
   const fixture = createFixture()
   t.after(() => rmSync(fixture.base, { recursive: true, force: true }))
   const repo = join(fixture.base, 'repo')
-  for (const path of ['scripts', 'ui/catalog.mjs', 'adapter', 'guide/template.html', 'bundle-sources.mjs', 'orca-plugin.json', 'LICENSE', 'NOTICE.md']) {
+  for (const path of ['scripts', 'ui/catalog.mjs', 'adapter', 'local-skills', 'guide/template.html', 'bundle-sources.mjs', 'orca-plugin.json', 'LICENSE', 'NOTICE.md']) {
     cpSync(join(ROOT, path), join(repo, path), { recursive: true })
   }
   writeTranslations(fixture.source, join(repo, 'guide'))
@@ -643,6 +645,10 @@ test('the build and sync commands regenerate the guide, and --check names a stal
   const synced = sync()
   assert.equal(synced.status, 0, synced.stdout)
   const index = join(repo, 'guide', 'index.html')
+  const local = join('pstack-autopilot', 'SKILL.md')
+  assert.equal(existsSync(join(fixture.source, 'pstack', 'skills', local)), false)
+  const bundled = join(repo, 'tree', 'skills', local)
+  assert.deepEqual(readFileSync(bundled), readFileSync(join(repo, 'local-skills', local)))
   const good = readFileSync(index)
   assert.equal(runNode(script, [fixture.source, '--check']).status, 0)
 
@@ -652,6 +658,7 @@ test('the build and sync commands regenerate the guide, and --check names a stal
   assert.equal(checked.stderr, 'guide/index.html\nguide/ is out of date. Run scripts/build-tree.mjs and commit the result.\n')
   assert.equal(sync().status, 0)
   assert.ok(readFileSync(index).equals(good))
+  assert.deepEqual(readFileSync(bundled), readFileSync(join(repo, 'local-skills', local)))
 
   rmSync(join(repo, 'guide', 'template.html'))
   const failed = sync()

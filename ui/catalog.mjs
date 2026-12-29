@@ -4,6 +4,7 @@ const group = (id, zh, en, items) => ({ id, zh, en, items })
 export const skillGroups = [
   group('start', '起步与高频流程', 'Start & Core Workflows', [
     skill('poteto-mode', '描述任务和完成条件，让 Agent 选择流程。', 'Give the agent a goal and acceptance criteria to choose a workflow.'),
+    skill('pstack-autopilot', '让会话或项目 Bot 自动完成修改和跨厂商盲审，交付本地分支。', 'Run a task in chat or through a project Bot and stop at a verified local branch after cross-vendor blind review.'),
     skill('poteto-help', '不确定用哪个技能时，按任务查找示例。', 'Find a skill and examples for the task at hand.'),
     skill('create-verification-skill', '新项目缺少验收步骤时，生成可重复执行的验证技能。', 'Create a repeatable verification skill for a project that lacks one.'),
   ]),

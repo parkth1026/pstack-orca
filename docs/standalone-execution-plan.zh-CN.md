@@ -129,7 +129,7 @@ Orca 内的派工以 [ADR-0001](./adr/0001-orca-agent-cli.md) 为准。P05 的�
 - [ ] 前置　回读 P03、P04、P05 的合入记录与通过证据。确认最低核心任务与角色等价条件。
 - [ ] 文件　`skill-placement.mjs`、`agent-placement.mjs`、`portable.mjs`、`deployment.mjs`、`runtime/{check,execution,models}.mjs`、`adapter/`、`scripts/build-tree.mjs`、`tree/`、`test/{adapter,codex-native,native-hosts,portable}.test.mjs`。
 - [ ] 修改　把共享清单、来源核验和本地模型策略接到技能及两个角色。使用受控测试入口集成。[发布清单](../deployment.mjs#L20)显式列出运行文件。若拆分模块，同步登记文件并验证脱离源码目录后仍能加载。优先复用原生子代理。宿主能力单未认可的替代执行方式不得计为等价。更新适配源后重建 `tree/`。
-- [ ] 结果　启用一次后，普通启动直接发现正确来源。正文及角色随活动版本解析。当前核对基线为 61 个技能，含 24 个 `principle-*`，另有 2 个角色和 22 份 `poteto-mode` 工作流手册。后续以固定上游和候选清单为准。
+- [ ] 结果　启用一次后，普通启动直接发现正确来源。正文及角色随活动版本解析。当前核对基线为 62 个技能，含 24 个 `principle-*`，另有 2 个角色和 22 份 `poteto-mode` 工作流手册。后续以固定上游和候选清单为准。
 - [ ] 单元　运行 `node --test test/codex-native.test.mjs test/native-hosts.test.mjs test/portable.test.mjs test/adapter.test.mjs`。先复现旧断言与新目标的冲突。改写对强制目录服务的预期，保留错误来源、越权、冒名、未登记、角色被改动和旧能力回归的拒绝测试。
 - [ ] 实机　在全新用户下完成本地配置。从普通终端分别启动 Claude Code、Codex、Antigravity CLI。各跑下文的同一核心任务，核对 `poteto-agent` 和 `comment-sicko` 的真实角色行为。未启用端必须被拒。未验证无歧义的裸命令仅可作为诊断项。
 - [ ] 性能　用进程事件记录启动到技能可调用的时间，单列模型耗时。中位新增超过 300 毫秒、加载相同来源超过一次或切换要求补填路径、宿主标识即失败。

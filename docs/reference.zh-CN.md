@@ -42,6 +42,10 @@
 - 手工改坏的 `routing` 按 `{}` 运行并在 `status` 中报告 `routingError`，`sync` 与 `remove` 保留原损坏字段不动，直到重新 `save-routing` 覆盖。
 - `installed.<host>.files`：逐文件绝对路径与 SHA-256 清单，用于未受管/已改动文件保护及共享目录引用计数移除。
 
+手动会话与[项目 Bot](orca-bot-contract.md) 共用 `pstack-autopilot` 设置。`code` 作者直接写入，委派只读查证用 `judgment`。`judge` 负责 Arena 裁判，也按实际作者的模型厂商选择一名异厂商盲审员。Arena 和 Interrogate 使用 `reviewers` 全部席位。
+
+激活时仅检查已安装宿主，同版本也会补齐新增的随包路径。仅存在文件冲突或符号链接时不会重复同步。
+
 ## CLI `save-routing`
 
 - `node scripts/install.mjs save-routing --routing-file routing.json`
@@ -50,9 +54,9 @@
 
 ## Quick Start（快速入门）目录
 
-侧栏按场景列出 37 个普通技能，另设独立折叠组收录全部 24 条 `principle-*` 命令。第一组另有 4 条日常示例和 9 条进阶示例。检索时同时匹配中英文并展开命中分组，清空后恢复原来的展开状态。仅安装 Codex 时默认用 `$`，其他情况用 `/`。切换前缀也会更新示例内部的技能命令。
+侧栏按场景列出 38 个普通技能，另设独立折叠组收录全部 24 条 `principle-*` 命令。第一组另有 4 条日常示例和 9 条进阶示例。检索时同时匹配中英文并展开命中分组，清空后恢复原来的展开状态。仅安装 Codex 时默认用 `$`，其他情况用 `/`。切换前缀也会更新示例内部的技能命令。
 
-构建时按名称逐项比对合并后的 `tree/skills/*/SKILL.md`、[侧栏目录](../ui/catalog.mjs) 和可视化指南。指南包含 37 个普通技能（含 `/deslop`）、22 个手册和 24 条原则。示例和手册不计入技能总数。运行 `node scripts/build-tree.mjs <upstream> --check` 可校验两份产物。
+构建时按名称逐项比对合并后的 `tree/skills/*/SKILL.md`、[侧栏目录](../ui/catalog.mjs) 和可视化指南。指南包含 38 个普通技能（含 `/deslop`）、22 个手册和 24 条原则。示例和手册不计入技能总数。运行 `node scripts/build-tree.mjs <upstream> --check` 可校验两份产物。
 
 ## 插件接口
 

@@ -1,6 +1,6 @@
 ---
 name: setup-pstack
-description: Configure pstack-orca role routing overrides in ~/.config/pstack-orca/config.json. Use for /setup-pstack or changing code, judgment, swarm, reviewers, or judge overrides.
+description: Configure pstack-orca role routing overrides in the active config.json. Use for /setup-pstack or changing code, judgment, swarm, reviewers, or judge overrides.
 disable-model-invocation: true
 ---
 
@@ -8,11 +8,11 @@ disable-model-invocation: true
 
 In Orca, read [orca.md](../poteto-mode/orca.md) first; its tool, path, and dispatch mappings take precedence.
 
-pstack-orca works out of the box with Orca **Settings > Agents** defaults (`routing: {}`). Optional sparse overrides live in `~/.config/pstack-orca/config.json` across five role keys: `code`, `judgment`, `swarm`, `reviewers`, and `judge`.
+pstack-orca works out of the box with Orca **Settings > Agents** defaults (`routing: {}`). Optional sparse overrides live in `$XDG_CONFIG_HOME/pstack-orca/config.json` when set, otherwise `~/.config/pstack-orca/config.json`, across five role keys: `code`, `judgment`, `swarm`, `reviewers`, and `judge`.
 
 ## Steps
 
-1. Open **pstack setup** in the Orca sidebar to sync hosts (**1. Install**), configure optional per-role overrides or apply the upstream **pstack presets** (`large` / `medium` / `small`) in **2. Role Overrides**, and copy starter prompts from **3. Quick Start**, or edit `~/.config/pstack-orca/config.json` directly.
+1. Open **pstack setup** in the Orca sidebar to sync hosts (**1. Install**), configure optional per-role overrides or apply the upstream **pstack presets** (`large` / `medium` / `small`) in **2. Role Overrides**, and copy starter prompts from **3. Quick Start**, or edit the active `config.json` directly.
 2. Leave `routing` as `{}` to use Orca **Settings > Agents** defaults for every role, or add overrides only for the roles you want to change.
 3. Single roles (`code`, `judgment`, `swarm`) take one seat `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` or an ordered primary + backup array of seats (`effort` requires `model`).
 4. List roles (`reviewers`, `judge`) take a non-empty array of seats `[{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }]`. Omitting `reviewers` picks the other installed first-class CLIs; omitting `judge` runs the cross-vendor check in `orca.md`.

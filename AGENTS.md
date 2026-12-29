@@ -14,7 +14,7 @@ See `docs/agents/domain.md` and [ADR-0001](./docs/adr/0001-orca-agent-cli.md).
 
 ## Architecture (v1)
 
-- `scripts/build-tree.mjs` generates the pure Markdown `tree/` (61 skills, zero legacy control-plane scripts).
+- `scripts/build-tree.mjs` merges upstream and `local-skills/` into the pure Markdown `tree/` (62 skills, zero legacy control-plane scripts).
 - `adapter/orca.md` maps Cursor-only tools, paths, sparse 5-role routing overrides, fallbacks, and model-aware cross-vendor judge checks to Orca CLI.
 - `scripts/routing.mjs` holds sparse 5-role routing validation (`code`, `judgment`, `swarm` with `Seat | Seat[]` ordered primary + backup fallback, plus `reviewers` and `judge`), fail-closed legacy 3-field migration, and model-aware ordered cross-vendor judge resolution.
 - `scripts/install.mjs` syncs `tree/` and native roles directly to `~/.agents/skills/`, `~/.claude/{skills,agents}/`, `~/.codex/agents/`, and `~/.gemini/config/agents/` with per-file SHA-256 ownership tracked in `~/.config/pstack-orca/config.json`.

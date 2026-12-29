@@ -42,6 +42,10 @@ Default configuration (all roles use Orca **Settings > Agents** defaults):
 - Manually corrupted `routing` falls back to `{}` at runtime, reports `routingError` in `status`, and is preserved untouched across `sync` and `remove` until overwritten by `save-routing`.
 - `installed.<host>.files`: exact path to SHA-256 map used for unmanaged/modified protection and reference-counted removal.
 
+Manual sessions and [project Bots](orca-bot-contract.md) use the same `pstack-autopilot` settings. The `code` author writes directly. Delegated read-only lookups use `judgment`. For blind review, `judge` selects one seat from a different vendor than the actual writer. Arena also uses `judge`. Arena and Interrogate use the full `reviewers` panel.
+
+Activation checks installed hosts for new bundled paths even at the same version. Conflicting files and symlinks alone do not trigger another sync.
+
 ## CLI `save-routing`
 
 - `node scripts/install.mjs save-routing --routing-file routing.json`
@@ -50,9 +54,9 @@ Default configuration (all roles use Orca **Settings > Agents** defaults):
 
 ## Quick Start catalog
 
-Quick Start groups 37 skills by scenario. A separate group covers all 24 `principle-*` commands. The first group also offers 4 daily and 9 advanced examples. Search matches both languages and opens matching groups. Clearing the search restores the previous groups. The default is `/` unless Codex is the only installed host. In that case it is `$`. The prefix also applies to commands inside examples.
+Quick Start groups 38 skills by scenario. A separate group covers all 24 `principle-*` commands. The first group also offers 4 daily and 9 advanced examples. Search matches both languages and opens matching groups. Clearing the search restores the previous groups. The default is `/` unless Codex is the only installed host. In that case it is `$`. The prefix also applies to commands inside examples.
 
-The build compares names in the merged `tree/skills/*/SKILL.md` output with [the sidebar catalog](../ui/catalog.mjs) and the Visual Guide. The guide includes 37 skills (including `/deslop`), 22 playbooks and 24 principles. Examples and playbooks do not count as skills. Run `node scripts/build-tree.mjs <upstream> --check` to verify both outputs.
+The build compares names in the merged `tree/skills/*/SKILL.md` output with [the sidebar catalog](../ui/catalog.mjs) and the Visual Guide. The guide includes 38 skills (including `/deslop`), 22 playbooks and 24 principles. Examples and playbooks do not count as skills. Run `node scripts/build-tree.mjs <upstream> --check` to verify both outputs.
 
 ## Handlers
 

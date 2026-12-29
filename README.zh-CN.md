@@ -7,7 +7,7 @@
 
 **在 Orca 中使用多个 Agent CLI（代理命令行工具）的 [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 插件。**
 
-插件向三个直装宿主同步 61 个 Markdown 技能入口、配套脚本和 2 个原生角色（`poteto-agent`、`comment-sicko`）。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。不配置时（`routing: {}`）全部职责沿用 Orca **Settings > Agents** 默认值；需要时可按职责稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge` 的 CLI、模型与 effort，并可单项恢复默认。
+插件向三个直装宿主同步 62 个 Markdown 技能入口、配套脚本和 2 个原生角色（`poteto-agent`、`comment-sicko`）。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。不配置时（`routing: {}`）全部职责沿用 Orca **Settings > Agents** 默认值；需要时可按职责稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge` 的 CLI、模型与 effort，并可单项恢复默认。
 
 ## 安装
 
@@ -22,8 +22,10 @@ orca plugin install parkth1026/pstack-orca
 打开唯一的侧栏面板 **pstack setup**。
 
 1. **安装** 会检测本机 CLI（命令行工具）。选择 Codex、Antigravity 或 Claude Code 同步技能。
-2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色选择主备 Agent。设置保存在 `~/.config/pstack-orca/config.json`。
-3. **Quick Start（快速入门）** 收录 37 个普通技能、24 条可手动调用的工程原则，另列 13 条流程示例。输入命令名、中英文场景或分类，匹配的分组会自动展开。Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再一键复制命令。
+2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色选择主备 Agent。设置优先保存在 `$XDG_CONFIG_HOME/pstack-orca/config.json`，未设置该变量时使用 `~/.config/pstack-orca/config.json`。
+3. **Quick Start（快速入门）** 收录 38 个普通技能、24 条可手动调用的工程原则，另列 13 条流程示例。输入命令名、中英文场景或分类，匹配的分组会自动展开。Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再一键复制命令。
+
+手动运行 `/pstack-autopilot`（Codex 用 `$pstack-autopilot`），或让项目 Bot 使用[四行模板](docs/orca-bot-contract.md)。两者共用上述角色设置，默认由另一模型厂商独立盲审代码改动，完成验证后停在本地分支。
 
 点击 **打开完整可视化指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 23 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
 
@@ -51,7 +53,7 @@ node scripts/install.mjs remove --hosts codex
 
 `trusted-worker`（受信任工作进程）拥有当前用户账户的本机访问权限。`capabilities: []` 表示无需额外授权 Orca API。插件不发送遥测数据。
 
-- 激活时，若版本或已跟踪的内容发生变化，`main.mjs` 可自动同步此前安装过的宿主。自动和手动同步都会写入上表所列目录。路由和文件哈希保存在 `~/.config/pstack-orca/config.json`。设置了 `XDG_CONFIG_HOME` 时改用 `$XDG_CONFIG_HOME/pstack-orca/config.json`。
+- 激活时，若随包新增文件、版本变化或已跟踪的内容发生变化，`main.mjs` 可自动同步此前安装过的宿主。自动和手动同步都会写入上表所列目录。路由和文件哈希保存在 `~/.config/pstack-orca/config.json`。设置了 `XDG_CONFIG_HOME` 时改用 `$XDG_CONFIG_HOME/pstack-orca/config.json`。
 - 工作进程调用 `statusBar.update` 更新状态栏，通过 `orca` CLI 查询已安装的代理和模型、打开或复用指南标签页。复制命令会启动剪贴板子进程（PowerShell、`pbcopy`、`wl-copy` 或 `xclip`）。
 - 打开离线指南时，只读服务在 `127.0.0.1` 上监听临时端口，校验 HTTP `Host` 请求头，仅接受 GET 和 HEAD 请求。
 - 调用 `watch-pr` 时，脚本可能在 `poteto-mode/scripts/` 内运行 `bun install --frozen-lockfile`，联网下载依赖到 `node_modules/`，并通过 `gh` 查询 GitHub。

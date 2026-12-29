@@ -5,6 +5,7 @@ const zh = {
   manage: '管理',
   collapse: '收起',
   customizeRoles: '自定义',
+  sharedRouting: '手动技能和项目 Bot 的 pstack-autopilot 共用路由，code 写代码，judge 负责单席跨厂商盲审和 Arena 裁判，reviewers 全员参加多模型群审，judgment 只读查证。',
   changed: '已覆盖',
   detected: '本机已检测',
   notDetected: '未检测到 CLI',
@@ -110,7 +111,7 @@ const zh = {
     judgment: { name: 'judgment and prose', hint: '方案判断、文档、commit message' },
     swarm: { name: 'swarm workers', hint: '/swarm、验证、机械修改、no-comments' },
     reviewers: { name: 'arena runners, interrogate reviewers', hint: '并行多席位：列几个就同时派几个 worker（上限 4 并发）。' },
-    judge: { name: 'arena cross-judge pool', hint: '有序备选池：按顺序选第一个与主会话不同厂商且可用的席位。', auto: '默认：自动选与主会话不同厂商的 CLI' },
+    judge: { name: 'arena cross-judge pool', hint: '有序备选池：盲审须与实际作者跨厂商，Arena 裁判须与主会话跨厂商。', auto: '默认：自动跨厂商选择' },
   },
 }
 
@@ -121,6 +122,7 @@ const en: typeof zh = {
   manage: 'Manage',
   collapse: 'Collapse',
   customizeRoles: 'Customize',
+  sharedRouting: 'Manual skills and project Bots using pstack-autopilot share code for writing, judge for one cross-vendor blind reviewer and the Arena judge, reviewers for the full multi-model panel, and judgment for read-only lookup.',
   changed: 'Overridden',
   detected: 'Detected',
   notDetected: 'CLI not detected',
@@ -226,7 +228,7 @@ const en: typeof zh = {
     judgment: { name: 'judgment and prose', hint: 'Design decisions, docs, commit messages' },
     swarm: { name: 'swarm workers', hint: '/swarm, verification, mechanical edits, no-comments' },
     reviewers: { name: 'arena runners, interrogate reviewers', hint: 'Parallel list: runs one worker per entry (up to 4 concurrent).' },
-    judge: { name: 'arena cross-judge pool', hint: 'Ordered fallback pool: tries entries in order for the first available non-lead vendor.', auto: 'Default: picks a CLI from another vendor than the main session' },
+    judge: { name: 'arena cross-judge pool', hint: 'Ordered fallback pool: use a different vendor than the author for blind review or the lead for Arena.', auto: 'Default: automatic cross-vendor selection' },
   },
 }
 

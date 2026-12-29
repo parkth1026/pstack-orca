@@ -716,6 +716,7 @@ function RolesStep({ data }: { data: Status }) {
     <Stack gap="sm">
       <StepHeader title="2. Role Overrides" optional action={open ? s.collapse : s.customizeRoles} onPress={() => set(rolesOpen, !open)} />
       <Text size="sm" muted>{count > 0 ? s.rolesCount(count) : s.rolesDefault}</Text>
+      <Text size="sm" muted>{s.sharedRouting}</Text>
       {open && (
         <Stack gap="md">
           {!ready && <Text size="sm" tone="warning">{s.rolesNeedInstall}</Text>}

@@ -109,7 +109,7 @@ function checkMetadata(files) {
     const text = files.get(path)?.toString('utf8') ?? ''
     if (/42\s+portable entries|(?:five|5)\s+native profiles/i.test(text)) hits.push(`${path}: stale description`)
     const zh = path.endsWith('zh-CN.md')
-    const counts = zh ? ['61 个 Markdown', '2 个原生角色'] : ['61 Markdown', '2 native roles']
+    const counts = zh ? ['62 个 Markdown', '2 个原生角色'] : ['62 Markdown', '2 native roles']
     for (const term of [...common, ...counts, ...required]) if (!text.includes(term)) hits.push(`${path}: missing ${term}`)
     if (path === 'NOTICE.md') continue
     const remove = text.indexOf(zh ? '**移除**' : '**Remove**')

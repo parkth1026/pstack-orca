@@ -47,7 +47,7 @@ git push origin v0.8.0
 
 Update the GitHub repository description with this text.
 
-> Sync 61 Markdown skill entries, companion scripts and 2 native roles to Claude Code, Codex and Antigravity from one pstack setup panel in Orca. Includes an offline English and Chinese guide.
+> Sync 62 Markdown skill entries, companion scripts and 2 native roles to Claude Code, Codex and Antigravity from one pstack setup panel in Orca. Includes an offline English and Chinese guide.
 
 ## Check the remote listing
 

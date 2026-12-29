@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
+import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 import { skillGroups, principleGroups } from '../ui/catalog.mjs'
 import { BUILTIN_PROMPTS } from './prompts.mjs'
 import { writeFileAtomic } from './user-files.mjs'
@@ -295,7 +295,7 @@ export function renderGuide({ source, treeNames, templatePath = DEFAULT_GUIDE_TE
   if (principles.length === 0) problems.push('Failed to parse principles table from upstream pstack/README.md')
 
   const scenarios = new Map([...skillGroups, ...principleGroups].flatMap(({ items }) => items.map((item) => [item.name, item])))
-  for (const name of TEAM_KIT_SKILLS) skills.push({ name: '/' + name, when: scenarios.get(name)?.en })
+  for (const name of [...TEAM_KIT_SKILLS, ...LOCAL_SKILLS]) skills.push({ name: '/' + name, when: scenarios.get(name)?.en })
   for (const row of skills) row.zh = scenarios.get(row.name.slice(1))?.zh
   for (const row of principles) row.zh = scenarios.get('principle-' + row.name)?.zh
   problems.push(...catalogProblems({ skills, principles }, { treeNames }))
