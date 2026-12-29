@@ -28,7 +28,7 @@ function matcher(selector) {
 
 class Element {
   constructor(tag, attrs = {}) {
-    Object.assign(this, { tag, attrs, children: [], parent: null, style: {}, listeners: {} })
+    Object.assign(this, { tag, tagName: tag.toUpperCase(), attrs, children: [], parent: null, style: {}, listeners: {} })
     this.value = attrs.value ?? ''
     this.checked = 'checked' in attrs
     const attrName = (key) => `data-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
@@ -44,9 +44,20 @@ class Element {
       toggle: (name, on) => { attrs.class = [...classes().filter((c) => c !== name), ...(on ? [name] : [])].join(' ') },
     }
   }
+  get id() { return this.attrs.id ?? '' }
+  get open() { return 'open' in this.attrs }
   set className(value) { this.attrs.class = value }
-  set placeholder(value) { this.attrs.placeholder = value }
   set lang(value) { this.attrs.lang = value }
+  getAttribute(name) { return this.attrs[name] ?? null }
+  setAttribute(name, value) { this.attrs[name] = String(value) }
+  removeAttribute(name) { delete this.attrs[name] }
+  get document() { return this.parent ? this.parent.document : this }
+  contains(el) { return el === this || (el?.parent ? this.contains(el.parent) : false) }
+  focus() { this.document.activeElement = this }
+  select() {}
+  setSelectionRange(start) { this.selectionStart = start }
+  append(el) { el.parent = this; this.children.push(el) }
+  remove() { this.parent.children = this.parent.children.filter((c) => c !== this) }
   get textContent() { return this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join('') }
   set textContent(value) { this.children = [String(value)] }
   set innerHTML(html) {
@@ -69,9 +80,12 @@ class Element {
   querySelectorAll(selector) { return [...this.descendants()].filter(matcher(selector)) }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn) }
-  scrollIntoView() {}
-  fire(type) {
-    for (let el = this; el; el = el.parent) for (const fn of el.listeners[type] ?? []) fn({ target: this })
+  scrollIntoView() { this.document.scrolledTo = this }
+  fire(type, init = {}) {
+    const event = { target: this, preventDefault() {}, ...init }
+    for (let el = this; el; el = el.parent) for (const fn of el.listeners[type] ?? []) fn(event)
+    const details = type === 'click' && this.closest('summary')?.parent
+    if (details) details.open ? details.removeAttribute('open') : details.setAttribute('open', '')
   }
 }
 
@@ -116,13 +130,20 @@ function parseInto(root, html) {
 }
 
 // Pass `server` to load the page the way Orca does. Omit it to load the files from disk without an API token.
-export async function openGuidePage({ server, hash = '', language = 'en-US', storage = {}, clipboardWorks = true } = {}) {
-  const base = new URL('../guide/', import.meta.url)
-  const load = async (path) => (server ? (await fetch(new URL(path, server.url))).text() : readFileSync(new URL(path, base), 'utf8'))
+export async function openGuidePage({ server, hash = '', language = 'en-US', storage = {}, storageWorks = true, clipboardWorks = true, legacyCopyWorks = false } = {}) {
   const document = new Element('#document')
-  parseInto(document, await load(server ? '' : 'index.html'))
-  document.getElementById = (id) => document.querySelector(`#${id}`)
+  parseInto(document, server ? await (await fetch(server.url)).text() : readFileSync(new URL('../guide/index.html', import.meta.url), 'utf8'))
+  document.getElementById = (id) => [...document.descendants()].find((el) => el.attrs.id === id) ?? null
   document.documentElement = document.querySelector('html')
+  document.body = document.activeElement = document.querySelector('body')
+  document.createElement = (tag) => new Element(tag)
+  const legacyCopies = []
+  document.execCommand = () => {
+    if (legacyCopyWorks) legacyCopies.push(document.querySelector('textarea').value)
+    return legacyCopyWorks
+  }
+  let selection = null
+  let requests = 0
 
   const clipboard = []
   const pending = new Set()
@@ -132,18 +153,27 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
       await nextTick()
     } while (pending.size > 0)
   }
-  const location = { hash }
+  const location = { hash, protocol: server ? 'http:' : 'file:' }
+  const storageAccess = (action) => (...args) => {
+    if (!storageWorks) throw new Error('storage blocked')
+    return action(...args)
+  }
   const windowListeners = []
   const context = vm.createContext({
     document,
     URLSearchParams,
     clearTimeout,
     setTimeout: (fn, ms) => setTimeout(fn, ms).unref(),
-    CSS: { escape: String },
+    URL,
+    scrollY: 0,
+    getSelection: () => ({ selectAllChildren: (el) => { selection = el } }),
     location,
     history: { replaceState: (_state, _title, url) => { location.hash = url } },
     addEventListener: (type, fn) => windowListeners.push({ type, fn }),
-    localStorage: { getItem: (key) => storage[key] ?? null, setItem: (key, value) => { storage[key] = String(value) } },
+    localStorage: {
+      getItem: storageAccess((key) => storage[key] ?? null),
+      setItem: storageAccess((key, value) => { storage[key] = String(value) }),
+    },
     navigator: {
       language,
       clipboard: {
@@ -154,6 +184,7 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
       },
     },
     fetch: (path, options) => {
+      requests += 1
       const request = fetch(new URL(path, server.url), options).then(async (res) => {
         const body = await res.text()
         return { json: async () => JSON.parse(body) }
@@ -166,23 +197,31 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
   })
   context.window = context
   for (const script of document.querySelectorAll('script')) {
-    vm.runInContext(script.attrs.src ? await load(script.attrs.src) : script.textContent, context)
+    if (script.attrs.src) throw new Error(`guide-dom: the guide must not load ${script.attrs.src}`)
+    if (!script.attrs.type) vm.runInContext(script.textContent, context)
   }
   await settle()
 
   const byId = (id) => document.getElementById(id)
   return {
     byId,
+    document,
     clipboard,
+    legacyCopies,
     storage,
-    // Like a browser, an unchanged hash fires nothing.
+    settle,
+    get selectedText() { return selection?.textContent ?? null },
+    get requests() { return requests },
+    // Chrome fires popstate even when the hash is unchanged, and hashchange only when it differs.
     navigate: async (next) => {
-      if (next === location.hash) return
+      const types = next === location.hash ? ['popstate'] : ['popstate', 'hashchange']
       location.hash = next
-      for (const l of windowListeners) if (l.type === 'hashchange') l.fn()
+      document.scrolledTo = null
+      for (const type of types) for (const l of windowListeners) if (l.type === type) l.fn()
       await settle()
     },
     click: async (el) => { el.fire('click'); await settle() },
+    press: async (key) => { document.activeElement.fire('keydown', { key }); await settle() },
     type: async (el, value) => { el.value = value; el.fire('input'); await settle() },
     check: async (el, checked) => { el.checked = checked; el.fire('change'); await settle() },
     selectTarget: async (value) => {

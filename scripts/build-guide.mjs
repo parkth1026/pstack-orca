@@ -1,33 +1,27 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve as resolvePath } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { HOST_CONFIG_SLOT, hasOneHostSlot } from './guide-server.mjs'
 import { BUILTIN_PROMPTS } from './prompts.mjs'
+import { writeFileAtomic } from './user-files.mjs'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-export const DEFAULT_GUIDE_GENERATED = join(REPO_ROOT, 'guide', 'generated')
+export const DEFAULT_GUIDE_TEMPLATE = join(REPO_ROOT, 'guide', 'template.html')
+export const DEFAULT_GUIDE_OUT = join(REPO_ROOT, 'guide', 'index.html')
+export const DATA_SLOT = '__PSTACK_GUIDE_DATA__'
 
-const GUIDE_IMAGES = [
-  'router.jpg',
-  'understanding.jpg',
-  'design.jpg',
-  'verification.jpg',
-  'overnight.jpg',
-  'recipes.jpg',
+const CHAPTER_NUMBERS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10']
+
+const DIAGRAM_RULES = [
+  { id: 'router', detect: /poteto-mode/ },
+  { id: 'arena', detect: /Cross-judge/ },
+  { id: 'overnight', detect: /decision row/ },
 ]
 
-const toPosix = (p) => p.replaceAll('\\', '/')
+const readText = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
 
-function walk(dir) {
-  const out = []
-  if (!existsSync(dir)) return out
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const full = join(dir, entry.name)
-    if (entry.isDirectory()) out.push(...walk(full))
-    else if (entry.isFile()) out.push(full)
-  }
-  return out
-}
+const headingSlug = (text) => text.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')
 
 function stripMdLinks(text) {
   return text
@@ -54,60 +48,84 @@ function parseDetailsTable(markdown, summaryText) {
 }
 
 function parseGuideChapters(guideDir) {
-  const files = readdirSync(guideDir)
-    .filter((name) => name.endsWith('.md'))
-    .sort((a, b) => {
-      if (a === 'README.md') return -1
-      if (b === 'README.md') return 1
-      return a.localeCompare(b)
-    })
+  const problems = []
+  const names = readdirSync(guideDir).filter((name) => name.endsWith('.md')).sort()
+  const files = [
+    { number: '00', matches: names.filter((name) => name === 'README.md'), label: 'README.md' },
+    ...CHAPTER_NUMBERS.map((number) => ({ number, matches: names.filter((name) => name.startsWith(`${number}-`)), label: `${number}-*.md` })),
+  ]
+  for (const { matches, label } of files) {
+    if (matches.length === 0) problems.push(`Missing upstream guide chapter: pstack/docs/guide/${label}`)
+    if (matches.length > 1) problems.push(`Duplicate upstream guide chapter ${label}: ${matches.join(', ')}`)
+  }
+  const known = new Set(files.flatMap(({ matches }) => matches))
+  for (const name of names) if (!known.has(name)) problems.push(`Unexpected upstream guide chapter: pstack/docs/guide/${name}`)
 
-  return files.map((file) => {
-    const raw = readFileSync(join(guideDir, file), 'utf8').replace(/\r\n/g, '\n')
-    const heading = raw.match(/^#\s+(.+)$/m)?.[1]?.trim() || file.replace(/\.md$/, '')
-    const slug = file === 'README.md' ? 'overview' : file.replace(/\.md$/, '')
-    const numMatch = file.match(/^(\d+)-/)
-    const number = numMatch ? numMatch[1] : '00'
-    return { id: slug, file, number, title: heading, markdown: raw }
-  })
+  const chapters = files.flatMap(({ number, matches }) => matches.map((file) => {
+    const markdown = readText(join(guideDir, file))
+    const title = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim()
+    if (!title) problems.push(`Guide chapter has no title: pstack/docs/guide/${file}`)
+    const diagrams = [...markdown.matchAll(/^```mermaid\n([\s\S]*?)^```/gm)].map(([, code]) => {
+      const matched = DIAGRAM_RULES.filter((rule) => rule.detect.test(code))
+      if (matched.length !== 1) problems.push(`Unmapped Mermaid diagram in pstack/docs/guide/${file}: update DIAGRAM_RULES in scripts/build-guide.mjs`)
+      return matched[0]?.id
+    })
+    return { id: file === 'README.md' ? 'overview' : file.replace(/\.md$/, ''), file, number, title, diagrams, markdown }
+  }))
+
+  return { chapters, problems: [...problems, ...linkProblems(chapters)] }
 }
 
-export function renderGuide({ source }) {
+function linkProblems(chapters) {
+  const prose = (markdown) => markdown.replace(/^```[\s\S]*?^```/gm, '')
+  const anchors = new Map(chapters.map(({ file, markdown }) => [
+    file,
+    new Set([...prose(markdown).matchAll(/^#{1,6}\s+(.+)$/gm)].map(([, text]) => headingSlug(stripMdLinks(text)))),
+  ]))
+  const guideUrl = 'https://upstream.invalid/pstack/docs/guide/'
+  const isValid = (href) => {
+    const chapter = /^\.\/([^/#]+\.md)(?:#(.+))?$/.exec(href)
+    if (chapter) return anchors.has(chapter[1]) && (!chapter[2] || anchors.get(chapter[1]).has(chapter[2]))
+    return href.startsWith('https://') || (/^\.\.?\//.test(href) && new URL(href, guideUrl).href.startsWith('https://upstream.invalid/pstack/'))
+  }
+  return chapters.flatMap(({ file, markdown }) => [...prose(markdown).matchAll(/\]\(([^)\s]+)\)/g)]
+    .filter(([, href]) => !isValid(href))
+    .map(([, href]) => `Invalid link in pstack/docs/guide/${file}: ${href}`))
+}
+
+function templateProblems(template) {
+  const problems = []
+  if (template.split(DATA_SLOT).length !== 2) problems.push(`Guide template must contain ${DATA_SLOT} exactly once`)
+  if (!hasOneHostSlot(template)) problems.push(`Guide template must contain ${HOST_CONFIG_SLOT} exactly once`)
+  const script = template.indexOf('<script>')
+  if (script === -1 || template.indexOf(DATA_SLOT) > script || template.indexOf(HOST_CONFIG_SLOT) > script) {
+    problems.push('Guide template must place both slots before its script')
+  }
+  return problems
+}
+
+export function renderTemplate(template, payload) {
+  const json = JSON.stringify(payload, null, 1).replaceAll('<', '\\u003c')
+  return template.replace(DATA_SLOT, () => json)
+}
+
+export function renderGuide({ source, templatePath = DEFAULT_GUIDE_TEMPLATE, outFile = DEFAULT_GUIDE_OUT }) {
   const resolvedSource = resolvePath(source)
   const pstackDir = join(resolvedSource, 'pstack')
   const guideDir = join(pstackDir, 'docs', 'guide')
-  const imagesDir = join(guideDir, 'images')
   const readmePath = join(pstackDir, 'README.md')
-  const logoPath = join(pstackDir, 'assets', 'logo.png')
-
-  const files = new Map()
   const problems = []
 
-  for (const img of GUIDE_IMAGES) {
-    const full = join(imagesDir, img)
-    if (!existsSync(full)) {
-      problems.push(`Missing upstream guide image: pstack/docs/guide/images/${img}`)
-      continue
-    }
-    files.set(`assets/${img}`, readFileSync(full))
-  }
+  if (!existsSync(guideDir)) problems.push('Missing upstream guide directory: pstack/docs/guide/')
+  if (!existsSync(readmePath)) problems.push('Missing upstream README: pstack/README.md')
+  if (!existsSync(templatePath)) problems.push(`Missing guide template: ${templatePath}`)
+  if (existsSync(join(dirname(outFile), 'generated'))) problems.push('Leftover guide/generated/ directory: the guide is a single file now, delete it')
+  if (problems.length > 0) return { problems }
 
-  if (existsSync(logoPath)) {
-    files.set('assets/logo.png', readFileSync(logoPath))
-  } else {
-    problems.push('Missing upstream logo: pstack/assets/logo.png')
-  }
+  const template = readText(templatePath)
+  problems.push(...templateProblems(template))
 
-  if (!existsSync(guideDir)) {
-    problems.push('Missing upstream guide directory: pstack/docs/guide/')
-    return { files, problems }
-  }
-  if (!existsSync(readmePath)) {
-    problems.push('Missing upstream README: pstack/README.md')
-    return { files, problems }
-  }
-
-  const readme = readFileSync(readmePath, 'utf8').replace(/\r\n/g, '\n')
+  const readme = readText(readmePath)
   const playbooks = parseDetailsTable(readme, 'the twenty-two playbooks').map(([name, desc]) => ({
     name: stripMdLinks(name),
     description: stripMdLinks(desc),
@@ -126,57 +144,22 @@ export function renderGuide({ source }) {
   if (skills.length === 0) problems.push('Failed to parse skills table from upstream pstack/README.md')
   if (principles.length === 0) problems.push('Failed to parse principles table from upstream pstack/README.md')
 
-  const chapters = parseGuideChapters(guideDir)
-  if (chapters.length < 10) problems.push(`Expected >= 10 guide chapters, found ${chapters.length}`)
+  const parsed = parseGuideChapters(guideDir)
+  problems.push(...parsed.problems)
 
   const version = JSON.parse(readFileSync(join(pstackDir, 'plugin.json'), 'utf8')).version
   const commit = execFileSync('git', ['-C', resolvedSource, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  const payload = { version, commit, playbooks, skills, principles, chapters: parsed.chapters, builtinPrompts: BUILTIN_PROMPTS }
 
-  const payload = {
-    version,
-    commit,
-    playbooks,
-    skills,
-    principles,
-    chapters,
-    builtinPrompts: BUILTIN_PROMPTS,
-  }
-  const js = `// Auto-generated from upstream cursor/plugins/pstack by scripts/build-guide.mjs. Do not edit.\nwindow.PSTACK_GUIDE_DATA = ${JSON.stringify(payload, null, 2)};\n`
-  files.set('data.js', Buffer.from(js, 'utf8'))
-
-  return { files, problems, version, commit, chapterCount: chapters.length }
+  return { problems, html: Buffer.from(renderTemplate(template, payload), 'utf8'), chapterCount: parsed.chapters.length }
 }
 
-export function buildGuide({ source, outDir = DEFAULT_GUIDE_GENERATED, check = false, dryRun = false }) {
-  const rendered = renderGuide({ source })
-  if (rendered.problems.length > 0) {
-    return { ok: false, code: 'validation_failed', problems: rendered.problems }
+export function buildGuide({ source, templatePath, outFile = DEFAULT_GUIDE_OUT, check = false, dryRun = false, rendered = renderGuide({ source, templatePath, outFile }) }) {
+  const { problems, html, chapterCount } = rendered
+  if (problems.length > 0) return { ok: false, code: 'validation_failed', problems }
+  if (check && !(existsSync(outFile) && readFileSync(outFile).equals(html))) {
+    return { ok: false, code: 'guide_drifted', drifted: ['index.html'] }
   }
-  if (dryRun) {
-    return { ok: true, dryRun: true, fileCount: rendered.files.size, chapterCount: rendered.chapterCount }
-  }
-  if (check) {
-    const onDisk = new Map(
-      existsSync(outDir) ? walk(outDir).map((p) => [toPosix(relative(outDir, p)), readFileSync(p)]) : []
-    )
-    const drifted = [...new Set([...rendered.files.keys(), ...onDisk.keys()])]
-      .sort()
-      .filter((key) => {
-        const want = rendered.files.get(key)
-        const have = onDisk.get(key)
-        return !want || !have || !want.equals(have)
-      })
-    if (drifted.length > 0) {
-      return { ok: false, code: 'guide_drifted', drifted }
-    }
-    return { ok: true, check: true }
-  }
-
-  rmSync(outDir, { recursive: true, force: true })
-  for (const [relPath, bytes] of rendered.files) {
-    const dest = join(outDir, relPath)
-    mkdirSync(dirname(dest), { recursive: true })
-    writeFileSync(dest, bytes)
-  }
-  return { ok: true, fileCount: rendered.files.size, chapterCount: rendered.chapterCount }
+  if (!check && !dryRun) writeFileAtomic(outFile, html)
+  return { ok: true, chapterCount, bytes: html.length }
 }

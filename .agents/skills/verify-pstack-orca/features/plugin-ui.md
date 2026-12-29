@@ -9,7 +9,8 @@ The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`, `ui/prompts-pan
 - `plugin-ui-test` executes the Orca UI component test harness against `./ui` (`ui/panel.tsx`).
 - `plugin-release-entry` verifies the release package entry metadata for distribution.
 - `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, async `detectAgents` / `listAgentModels` (with normalized `efforts` strings), commands, and all 10 panel handlers via Node tests.
-- `guide-page-unit` runs `node --test test/guide-page.test.mjs`, which executes the real `guide/index.html` script against `startGuideServer` in the test DOM from `test/guide-dom.mjs`. It covers delivery modes, placeholders, copy, save, language, filters, the readiness gate, and escaping. It does not cover layout, CSS, or a real browser.
+- `guide-page-unit` runs `node --test test/guide-page.test.mjs`, which executes the real `guide/index.html` script against `startGuideServer` in the test DOM from `test/guide-dom.mjs`. It covers delivery modes, placeholders, copy and its failure message, save, language races, failed target refreshes, offline mode, corrupted storage, tabs, chapter rendering, filters, the readiness gate, and escaping. It does not cover layout, CSS, or a real browser.
+- `guide-browser` runs `node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs`, which drives `guide/index.html` in real Chrome from disk and through `startGuideServer`. It covers network requests, themes, keyboard focus, contrast, diagram legibility, and overflow from 320 to 1200 px. It needs `playwright-core` (global install or `PLAYWRIGHT_CORE`) and exits `2` when that is missing.
 
 ## How to get to it (user POV)
 
@@ -30,7 +31,8 @@ Preconditions:
 - **Run UI panel tests.** Run `orca plugin test ./ui --json > "$EVIDENCE/plugin-ui-test.json" 2> "$EVIDENCE/plugin-ui-test.err"; echo "exit=$?" > "$EVIDENCE/plugin-ui-test.exit"`. Exit code is `0`; `ui/panel.tsx` compiles and passes Orca's UI check.
 - **Verify release entry.** Run `orca plugin release-entry . --json > "$EVIDENCE/plugin-release-entry.json" 2> "$EVIDENCE/plugin-release-entry.err"; echo "exit=$?" > "$EVIDENCE/plugin-release-entry.exit"`. Exit code is `0` with valid release metadata.
 - **Run plugin worker unit tests.** Run `node --test test/plugin-worker.test.mjs > "$EVIDENCE/plugin-worker.txt" 2>&1; echo "exit=$?" > "$EVIDENCE/plugin-worker.exit"`. Exit code is `0`; all worker activation, `orcaLaunch`, async `agent-models`, status bar, and handler tests pass.
-- **Proof.** Keep all five output files and exit files under `$EVIDENCE`. If `orca` is unavailable in the environment, record the `orca plugin ...` checks as unverified with the command failure output and do not claim UI or manifest validation passed.
+- **Run the guide in a real browser.** Run `node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs --out "$EVIDENCE/guide" > "$EVIDENCE/guide-browser.txt" 2>&1; echo "exit=$?" > "$EVIDENCE/guide-browser.exit"`. Exit code is `0` and every line starts with `PASS`. Exit code `2` means the check did not run. The script replaces the page clipboard, so a real system clipboard write stays unverified.
+- **Proof.** Keep all six output files and exit files under `$EVIDENCE`. If `orca` is unavailable in the environment, record the `orca plugin ...` checks as unverified with the command failure output and do not claim UI or manifest validation passed.
 
 ## Gotchas
 

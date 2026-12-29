@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>pstack Visual Guide</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23af5131'/%3E%3Cpath d='m12 5 7 3.5-7 3.5-7-3.5zM5 12l7 3.5 7-3.5M5 15.5l7 3.5 7-3.5' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #faf9f5; --sidebar: #f3f1ea; --surface: #ffffff; --surface-2: #f0eee6;
+  --border: #e6e3d8; --border-2: #d6d2c4;
+  --text: #141413; --text-2: #5e5d59; --text-3: #6b6962;
+  --accent: #af5131; --accent-ink: #ffffff; --accent-text: #9f4628; --accent-soft: #f6e8df;
+  --ok: #356630; --ok-soft: #e7eedf; --warn: #825400; --warn-soft: #f8eed6; --danger: #a8251c; --danger-soft: #f8e2de;
+  --shadow: 0 1px 2px rgb(31 30 29 / .04);
+  --sans: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: Georgia, "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+  --mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
+  --pinned: 0px;
+  accent-color: var(--accent);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@supports (color: light-dark(#fff, #000)) {
+  :root {
+    --bg: light-dark(#faf9f5, #262624); --sidebar: light-dark(#f3f1ea, #1f1e1d); --surface: light-dark(#ffffff, #30302e); --surface-2: light-dark(#f0eee6, #393836);
+    --border: light-dark(#e6e3d8, #42413d); --border-2: light-dark(#d6d2c4, #55534e);
+    --text: light-dark(#141413, #f5f4ee); --text-2: light-dark(#5e5d59, #c3c1b8); --text-3: light-dark(#6b6962, #9a988f);
+    --accent: light-dark(#af5131, #d97757); --accent-ink: light-dark(#ffffff, #1b1a19); --accent-text: light-dark(#9f4628, #e8957a); --accent-soft: light-dark(#f6e8df, #45322a);
+    --ok: light-dark(#356630, #9bcf8f); --ok-soft: light-dark(#e7eedf, #2f3a2b); --warn: light-dark(#825400, #e6b450); --warn-soft: light-dark(#f8eed6, #3d3322); --danger: light-dark(#a8251c, #f2938a); --danger-soft: light-dark(#f8e2de, #462824);
+    --shadow: 0 1px 2px light-dark(rgb(31 30 29 / .04), rgb(0 0 0 / .24));
+  }
+}
+@supports not (color: light-dark(#fff, #000)) {
+  :root[data-theme="dark"] {
+    --bg: #262624; --sidebar: #1f1e1d; --surface: #30302e; --surface-2: #393836; --border: #42413d; --border-2: #55534e;
+    --text: #f5f4ee; --text-2: #c3c1b8; --text-3: #9a988f; --accent: #d97757; --accent-ink: #1b1a19; --accent-text: #e8957a; --accent-soft: #45322a;
+    --ok: #9bcf8f; --ok-soft: #2f3a2b; --warn: #e6b450; --warn-soft: #3d3322; --danger: #f2938a; --danger-soft: #462824; --shadow: 0 1px 2px rgb(0 0 0 / .24);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="auto"] {
+      --bg: #262624; --sidebar: #1f1e1d; --surface: #30302e; --surface-2: #393836; --border: #42413d; --border-2: #55534e;
+      --text: #f5f4ee; --text-2: #c3c1b8; --text-3: #9a988f; --accent: #d97757; --accent-ink: #1b1a19; --accent-text: #e8957a; --accent-soft: #45322a;
+      --ok: #9bcf8f; --ok-soft: #2f3a2b; --warn: #e6b450; --warn-soft: #3d3322; --danger: #f2938a; --danger-soft: #462824; --shadow: 0 1px 2px rgb(0 0 0 / .24);
+    }
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--pinned) + 16px); }
+html:has(.host-bar) { scroll-padding-top: calc(var(--pinned) + 72px); }
+body { display: grid; grid-template-columns: 232px minmax(0, 1fr); margin: 0; color: var(--text); background: var(--bg); font: 14px/1.65 var(--sans); overflow-wrap: anywhere; }
+button, input, select { font: inherit; color: inherit; }
+button, label, summary, select { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+a { color: var(--accent-text); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+h1, h2, h3, h4, h5, p, ul, ol, pre { margin: 0; }
+h1, h2 { font: 600 22px/1.4 var(--serif); letter-spacing: -.01em; }
+h1 { font-size: 30px; text-wrap: balance; }
+h3 { font-size: 15px; line-height: 1.5; }
+code, pre { font-family: var(--mono); }
+.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--text-2); font-size: 13px; }
+
+.side { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: auto; display: flex; flex-direction: column; gap: 16px; padding: 21px 12px; background: var(--sidebar); border-right: 1px solid var(--border); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 650; font-size: 15px; line-height: 1.3; }
+.brand small { display: block; font-weight: 400; font-size: 12px; color: var(--text-2); }
+.glyph { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
+.brand .glyph { background: var(--accent); color: var(--accent-ink); }
+.nav { display: grid; gap: 3px; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 8px; color: var(--text-2); font-weight: 500; text-decoration: none; }
+.nav a:hover { background: var(--surface); }
+.nav a[aria-current] { background: var(--accent-soft); color: var(--accent-text); font-weight: 650; }
+.nav-label { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.chapter-nav a { gap: 8px; padding: 4px 12px; font-size: 13px; line-height: 1.5; }
+.chapter-nav span:first-child { flex: none; font: 12px var(--mono); }
+.side-foot { display: grid; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
+.theme-seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 9px; background: var(--border); }
+.theme-seg button { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; padding: 4px 2px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; color: var(--text); }
+.theme-seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); font-weight: 600; }
+.theme-seg .icon { width: 14px; height: 14px; }
+
+main { width: min(100%, 1040px); min-width: 0; margin: 0 auto; padding: 32px 36px 65px; }
+main > section { margin-top: 48px; }
+main > section:first-of-type { margin-top: 0; }
+.section-head { display: grid; gap: 6px; margin-bottom: 18px; }
+.lead { max-width: 76ch; text-wrap: pretty; color: var(--text-2); }
+
+#hostBar { position: sticky; top: var(--pinned); z-index: 3; }
+.host-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 24px; padding: 9px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; box-shadow: var(--shadow); }
+.host-bar select { flex: 1 1 110px; min-width: 0; max-width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); text-overflow: ellipsis; }
+.host-bar p { flex: 1 1 200px; min-width: 0; font-size: 13px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); transition: box-shadow .15s; }
+.btn:hover { box-shadow: 0 0 0 2px var(--border-2); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn[aria-disabled="true"] { opacity: .55; cursor: progress; }
+.btn .icon { width: 15px; height: 15px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 600; }
+.pill .icon { width: 13px; height: 13px; }
+.pill.accent { background: var(--accent-soft); color: var(--accent-text); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.danger { background: var(--danger-soft); color: var(--danger); }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.card { display: flex; flex-direction: column; gap: 11px; min-width: 0; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; box-shadow: var(--shadow); }
+.card.featured { border-color: var(--accent); }
+.card-head { display: flex; align-items: flex-start; gap: 12px; }
+.card-head > div { flex: 1; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.callout { padding: 11px 14px; border-radius: 10px; background: var(--accent-soft); }
+.callout cite { display: block; margin-top: 4px; font-style: normal; font-size: 12px; color: var(--text-2); }
+.callout.danger { background: var(--danger-soft); color: var(--danger); }
+
+.snippet { display: grid; gap: 9px; min-width: 0; margin-top: auto; }
+.code-snippet { max-width: 100%; overflow-x: auto; padding: 10px 13px; background: var(--surface-2); border-radius: 10px; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; }
+.snippet-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+
+.hero { display: grid; gap: 14px; margin-bottom: 26px; }
+.gates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.gate { display: flex; align-items: flex-start; gap: 10px; padding: 10px 13px; border: 1px solid var(--border); border-radius: 10px; }
+.gate:has(:checked) { border-color: var(--ok); background: var(--ok-soft); }
+.gate input { flex: none; width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--ok); }
+.gate strong, .gate span { display: block; }
+.gate span { font-size: 13px; color: var(--text-2); }
+.ladder-title { margin: 26px 0 12px; }
+
+details { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; }
+summary { display: flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 13px; font-weight: 600; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: var(--accent-text); }
+summary .icon { width: 16px; height: 16px; }
+details[open] > summary .icon { transform: rotate(90deg); }
+.details-body { display: grid; gap: 11px; padding: 2px 16px 16px; }
+.card details { margin: 0; border-radius: 10px; }
+.card summary { padding: 8px 12px; font-size: 13px; }
+.scroll-x { max-width: 100%; overflow-x: auto; }
+table { width: 100%; min-width: 620px; border-collapse: collapse; }
+th, td { width: 33%; padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.bad { color: var(--danger); }
+.good { color: var(--ok); }
+
+.chip { min-height: 28px; padding: 2px 9px; border: 1px solid var(--border-2); border-radius: 6px; background: var(--bg); font: 12px var(--mono); }
+.chip:hover { border-color: var(--accent); color: var(--accent-text); }
+
+.diagram svg { display: block; width: 100%; min-width: 820px; height: auto; font-family: var(--sans); }
+.diagram text { fill: var(--text); text-anchor: middle; font-size: 13px; }
+.diagram .sub { fill: var(--text-2); font-size: 12px; }
+.diagram .head { font-weight: 650; }
+.diagram rect { fill: var(--surface-2); stroke: var(--border-2); }
+.diagram .accent rect { fill: var(--accent-soft); stroke: var(--accent); }
+.diagram .ok rect { fill: var(--ok-soft); stroke: var(--ok); }
+.diagram .warn rect { fill: var(--warn-soft); stroke: var(--warn); }
+.diagram .danger rect { fill: var(--danger-soft); stroke: var(--danger); }
+.diagram path { fill: none; stroke: var(--text-3); }
+.stack { display: grid; gap: 14px; }
+
+.toolbar { display: grid; gap: 11px; margin-bottom: 14px; }
+.search { position: relative; max-width: 420px; }
+.search .icon { position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--text-2); }
+input[type="search"], input[type="text"] { width: 100%; min-height: 36px; padding: 6px 11px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); }
+.search input { padding-left: 34px; }
+::placeholder { color: var(--text-3); opacity: 1; }
+.tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+.tabs button { min-height: 32px; padding: 4px 12px; border: 1px solid transparent; border-radius: 9px; background: var(--surface-2); color: var(--text-2); font-size: 13px; font-weight: 500; text-align: left; }
+.tabs button:hover { border-color: var(--border-2); }
+.tabs button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 650; }
+.blanks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; }
+.blanks label { display: grid; align-content: end; gap: 3px; font-size: 12px; color: var(--text-2); }
+.blanks input { font-size: 13px; color: var(--text); }
+.catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.entry { padding: 12px 15px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; }
+.entry strong { font: 600 13px var(--mono); color: var(--accent-text); }
+
+.chapter { display: grid; gap: 13px; grid-template-columns: minmax(0, 1fr); padding: 24px 28px; font-size: 15px; line-height: 1.7; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
+.chapter h3 { font: 600 22px/1.4 var(--serif); }
+.chapter h4 { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 17px; }
+.chapter h5 { margin-top: 6px; font-size: 15px; }
+.chapter h3, .chapter h4, .chapter h5 { scroll-margin-top: 12px; }
+.chapter ul, .chapter ol { padding-left: 1.5em; }
+.chapter li + li { margin-top: 5px; }
+.chapter li::marker { color: var(--accent-text); font-weight: 600; }
+.chapter :not(pre) > code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font-size: .9em; }
+.chapter .snippet { margin-top: 0; }
+.pager { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 14px; }
+footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+.toast { position: fixed; right: 20px; bottom: 20px; z-index: 9; max-width: min(420px, calc(100vw - 40px)); padding: 10px 15px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / .16); font-weight: 600; visibility: hidden; opacity: 0; transition: opacity .15s; }
+.toast.show { visibility: visible; opacity: 1; }
+.toast.bad { border-color: var(--danger); }
+
+@media (max-width: 1119px) {
+  main { padding: 28px 24px 56px; }
+  #promptGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 959px) {
+  :root { --pinned: 47px; }
+  body { display: block; }
+  .side { top: -53px; z-index: 4; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 12px 5px; overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); }
+  .side-foot { grid-area: 1 / 2; display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
+  .brand { padding: 0; height: 40px; }
+  .brand small, .chapter-nav, .nav-label, .theme-seg span { display: none; }
+  .theme-seg button { min-width: 32px; }
+  #nav { grid-column: 1 / -1; display: flex; overflow-x: auto; scrollbar-width: none; }
+  .nav a { padding: 6px 10px; white-space: nowrap; font-size: 13px; }
+  .nav .icon { display: none; }
+  main { padding: 22px 16px 45px; }
+}
+@media (max-width: 680px) {
+  h1 { font-size: 24px; }
+  h2 { font-size: 20px; }
+  main > section { margin-top: 36px; }
+  .grid, .gates { grid-template-columns: minmax(0, 1fr); }
+  html:has(.host-bar) { scroll-padding-top: calc(var(--pinned) + 118px); }
+  .card { padding: 14px; }
+  .chapter { padding: 16px 14px; }
+  input[type="search"], input[type="text"] { font-size: 16px; }
+}
+@media (max-width: 375px) {
+  main { padding-inline: 12px; }
+  .side { padding-inline: 10px; }
+  .brand .glyph { display: none; }
+  .theme-seg button { min-width: 28px; }
+}
+@media (pointer: coarse) {
+  .btn, .chip, .tabs button, .theme-seg button, .host-bar select { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg class="sr" aria-hidden="true">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 9 5 0 9z" fill="var(--text-3)"/></marker></defs>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+<symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></symbol>
+<symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h7.5v7"/></symbol>
+<symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zm0 0V20"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.500c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500V6zM9 12l2.200 2.200L15.500 10"/></symbol>
+<symbol id="i-loop" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15m0 5v-5h-5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500 10 17l9-10"/></symbol>
+<symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></symbol>
+</svg>
+
+<aside class="side">
+  <div class="brand"><span class="glyph"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><div>pstack Visual Guide<small id="versionLabel"></small></div></div>
+  <nav class="nav" id="nav"></nav>
+  <nav class="chapter-nav nav" id="chapterNav"></nav>
+  <div class="side-foot">
+    <button type="button" class="btn" id="langBtn"></button>
+    <div class="theme-seg" role="group" id="themeSeg"></div>
+  </div>
+</aside>
+
+<main>
+  <div id="hostBar"></div>
+
+  <section id="autonomy" aria-labelledby="autonomyTitle">
+    <header class="hero">
+      <div class="pills"><span class="pill accent" data-text="heroBadge"></span></div>
+      <h1 id="autonomyTitle" data-text="heroTitle"></h1>
+      <p class="lead" data-text="heroLead"></p>
+      <blockquote class="callout" style="margin:0"><p data-text="heroQuote"></p><cite data-text="heroCite"></cite></blockquote>
+    </header>
+    <div id="installHelp"></div>
+    <div class="card">
+      <div class="card-head"><div><h2 data-text="gateTitle"></h2><p class="muted" data-text="gateSub"></p></div><span class="pill" id="gateStatus" role="status"></span></div>
+      <div class="gates" id="gateList"></div>
+    </div>
+    <h2 class="ladder-title" data-text="ladderTitle"></h2>
+    <div class="grid" id="ladderGrid"></div>
+    <details id="pitfalls">
+      <summary><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg><span data-text="pitfallTitle"></span></summary>
+      <div class="details-body"><div class="scroll-x" tabindex="0" role="region" id="pitfallTable"></div></div>
+    </details>
+  </section>
+
+  <section id="workflows" aria-labelledby="workflowsTitle">
+    <header class="section-head"><h2 id="workflowsTitle" data-text="wfTitle"></h2><p class="lead" data-text="wfLead"></p></header>
+    <div class="grid" id="sceneGrid"></div>
+  </section>
+
+  <section id="diagrams" aria-labelledby="diagramsTitle">
+    <header class="section-head"><h2 id="diagramsTitle" data-text="diagTitle"></h2><p class="lead" data-text="diagLead"></p></header>
+    <div class="stack" id="diagramGrid"></div>
+  </section>
+
+  <section id="prompts" aria-labelledby="promptsTitle">
+    <header class="section-head"><h2 id="promptsTitle" data-text="promptTitle"></h2><p class="lead" data-text="promptLead"></p></header>
+    <div class="toolbar">
+      <div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="promptSearch" autocomplete="off"></div>
+      <div class="tabs" role="tablist" id="promptTabs"></div>
+      <p class="muted" id="promptCount" role="status"></p>
+    </div>
+    <div id="promptNotice"></div>
+    <div class="grid" id="promptGrid" role="tabpanel" tabindex="0"></div>
+  </section>
+
+  <section id="catalog" aria-labelledby="catalogTitle">
+    <header class="section-head"><h2 id="catalogTitle" data-text="catTitle"></h2><p class="lead" data-text="catLead"></p></header>
+    <div class="toolbar">
+      <div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="catalogSearch" autocomplete="off"></div>
+      <div class="tabs" role="tablist" id="catalogTabs"></div>
+      <p class="muted" id="catalogCount" role="status"></p>
+    </div>
+    <div class="catalog" id="catalogList" role="tabpanel" tabindex="0" lang="en"></div>
+  </section>
+
+  <section id="chapters" aria-labelledby="chaptersTitle">
+    <header class="section-head"><h2 id="chaptersTitle" data-text="chapTitle"></h2><p class="lead" data-text="chapLead"></p></header>
+    <div class="toolbar"><div class="tabs" role="tablist" id="chapterTabs" lang="en"></div></div>
+    <article class="chapter" id="chapterContent" role="tabpanel" tabindex="0" lang="en"></article>
+    <nav class="pager" id="chapterPager"></nav>
+  </section>
+
+  <footer class="muted"><p id="sourceNote"></p></footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p>This guide needs JavaScript. 本指南需要启用 JavaScript。</p></noscript>
+
+<script type="application/json" id="pstack-guide-data">__PSTACK_GUIDE_DATA__</script>
+<script type="application/json" id="pstack-host-config">null</script>
+<script>
+(() => {
+  'use strict'
+  const byId = (id) => document.getElementById(id)
+  const DATA = JSON.parse(byId('pstack-guide-data').textContent)
+  const LANGS = ['zh', 'en']
+  const THEMES = ['auto', 'light', 'dark']
+  const HTML_LANG = { zh: 'zh-CN', en: 'en' }
+
+  const TEXT = {
+    navLabel: ['指南目录', 'Guide sections'],
+    navAutonomy: ['放心挂机路线', 'Path to hands-off runs'],
+    navWorkflows: ['六大高频场景', 'Six core workflows'],
+    navDiagrams: ['三张流程图', 'Three flowcharts'],
+    navPrompts: ['提示词工作台', 'Prompt workbench'],
+    navCatalog: ['速查索引', 'Catalog'],
+    navChapters: ['上游指南原文', 'Upstream guide'],
+    chapterNav: ['上游指南章节', 'Upstream chapters'],
+    switchLang: ['English', '中文'],
+    switchLangLabel: ['Switch to English', '切换到中文'],
+    themeLabel: ['外观主题', 'Color theme'],
+    themeAuto: ['自动', 'Auto'],
+    themeLight: ['浅色', 'Light'],
+    themeDark: ['深色', 'Dark'],
+    heroBadge: ['四阶信任路线图', 'Four-stage trust ladder'],
+    heroTitle: ['装完 pstack，为什么还不能马上放手过夜？', 'Why installing pstack does not make overnight runs safe'],
+    heroLead: [
+      'pstack 先把验证门禁立稳，再逐级放权给 Agent。先让 Agent 拿到你自己使用的验收工具，在你盯着的时候证明可靠，再交给它过夜循环和 PR 队列。',
+      'pstack sets up verification first and hands over autonomy one stage at a time. Give agents the checks you use yourself, watch them prove reliable, then delegate overnight loops and PR queues.',
+    ],
+    heroQuote: [
+      '一条你不信任的循环，只会更快地产出未经检验的工作，而且每次迭代都让烂摊子越滚越大。',
+      'A loop you don\'t trust just produces unchecked work faster, and the mess compounds with every iteration.',
+    ],
+    heroCite: ['译自上游 07-overnight.md', 'Upstream 07-overnight.md'],
+    installTitle: ['还没有安装 pstack？', 'New to pstack?'],
+    installBody: [
+      '需要 Orca 1.4.248 或更高版本，以及 Node.js 22 或更高版本。在终端运行下面的命令安装插件，然后在 Orca 侧边栏打开 pstack setup，把技能同步到 Codex、Antigravity 或 Claude Code。',
+      'You need Orca 1.4.248 or later and Node.js 22 or later. Run this command in a terminal to install the plugin, then open pstack setup in the Orca sidebar and sync the skills to Codex, Antigravity, or Claude Code.',
+    ],
+    gateTitle: ['放手过夜前，先满足 4 项硬条件', 'Meet four conditions before you step away'],
+    gateSub: ['缺任何一项就留在 L1 或 L2，盯着屏幕跑，先把缺口补上。', 'If any box is unchecked, stay in L1 or L2, keep watching, and close the gap first.'],
+    gateReady: ['4 / 4 已就绪', '4 / 4 ready'],
+    ladderTitle: ['四阶路径：今天跑哪一步，何时放手', 'Four stages: what to run today, when to let go'],
+    pitfallTitle: ['挂机常见失误与正确契约对照', 'Common overnight mistakes and the contract that fixes them'],
+    wfTitle: ['六大高频场景', 'Six core workflows'],
+    wfLead: {
+      offline: ['按手头的任务找到对应场景，复制提示词，粘贴到你的 Agent 命令行。', 'Find the workflow that matches your task, copy the prompt, and paste it into your agent CLI.'],
+      hosted: ['按手头的任务找到对应场景，复制提示词，或直接填入选中的终端。', 'Find the workflow that matches your task, then copy the prompt or fill it into the selected terminal.'],
+    },
+    diagTitle: ['三张核心流程图', 'Three core flowcharts'],
+    diagLead: ['对应上游第 2、4、7 章的三个执行流程。窄屏可以左右滑动查看。', 'The three execution flows from upstream chapters 2, 4, and 7. Scroll sideways on narrow screens.'],
+    diagSteps: ['文字版步骤', 'Steps as text'],
+    promptTitle: ['提示词工作台', 'Prompt workbench'],
+    promptLead: {
+      offline: ['填写空格，预览会实时拼出完整提示词，然后复制到你的 Agent 命令行。', 'Fill in the blanks and the preview assembles the full prompt. Copy it into your agent CLI.'],
+      hosted: ['填写空格，预览会实时拼出完整提示词。可以填入终端（不会自动回车）、发送给对话或新开 Agent。提示词与 pstack prompts 面板共用同一份库。', 'Fill in the blanks and the preview assembles the full prompt. Fill it into a terminal without pressing Enter, send it to a chat, or launch a new agent. The library is shared with the pstack prompts panel.'],
+    },
+    promptTabs: ['提示词分类', 'Prompt categories'],
+    promptSearch: ['搜索场景、技能或关键词', 'Search scenarios, skills, or keywords'],
+    promptCount: ['条提示词', 'prompts'],
+    promptNone: ['没有匹配的提示词，换个关键词或分类试试。', 'No matching prompts. Try another keyword or category.'],
+    promptsFailed: ['提示词库读取失败，当前显示内置版本。', 'Could not read your prompt library. Showing the built-in prompts.'],
+    pinned: ['已置顶', 'Pinned'],
+    catTitle: ['速查索引', 'Catalog'],
+    catLead: ['从上游 README 解析得到，说明保留英文原文。', 'Parsed from the upstream README.'],
+    catalogTabs: ['索引分类', 'Catalog categories'],
+    catalogSearch: ['过滤名称或说明', 'Filter by name or description'],
+    catalogCount: ['条', 'entries'],
+    chapTitle: ['上游指南原文：总览与 10 个章节', 'Upstream guide: overview and 10 chapters'],
+    chapLead: ['正文保留上游英文原文，随上游版本同步更新。', 'The original upstream text, updated with each upstream sync.'],
+    chapterTabs: ['章节', 'Chapters'],
+    scrollable: ['可横向滚动', 'scrolls sideways'],
+    copy: ['复制', 'Copy'],
+    copied: ['已复制到剪贴板', 'Copied to clipboard'],
+    copyFailed: ['无法写入剪贴板。文本已选中，请手动复制。', 'Could not reach the clipboard. The text is selected, copy it by hand.'],
+    fill: ['填入终端', 'Fill terminal'],
+    send: ['直接发送', 'Send'],
+    launch: ['新开 Agent', 'Launch agent'],
+    save: ['存为我的模板', 'Save to my prompts'],
+    saved: ['已存入提示词库', 'Saved to your prompt library'],
+    delivered: ['已送达', 'Delivered'],
+    failed: ['操作失败', 'Request failed'],
+    openChapter: ['看对应章节', 'Read chapter'],
+    hostConnecting: ['正在连接 Orca', 'Connecting to Orca'],
+    hostReady: ['已连接 Orca', 'Connected to Orca'],
+    hostError: ['Orca 连接失败', 'Orca connection failed'],
+    hostErrorHelp: ['发送功能已停用，复制仍可使用。', 'Sending is off. Copy still works.'],
+    target: ['发送目标', 'Send to'],
+    noTarget: ['没有活跃的终端或对话，可以先复制。', 'No active terminal or chat. You can still copy.'],
+    refresh: ['刷新目标', 'Refresh targets'],
+    retry: ['重试', 'Retry'],
+    terminal: ['终端', 'Terminal'],
+    chat: ['对话', 'Chat'],
+    newAgent: ['新开', 'New'],
+  }
+
+  const CATEGORIES = {
+    all: ['全部', 'All'],
+    'hands-off': ['挂机与过夜', 'Hands-off'],
+    daily: ['日常开发', 'Daily build'],
+    understand: ['理解代码', 'Understand'],
+    design: ['设计与对抗', 'Design and panels'],
+    verify: ['验收与交付', 'Verify and ship'],
+    custom: ['我的自定义', 'My prompts'],
+  }
+
+  const GATES = [
+    { id: 'g1', title: ['你亲手做过，或盯着跑过一次', 'You did or watched the task once'], desc: ['先在 L1 盯着跑完一两个真实任务，清楚合格的交付长什么样。', 'Finish one or two real tasks in L1 first, so you know what a good result looks like.'] },
+    { id: 'g2', title: ['仓库里有真实的验证技能', 'The repo has a real verification skill'], desc: ['运行过 /create-verification-skill，Agent 能启动并验收真实程序，不止于编译通过。', 'You ran /create-verification-skill, so agents check the running app and not only that it compiles.'] },
+    { id: 'g3', title: ['过夜契约写全 4 个要素', 'The overnight contract has all four parts'], desc: ['独立 worktree、可判定通过与否的完成条件、提交授权、卡住时的退出条件。', 'A fresh worktree, a pass/fail finish condition, permission to commit, and a way out when stuck.'] },
+    { id: 'g4', title: ['约定决策日志和晨间审计', 'A decision log and a morning audit are set'], desc: ['提示词里写明 keep a decision log，第二天用 /show-me-your-work 先看 Attention 部分。', 'The prompt says keep a decision log. In the morning, /show-me-your-work lists the Attention items first.'] },
+  ]
+
+  const STAGES = [
+    {
+      badge: ['L0 准备，每个仓库一次', 'L0 Setup, once per repo'],
+      title: ['建立项目验证技能', 'Create the project verification skill'],
+      desc: {
+        offline: ['安装 pstack 后，先在你的仓库运行这条命令，让 Agent 拿到和你一样的验收方法。没有这一步就不要挂机。', 'After installing pstack, run this in your repo first so agents verify work the way you do. Do not leave runs unattended without it.'],
+        hosted: ['在 pstack setup 面板完成安装和同步后，先在你的仓库运行这条命令，让 Agent 拿到和你一样的验收方法。没有这一步就不要挂机。', 'After installing and syncing in the pstack setup panel, run this in your repo first so agents verify work the way you do. Do not leave runs unattended without it.'],
+      },
+      prompt: ['/create-verification-skill', '/create-verification-skill'],
+    },
+    {
+      badge: ['L1 盯屏建立信任', 'L1 Supervised trust'],
+      title: ['日常任务交给 /poteto-mode', 'Route daily work through /poteto-mode'],
+      desc: ['只写目标、可判定的验收条件和硬约束，不写冗长步骤。看它选对 playbook，先复现再修，并拿真实输出交付。', 'State the goal, a pass/fail check, and real constraints, not the steps. Watch it pick the right playbook, reproduce first, and prove the fix with real output.'],
+      prompt: ['/poteto-mode <Bug 现象>。repro first, then fix and verify，附上修复前后的真实输出。', '/poteto-mode <symptom>. repro first, then fix and verify with real before/after output.'],
+    },
+    {
+      badge: ['L2 白天多路并行', 'L2 Parallel leverage'],
+      title: ['难设计用 /arena，PR 交给 babysit', 'Design with /arena, ship with babysit'],
+      desc: ['跨边界改动先用 /architect。关键分歧用 /arena 让多个模型竞争，再由其他厂商的模型裁判。大范围检查用 /swarm。提 PR 后让 babysit 盯 CI 和评审。', 'Settle boundaries with /architect. Use /arena for hard choices, judged by a model from another vendor. Sweep wide checks with /swarm. Let babysit drive PRs to green.'],
+      prompt: ['/arena <关键设计或实现>，并发 3 路候选，跨厂商评审后嫁接最优方案并验证。', '/arena <design or implementation>, 3 candidates. cross-judge, graft the best parts, and verify.'],
+    },
+    {
+      badge: ['L3 过夜与队列', 'L3 Overnight and queues'],
+      title: ['签好契约再离开，第二天审日志', 'Hand off with a contract, audit in the morning'],
+      desc: ['单个任务用过夜契约。多个 PR 先用 autopilot-stack，第二天自己合并，完全信任后再用 full autopilot。', 'Use the overnight contract for one task. For a PR queue, start with autopilot-stack and merge yourself, then move to full autopilot once you trust it.'],
+      prompt: [
+        '/poteto-mode im going to bed. migrate <目标> in a fresh worktree off main. done means <可判定的检查命令>. keep a decision log. don\'t ask before committing. if stuck, stop and write up why.',
+        '/poteto-mode im going to bed. migrate <target> in a fresh worktree off main. done means <pass/fail checks>. keep a decision log. don\'t ask before committing. if stuck, stop and write up why.',
+      ],
+      featured: true,
+    },
+  ]
+
+  const PITFALL_HEAD = [['容易失败的写法', 'Fails overnight'], ['正确契约', 'Working contract'], ['在 Orca 里怎么做', 'In Orca']]
+  const PITFALLS = [
+    [['帮我优化 4 小时性能', 'Work on perf for 4 hours'], ['done means p95 < 120ms 且单测全绿，每轮记入 decisions.tsv', 'done means p95 < 120ms and all tests pass, log each round in decisions.tsv'], ['时长不是验收条件，必须给出能判定通过与否的命令。', 'A duration is not a check. Give a command that passes or fails.']],
+    [['直接在当前分支改完提交', 'Edit directly on the current branch'], ['in a fresh worktree off main', 'in a fresh worktree off main'], ['Orca 原生支持隔离 worktree，不会碰你未提交的改动。', 'Orca worktrees keep the run away from your uncommitted changes.']],
+    [['不行就继续试，直到搞定', 'Keep trying until it works'], ['if truly stuck after 3 tries, stop and write up why', 'if truly stuck after 3 tries, stop and write up why'], ['给出退出条件，防止 Agent 悄悄放宽测试或改动需求。', 'A way out stops the agent from quietly relaxing tests or the goal.']],
+    [['睡醒翻 300 条对话找问题', 'Read 300 chat turns tomorrow'], ['keep a decision log，第二天运行 /show-me-your-work 或 /ketchup', 'keep a decision log, then run /show-me-your-work or /ketchup'], ['由另一个模型先审 decisions.tsv，你只看 Attention 清单。', 'Another model reviews decisions.tsv first, so you read only the Attention list.']],
+    [['以为所有 CLI 都有 /loop', 'Assume every CLI has /loop'], ['按宿主选择续跑方式', 'Pick the wake-up mechanism your host has'], ['Claude Code 用 /loop，Antigravity 用 schedule，其他宿主在一轮结束时给出续跑提示词。', 'Claude Code has /loop and Antigravity has schedule. Other hosts end the turn with a continuation prompt.']],
+  ]
+
+  const SCENES = [
+    { icon: 'route', stage: 'L1', chapter: '02-poteto-mode', title: ['一句目标，自动选择 playbook', 'One goal picks the playbook'], when: ['日常开发的默认入口。只说目标、验收标准和硬约束，/poteto-mode 会从 22 套 playbook 里选出对应的一套。', 'The default entry for daily work. State the goal, the check, and the constraints, and /poteto-mode picks one of 22 playbooks.'], chips: ['/poteto-mode', 'Bug fix', 'Feature', 'Refactoring'], prompt: '/poteto-mode add a --json flag to this command. text output stays byte-identical. verify both.' },
+    { icon: 'search', stage: 'L1', chapter: '03-understand', title: ['改动前先查清机制和历史', 'Trace the mechanics and history first'], when: ['接手陌生代码、需求模糊或担心历史约束时，先只读调查，再动手。', 'For unfamiliar code, vague requests, or hidden constraints, investigate read-only before you edit.'], chips: ['/how', '/why', '/teach', '/in-your-own-words', '/blast-radius'], prompt: '/how do we cancel runs? do we have an n+1 when looking up runs? read-only first.' },
+    { icon: 'scale', stage: 'L2', chapter: '04-design', title: ['跨边界设计、多模型竞争与对抗评审', 'Design, bakeoffs, and adversarial review'], when: ['架构定错的返工成本很高时，先定边界，再让多个候选竞争，并由其他厂商的模型裁判或挑错。', 'When a wrong design is expensive to undo, settle the boundary, compare candidates, and have another vendor\'s model judge or attack them.'], chips: ['/architect', '/arena', '/swarm', '/interrogate'], prompt: '/interrogate review this branch. keep only findings proven by running code.' },
+    { icon: 'shield', stage: 'L0 / L2', chapter: '06-verify-and-ship', title: ['真实验证与合并交付', 'Real verification and shipping'], when: ['为项目建立验证技能，用真实程序证明行为，再把 PR 交给 babysit 和 shipping。', 'Build a verification skill for the project, prove behavior against the real app, then hand PRs to babysit and shipping.'], chips: ['/create-verification-skill', '/create-formal-verification-skill', 'babysit', 'land the stack'], prompt: '/poteto-mode babysit this pr. get it green.' },
+    { icon: 'moon', stage: 'L3', chapter: '07-overnight', title: ['过夜循环与多 PR 队列', 'Overnight loops and PR queues'], when: ['4 项硬条件都满足后再离开电脑。Agent 在独立 worktree 里按契约推进，并记录 decisions.tsv。', 'Step away once all four conditions hold. The agent works in its own worktree under the contract and records decisions.tsv.'], chips: ['im going to bed', 'autopilot-stack', 'autopilot-full', '/show-me-your-work', '/ketchup', 'pause safely'], prompt: '/poteto-mode autopilot these changes, but don\'t merge. i\'ll review and land in the morning.' },
+    { icon: 'loop', stage: 'L1 - L3', chapter: '10-recipes-and-pitfalls', title: ['常用配方、清理与持续改进', 'Recipes, cleanup, and improvement'], when: ['送审前清理多余注释和生硬文案，任务结束后把踩过的坑固化成技能、类型或 CI 检查。', 'Strip needless comments and stiff prose before review, then turn repeated mistakes into skills, types, or CI checks.'], chips: ['/tdd', '/no-comments', '/unslop', '/reflect', '/correct', '/automate-me'], prompt: '/correct mine recent commits and review feedback for recurring mistakes and encode guardrails.' },
+  ]
+
+  const DIAGRAMS = [
+    {
+      id: 'router', width: 860, height: 312,
+      title: ['/poteto-mode 如何选择 playbook', 'How /poteto-mode picks a playbook'],
+      desc: ['第 2 章。先读原则索引，再匹配一套 playbook，所有路线都以真实验证收尾。图中是常见路线。', 'Chapter 2. It reads the Principles index, matches one playbook, and every route ends in real verification. These are the common routes.'],
+      boxes: [
+        [300, 10, 260, 36, 'accent', ['你的提示词（/poteto-mode）', 'Your prompt (/poteto-mode)']],
+        [280, 72, 300, 36, '', ['读原则索引，匹配 playbook', 'Read principles, match a playbook']],
+        [14, 150, 130, 48, '', ['Investigation', 'Investigation'], ['只读调查', 'Read-only']],
+        [155, 150, 130, 48, '', ['Bug fix', 'Bug fix'], ['先复现', 'Repro first']],
+        [296, 150, 130, 48, '', ['Feature', 'Feature'], ['先定数据结构', 'Data shape first']],
+        [437, 150, 130, 48, '', ['Refactoring', 'Refactoring'], ['先锁定基线', 'Pin the baseline']],
+        [578, 150, 130, 48, '', ['Perf issue', 'Perf issue'], ['先采样实测', 'Trace first']],
+        [719, 150, 130, 48, 'accent', ['/figure-it-out', '/figure-it-out'], ['大型或无匹配', 'Large or no match']],
+        [260, 256, 340, 42, 'ok', ['用真实产物验证并汇报', 'Verify the real artifact and report']],
+      ],
+      plainPaths: ['M430 108V128', 'M79 128H784', 'M79 198V228', 'M220 198V228', 'M361 198V228', 'M502 198V228', 'M643 198V228', 'M784 198V228', 'M79 228H784'],
+      arrowPaths: ['M430 46V70', 'M79 128V148', 'M220 128V148', 'M361 128V148', 'M502 128V148', 'M643 128V148', 'M784 128V148', 'M430 228V254'],
+      steps: [
+        ['你在提示词里写明目标、验收条件和约束。', 'You state the goal, the check, and the constraints.'],
+        ['/poteto-mode 读取原则索引，并匹配一套 playbook。', '/poteto-mode reads the Principles index and matches one playbook.'],
+        ['大型任务或没有匹配时，转到 /figure-it-out。', 'Large work, or work with no match, goes to /figure-it-out.'],
+        ['每条路线最后都用真实产物验证并汇报。', 'Every route ends by verifying the real artifact and reporting.'],
+      ],
+    },
+    {
+      id: 'arena', width: 860, height: 208,
+      title: ['/arena 多候选竞争与跨厂商裁判', '/arena candidates and the cross-vendor judge'],
+      desc: ['第 4 章。同一份任务交给多个候选，由其他厂商的模型裁判，选出基线后嫁接其他方案的优点。', 'Chapter 4. Several candidates get one brief, a model from another vendor judges them, and the winner takes the best parts of the rest.'],
+      boxes: [
+        [10, 80, 112, 48, 'accent', ['同一份任务', 'One brief']],
+        [176, 14, 156, 44, '', ['候选 1（CLI A）', 'Candidate 1 (CLI A)']],
+        [176, 82, 156, 44, '', ['候选 2（CLI B）', 'Candidate 2 (CLI B)']],
+        [176, 150, 156, 44, '', ['候选 N（CLI C）', 'Candidate N (CLI C)']],
+        [386, 76, 154, 56, 'accent', ['跨厂商裁判', 'Cross-vendor judge'], ['同厂商不自审', 'Never the same vendor']],
+        [570, 76, 144, 56, '', ['选基线并嫁接', 'Pick base and graft'], ['吸收其他方案优点', 'Best of the others']],
+        [744, 80, 106, 48, 'ok', ['实跑验证', 'Verify live']],
+      ],
+      plainPaths: ['M122 104H149', 'M149 36V172', 'M332 36H359', 'M332 104H359', 'M332 172H359', 'M359 36V172'],
+      arrowPaths: ['M149 36H174', 'M149 104H174', 'M149 172H174', 'M359 104H384', 'M540 104H568', 'M714 104H742'],
+      steps: [
+        ['把同一份任务交给多个 CLI，各自独立完成一版。', 'Give the same brief to several CLIs. Each builds its own version.'],
+        ['由其他厂商的模型只读裁判，同厂商不自审。', 'A model from another vendor judges read-only. No vendor judges itself.'],
+        ['选出最佳基线，嫁接其他候选的优点。', 'Pick the best base and graft the strongest parts of the others.'],
+        ['实际运行最终版本来验证。', 'Run the final version to verify it.'],
+      ],
+    },
+    {
+      id: 'overnight', width: 860, height: 212,
+      title: ['过夜自治循环', 'The overnight loop'],
+      desc: ['第 7 章。每轮只做一个有依据的最小改动并立即实测，有进展就提交，没有就丢弃，每轮记一行决策日志。', 'Chapter 7. Each round makes one small justified change and tests it at once. Progress is committed, the rest is discarded, and every round logs one row.'],
+      boxes: [
+        [10, 52, 150, 52, 'accent', ['1. 检查完成条件', '1. Check the finish'], ['通过与否可判定', 'Pass or fail']],
+        [190, 52, 160, 52, '', ['2. 最小改动', '2. Smallest change'], ['独立 worktree', 'Isolated worktree']],
+        [380, 52, 150, 52, '', ['3. 实测真实程序', '3. Test the real app'], ['项目验证技能', 'Verification skill']],
+        [584, 14, 124, 42, 'ok', ['有进展：提交', 'Progress: commit']],
+        [584, 100, 124, 42, 'danger', ['无进展：丢弃', 'None: discard']],
+        [752, 50, 98, 56, 'warn', ['4. 记一行', '4. Log a row'], ['decisions.tsv', 'decisions.tsv']],
+      ],
+      plainPaths: ['M530 78H557', 'M557 35V121', 'M708 35H730', 'M708 121H730', 'M730 35V121'],
+      arrowPaths: ['M160 78H188', 'M350 78H378', 'M557 35H582', 'M557 121H582', 'M730 78H750', 'M801 106V186H85V106'],
+      note: [430, 178, ['循环，直到满足完成条件，或触发退出条件并写明原因', 'Repeat until the finish condition passes, or stop when stuck and write up why']],
+      steps: [
+        ['检查完成条件，满足就结束。', 'Check the finish condition and stop if it passes.'],
+        ['在独立 worktree 里做一个有依据的最小改动。', 'Make the smallest justified change in an isolated worktree.'],
+        ['用项目验证技能实测真实程序。', 'Test the real app with the project verification skill.'],
+        ['有进展就提交，没有进展就丢弃。', 'Commit if it helped, discard if it did not.'],
+        ['在 decisions.tsv 记一行，再回到第 1 步。确实卡住时，停下并写明原因。', 'Log one row in decisions.tsv and return to step 1. If truly stuck, stop and write up why.'],
+      ],
+    },
+  ]
+
+  const store = (() => {
+    const memory = {}
+    return {
+      read(key, isValid) {
+        if (key in memory) return memory[key]
+        try {
+          const raw = localStorage.getItem(`pstack.guide.${key}`)
+          const value = key === 'gates' ? JSON.parse(raw) : raw
+          return isValid(value) ? value : null
+        } catch {
+          return null
+        }
+      },
+      write(key, value) {
+        memory[key] = value
+        try {
+          localStorage.setItem(`pstack.guide.${key}`, typeof value === 'string' ? value : JSON.stringify(value))
+        } catch {}
+      },
+    }
+  })()
+
+  function parseHash() {
+    const [section, query] = location.hash.slice(1).split('?')
+    const hashLang = new URLSearchParams(query || '').get('lang')
+    return { section: SECTIONS.some((s) => s.id === section) ? section : '', lang: LANGS.includes(hashLang) ? hashLang : '' }
+  }
+
+  const SECTIONS = [
+    { id: 'autonomy', icon: 'moon', label: TEXT.navAutonomy },
+    { id: 'workflows', icon: 'route', label: TEXT.navWorkflows },
+    { id: 'diagrams', icon: 'flow', label: TEXT.navDiagrams },
+    { id: 'prompts', icon: 'term', label: TEXT.navPrompts },
+    { id: 'catalog', icon: 'search', label: TEXT.navCatalog },
+    { id: 'chapters', icon: 'book', label: TEXT.navChapters },
+  ]
+
+  let lang = parseHash().lang
+    || store.read('lang', (v) => LANGS.includes(v))
+    || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en')
+  let theme = store.read('theme', (v) => THEMES.includes(v)) || 'auto'
+  const gates = store.read('gates', (v) => v !== null && typeof v === 'object' && !Array.isArray(v)) || {}
+  const query = { prompts: '', catalog: '' }
+  const blanks = {}
+  let selectedTarget = ''
+
+  function createHostAdapter(onChange) {
+    const token = JSON.parse(byId('pstack-host-config').textContent)?.token
+    const managed = Boolean(token) && location.protocol === 'http:'
+    let latest = 0
+    let state = { status: managed ? 'connecting' : 'offline', workspace: '', targets: [], lang: '', prompts: null, message: '', promptsMessage: '' }
+    const update = (next) => {
+      state = { ...state, ...next }
+      onChange()
+    }
+
+    async function request(path, body) {
+      try {
+        const res = await fetch(path, {
+          method: body ? 'POST' : 'GET',
+          headers: { 'Content-Type': 'application/json', 'X-Pstack-Token': token },
+          body: body && JSON.stringify(body),
+        })
+        const data = await res.json()
+        return data?.ok ? data : { ok: false, message: data?.message || '' }
+      } catch (err) {
+        return { ok: false, message: err.message }
+      }
+    }
+
+    const toTargets = ({ terminals = [], chats = [], agents = [] }) => [
+      ...terminals.map((t) => ({ kind: 'terminal', id: t.id, name: t.title || t.agent || t.id })),
+      ...chats.map((c) => ({ kind: 'chat', id: c.id, name: c.title || c.agent || c.id })),
+      ...agents.map((a) => ({ kind: 'agent', id: a.id, name: a.name || a.id })),
+    ]
+
+    return {
+      get state() { return state },
+      async sync(nextLang) {
+        if (!managed) return
+        latest += 1
+        const version = latest
+        update({ status: 'connecting', message: '', promptsMessage: '', lang: nextLang, prompts: nextLang === state.lang ? state.prompts : null })
+        const [targets, prompts] = await Promise.all([request('/api/targets'), request(`/api/prompts?lang=${nextLang}`)])
+        if (version !== latest) return
+        update({
+          ...(targets.ok
+            ? { status: 'ready', targets: toTargets(targets), workspace: targets.workspace?.displayName || targets.workspace?.branch || '' }
+            : { status: 'error', targets: [], workspace: '', message: targets.message }),
+          prompts: prompts.ok ? prompts.items : null,
+          promptsMessage: prompts.ok ? '' : prompts.message || t('failed'),
+        })
+      },
+      copy: (text) => (managed ? request('/api/dispatch', { mode: 'copy', text }) : { ok: false }),
+      deliver: ({ kind, id }, act, text) => request('/api/dispatch', {
+        terminal: { mode: act === 'fill' ? 'fill-terminal' : 'send-terminal', targetId: id, text },
+        chat: { mode: 'send-chat', targetId: id, text },
+        agent: { mode: 'launch-agent', agent: id, text },
+      }[kind]),
+      savePrompt: (item, itemLang) => request('/api/prompts', { action: 'save', lang: itemLang, item }),
+    }
+  }
+
+  const host = createHostAdapter(renderHostParts)
+  const offline = host.state.status === 'offline'
+
+  const pick = (value) => {
+    const pair = Array.isArray(value) ? value : value[offline ? 'offline' : 'hosted']
+    return pair[LANGS.indexOf(lang)]
+  }
+  const t = (key) => pick(TEXT[key])
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`
+
+  function setHtml(el, html) {
+    const active = document.activeElement
+    const focusId = active && el.contains(active) ? active.id : ''
+    const caret = focusId && active.tagName === 'INPUT' ? active.selectionStart : null
+    el.innerHTML = html
+    const next = focusId && byId(focusId)
+    if (!next) return
+    next.focus({ preventScroll: true })
+    if (caret !== null) next.setSelectionRange(caret, caret)
+  }
+
+  function toast(message, isError = false) {
+    const el = byId('toast')
+    el.textContent = message
+    el.className = `toast show${isError ? ' bad' : ''}`
+    clearTimeout(toast.timer)
+    toast.timer = setTimeout(() => { el.className = 'toast' }, isError ? 8000 : 2400)
+  }
+
+  function legacyCopy(text) {
+    const focused = document.activeElement
+    const field = document.createElement('textarea')
+    field.value = text
+    field.setAttribute('readonly', '')
+    field.style.cssText = 'position:fixed;top:0;opacity:0'
+    document.body.append(field)
+    field.select()
+    try {
+      return document.execCommand('copy')
+    } catch {
+      return false
+    } finally {
+      field.remove()
+      focused?.focus({ preventScroll: true })
+    }
+  }
+
+  async function writeClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      return legacyCopy(text) || (await host.copy(text)).ok
+    }
+  }
+
+  async function copySnippet(code) {
+    if (await writeClipboard(code.textContent)) return toast(t('copied'))
+    getSelection().selectAllChildren(code)
+    toast(t('copyFailed'), true)
+  }
+
+  async function deliver(act, text) {
+    const target = host.state.targets.find((item) => targetValue(item) === selectedTarget)
+    const res = await host.deliver(target, act, text)
+    toast(res.ok ? res.detail || t('delivered') : res.message || t('failed'), !res.ok)
+  }
+
+  async function saveSnippet(bar, text) {
+    const { title, when, skill } = bar.dataset
+    const res = await host.savePrompt({ title, category: 'custom', when, example: text, template: text, skill: skill || '/poteto-mode' }, lang)
+    if (!res.ok) return toast(res.message || t('failed'), true)
+    toast(t('saved'))
+    await host.sync(lang)
+  }
+
+  const targetValue = ({ kind, id }) => `${kind}::${id}`
+  const DELIVERY = { terminal: ['fill', 'send'], chat: ['send'], agent: ['launch'] }
+  const ACT_ICON = { fill: 'term', send: 'send', launch: 'plus' }
+
+  function actionButtons(bar) {
+    const { save, chapter } = bar.dataset
+    const { status, targets } = host.state
+    const target = targets.find((item) => targetValue(item) === selectedTarget)
+    const waiting = status === 'connecting' ? ' aria-disabled="true"' : ''
+    const button = (act, name, extra = '') => `<button type="button" class="btn${extra}" id="${esc(bar.id)}-${act}" data-act="${act}"${act === 'copy' ? '' : waiting}>${icon(name)}${esc(t(act))}</button>`
+    const delivery = target ? DELIVERY[target.kind].map((act, i) => button(act, ACT_ICON[act], i === 0 ? ' primary' : '')) : []
+    return [
+      ...delivery,
+      button('copy', 'copy'),
+      save && (status === 'ready' || (status === 'connecting' && targets.length > 0)) ? button('save', 'plus') : '',
+      chapter ? `<button type="button" class="btn" data-open-chapter="${esc(chapter)}">${icon('book')}${esc(t('openChapter'))}</button>` : '',
+    ].join('')
+  }
+
+  function snippet(key, text, { save = false, chapter = '', title = '', when = '', skill = '' } = {}) {
+    return `<div class="snippet"><pre class="code-snippet">${esc(text)}</pre><div class="snippet-actions" id="bar-${esc(key)}" lang="${HTML_LANG[lang]}" data-save="${save ? 'yes' : ''}" data-chapter="${esc(chapter)}" data-title="${esc(title)}" data-when="${esc(when)}" data-skill="${esc(skill)}"></div></div>`
+  }
+
+  function renderActions(root) {
+    for (const bar of root.querySelectorAll('.snippet-actions')) setHtml(bar, actionButtons(bar))
+  }
+
+  function renderHostBar() {
+    const { status, targets, workspace, message } = host.state
+    if (offline) return
+    const pill = {
+      connecting: `<span class="pill">${icon('loop')}${esc(t('hostConnecting'))}</span>`,
+      ready: `<span class="pill ok">${icon('check')}${esc(t('hostReady'))}${workspace ? ` · ${esc(workspace)}` : ''}</span>`,
+      error: `<span class="pill danger">${icon('cross')}${esc(t('hostError'))}</span>`,
+    }[status]
+    const label = ({ kind, name }) => `${t(kind === 'agent' ? 'newAgent' : kind)}: ${name}`
+    const current = targets.find((item) => targetValue(item) === selectedTarget)
+    const note = {
+      connecting: '',
+      ready: t('noTarget'),
+      error: `${message ? `${message} ` : ''}${t('hostErrorHelp')}`,
+    }[status]
+    const options = targets.map((item) => `<option value="${esc(targetValue(item))}"${item === current ? ' selected' : ''}>${esc(label(item))}</option>`).join('')
+    const body = current
+      ? `<select id="targetSelect" aria-label="${esc(t('target'))}" title="${esc(label(current))}"${status === 'connecting' ? ' disabled' : ''}>${options}</select>`
+      : `<p>${esc(note)}</p>`
+    setHtml(byId('hostBar'), `<div class="host-bar"><span role="status">${pill}</span>${body}<button type="button" class="btn" id="refreshTargetsBtn">${icon('loop')}${esc(t(status === 'error' ? 'retry' : 'refresh'))}</button></div>`)
+  }
+
+  function renderHostParts() {
+    const { targets } = host.state
+    if (!targets.some((item) => targetValue(item) === selectedTarget)) selectedTarget = targets[0] ? targetValue(targets[0]) : ''
+    renderHostBar()
+    renderPrompts()
+    renderActions(document)
+    keepRoutedSectionInView()
+  }
+
+  function renderShell() {
+    document.documentElement.lang = HTML_LANG[lang]
+    for (const el of document.querySelectorAll('[data-text]')) el.textContent = t(el.dataset.text)
+    byId('versionLabel').textContent = `pstack ${DATA.version}`
+    const active = SECTIONS.find((s) => byId(`nav-${s.id}`)?.getAttribute('aria-current'))?.id || 'autonomy'
+    byId('nav').setAttribute('aria-label', t('navLabel'))
+    setHtml(byId('nav'), SECTIONS.map((s) => `<a href="#${s.id}" id="nav-${s.id}"${s.id === active ? ' aria-current="location"' : ''}>${icon(s.icon)}${esc(pick(s.label))}</a>`).join(''))
+    byId('langBtn').textContent = t('switchLang')
+    byId('langBtn').setAttribute('aria-label', t('switchLangLabel'))
+    byId('langBtn').setAttribute('lang', HTML_LANG[lang === 'zh' ? 'en' : 'zh'])
+    byId('pitfallTable').setAttribute('aria-label', `${t('pitfallTitle')} (${t('scrollable')})`)
+    for (const id of ['promptSearch', 'catalogSearch']) {
+      byId(id).setAttribute('placeholder', t(id))
+      byId(id).setAttribute('aria-label', t(id))
+    }
+    const source = `https://github.com/cursor/plugins/tree/${DATA.commit}/pstack`
+    byId('sourceNote').innerHTML = pick([
+      `内容来自 <a href="${esc(source)}" target="_blank" rel="noreferrer">cursor/plugins 的 pstack ${esc(DATA.version)}</a>（提交 <code>${esc(DATA.commit.slice(0, 7))}</code>），作者 Lauren Tan，MIT 许可。`,
+      `Content from <a href="${esc(source)}" target="_blank" rel="noreferrer">pstack ${esc(DATA.version)} in cursor/plugins</a> (commit <code>${esc(DATA.commit.slice(0, 7))}</code>) by Lauren Tan, MIT license.`,
+    ])
+    renderTheme()
+  }
+
+  function renderTheme() {
+    document.documentElement.dataset.theme = theme
+    byId('themeSeg').setAttribute('aria-label', t('themeLabel'))
+    const options = [['auto', 'laptop', 'themeAuto'], ['light', 'sun', 'themeLight'], ['dark', 'moon', 'themeDark']]
+    setHtml(byId('themeSeg'), options.map(([id, name, key]) => `<button type="button" id="theme-${id}" data-theme-choice="${id}" aria-label="${esc(t(key))}" title="${esc(t(key))}" aria-pressed="${id === theme}">${icon(name)}<span>${esc(t(key))}</span></button>`).join(''))
+  }
+
+  function renderGates() {
+    const done = GATES.filter((g) => gates[g.id] === true).length
+    setHtml(byId('gateList'), GATES.map((g) => `<label class="gate"><input type="checkbox" id="gate-${g.id}" data-gate="${g.id}"${gates[g.id] === true ? ' checked' : ''}><div><strong>${esc(pick(g.title))}</strong><span>${esc(pick(g.desc))}</span></div></label>`).join(''))
+    const ready = done === GATES.length
+    byId('gateStatus').className = `pill ${ready ? 'ok' : 'warn'}`
+    byId('gateStatus').innerHTML = ready ? `${icon('check')}${esc(t('gateReady'))}` : `${done} / ${GATES.length}`
+  }
+
+  function renderAutonomy() {
+    if (offline) {
+      byId('installHelp').innerHTML = `<details style="margin:0 0 14px"><summary>${icon('chev')}<span>${esc(t('installTitle'))}</span></summary><div class="details-body"><p>${esc(t('installBody'))}</p>${snippet('install', 'orca plugin install parkth1026/pstack-orca')}</div></details>`
+    }
+    byId('ladderGrid').innerHTML = STAGES.map((s, i) => `
+      <article class="card stage-card${s.featured ? ' featured' : ''}">
+        <div class="pills"><span class="pill${s.featured ? ' accent' : ''}">${esc(pick(s.badge))}</span></div>
+        <h3>${esc(pick(s.title))}</h3>
+        <p class="muted">${esc(pick(s.desc))}</p>
+        ${snippet(`stage-${i}`, pick(s.prompt), { save: true, title: pick(s.title), when: pick(s.desc) })}
+      </article>`).join('')
+    byId('pitfallTable').innerHTML = `<table>
+      <thead><tr>${PITFALL_HEAD.map((cell) => `<th scope="col">${esc(pick(cell))}</th>`).join('')}</tr></thead>
+      <tbody>${PITFALLS.map(([bad, good, note]) => `<tr><td class="bad">${esc(pick(bad))}</td><td class="good">${esc(pick(good))}</td><td>${esc(pick(note))}</td></tr>`).join('')}</tbody>
+    </table>`
+  }
+
+  function renderScenes() {
+    byId('sceneGrid').innerHTML = SCENES.map((s, i) => `
+      <article class="card scene-card">
+        <div class="card-head"><span class="glyph">${icon(s.icon)}</span><div><h3>${esc(pick(s.title))}</h3></div><span class="pill">${esc(s.stage)}</span></div>
+        <p class="muted">${esc(pick(s.when))}</p>
+        <div class="pills">${s.chips.map((chip) => `<button type="button" class="chip" data-find-prompt="${esc(chip)}">${esc(chip)}</button>`).join('')}</div>
+        ${snippet(`scene-${i}`, s.prompt, { save: true, title: pick(s.title), when: pick(s.when), chapter: s.chapter })}
+      </article>`).join('')
+  }
+
+  function diagramSvg(id, labelLang) {
+    const d = DIAGRAMS.find((item) => item.id === id)
+    const say = (pair) => esc(pair[LANGS.indexOf(labelLang)])
+    const boxes = d.boxes.map(([x, y, w, h, tone, title, sub]) => {
+      const cx = x + w / 2
+      const cy = y + h / 2
+      return `<g class="${tone}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text class="head" x="${cx}" y="${sub ? cy - 3 : cy + 5}">${say(title)}</text>${sub ? `<text class="sub" x="${cx}" y="${cy + 14}">${say(sub)}</text>` : ''}</g>`
+    }).join('')
+    const paths = [...d.plainPaths.map((p) => `<path d="${p}"/>`), ...d.arrowPaths.map((p) => `<path d="${p}" marker-end="url(#arrow)"/>`)].join('')
+    const note = d.note ? `<text class="sub" x="${d.note[0]}" y="${d.note[1]}">${say(d.note[2])}</text>` : ''
+    const scrolls = TEXT.scrollable[LANGS.indexOf(labelLang)]
+    return `<div class="scroll-x diagram diagram-${id}" tabindex="0" role="region" aria-label="${say(d.title)} (${scrolls})"><svg viewBox="0 0 ${d.width} ${d.height}" role="img" aria-label="${say(d.title)}">${paths}${boxes}${note}</svg></div>`
+  }
+
+  function centerRouter(root) {
+    for (const el of root.querySelectorAll('.diagram-router')) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+  }
+
+  function renderDiagrams() {
+    byId('diagramGrid').innerHTML = DIAGRAMS.map((d) => `
+      <article class="card">
+        <div><h3>${esc(pick(d.title))}</h3><p class="muted">${esc(pick(d.desc))}</p></div>
+        ${diagramSvg(d.id, lang)}
+        <details><summary>${icon('chev')}<span>${esc(t('diagSteps'))}</span></summary><div class="details-body"><ol>${d.steps.map((step) => `<li>${esc(pick(step))}</li>`).join('')}</ol></div></details>
+      </article>`).join('')
+    centerRouter(byId('diagramGrid'))
+  }
+
+  const BLANK_RE = /<([^<>\r\n]{1,40})>/g
+  const blankNames = (template) => [...new Set([...template.matchAll(BLANK_RE)].map((m) => m[1].trim()).filter(Boolean))]
+  const fillBlanks = (template, values = {}) => template.replace(BLANK_RE, (whole, name) => (values[name.trim()]?.trim() ? values[name.trim()] : whole))
+
+  const promptItems = () => host.state.prompts
+    || DATA.builtinPrompts.map((p) => ({ id: p.id, category: p.category, stage: p.stage, skill: p.skill, ...p[lang] }))
+
+  const TABS = {
+    promptTabs: {
+      panel: 'promptGrid',
+      active: 'all',
+      items: () => Object.entries(CATEGORIES).map(([id, label]) => ({ id, label: pick(label) })),
+      render: renderPrompts,
+    },
+    catalogTabs: {
+      panel: 'catalogList',
+      active: 'playbooks',
+      items: () => [['playbooks', 'Playbooks'], ['skills', 'Skills'], ['principles', 'Principles']].map(([id, label]) => ({ id, label: `${label} (${DATA[id].length})` })),
+      render: renderCatalog,
+    },
+    chapterTabs: {
+      panel: 'chapterContent',
+      active: DATA.chapters[0].id,
+      items: () => DATA.chapters.map((c) => ({ id: c.id, label: `${c.number} ${chapterTitle(c)}` })),
+      render: renderChapter,
+    },
+  }
+
+  function renderTabs(name) {
+    const { panel, active, items } = TABS[name]
+    byId(name).setAttribute('aria-label', t(name))
+    setHtml(byId(name), items().map(({ id, label }) => `<button type="button" role="tab" id="${name}-${id}" data-tab="${id}" aria-controls="${panel}" aria-selected="${id === active}" tabindex="${id === active ? 0 : -1}">${esc(label)}</button>`).join(''))
+    byId(panel).setAttribute('aria-labelledby', `${name}-${active}`)
+  }
+
+  function selectTab(name, id) {
+    TABS[name].active = id
+    TABS[name].render()
+  }
+
+  function renderPrompts() {
+    renderTabs('promptTabs')
+    const { promptsMessage } = host.state
+    byId('promptNotice').innerHTML = promptsMessage ? `<p class="callout danger" style="margin-bottom:14px" role="alert">${esc(t('promptsFailed'))} ${esc(promptsMessage)}</p>` : ''
+    const category = TABS.promptTabs.active
+    const needle = query.prompts.trim().toLowerCase()
+    const items = promptItems().filter((p) => (category === 'all' || p.category === category)
+      && `${p.title} ${p.when} ${p.template} ${p.skill || ''} ${p.id}`.toLowerCase().includes(needle))
+    byId('promptCount').textContent = `${items.length} ${t('promptCount')}`
+    setHtml(byId('promptGrid'), items.map((p) => `
+      <article class="card prompt-card" data-prompt="${esc(p.id)}">
+        <div><h3>${esc(p.title)}</h3><p class="muted">${esc(p.when)}</p></div>
+        <div class="pills">
+          ${p.pinned ? `<span class="pill accent">${icon('pin')}${esc(t('pinned'))}</span>` : ''}
+          ${p.stage ? `<span class="pill">${esc(p.stage)}</span>` : ''}
+          ${p.skill ? `<span class="pill">${esc(p.skill)}</span>` : ''}
+        </div>
+        ${blankNames(p.template).length ? `<div class="blanks">${blankNames(p.template).map((name, i) => `<label>${esc(name)}<input type="text" id="blank-${esc(p.id)}-${i}" data-blank="${esc(name)}" value="${esc(blanks[p.id]?.[name] || '')}" autocomplete="off"></label>`).join('')}</div>` : ''}
+        ${snippet(`prompt-${p.id}`, fillBlanks(p.template, blanks[p.id]), { title: p.title, when: p.when, skill: p.skill })}
+      </article>`).join('') || `<p class="muted">${esc(t('promptNone'))}</p>`)
+    renderActions(byId('promptGrid'))
+  }
+
+  function renderCatalog() {
+    renderTabs('catalogTabs')
+    const needle = query.catalog.trim().toLowerCase()
+    const rows = DATA[TABS.catalogTabs.active].filter((row) => Object.values(row).join(' ').toLowerCase().includes(needle))
+    byId('catalogCount').textContent = `${rows.length} ${t('catalogCount')}`
+    byId('catalogList').innerHTML = rows.map((row) => `<div class="entry"><strong>${esc(row.name)}</strong>${row.group ? ` <span class="pill">${esc(row.group)}</span>` : ''}<p class="muted">${esc(row.description || row.when || row.rule)}</p></div>`).join('')
+  }
+
+  const chapterTitle = (c) => c.title.replaceAll('`', '')
+  const headingSlug = (text) => text.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')
+
+  function link(label, href) {
+    const chapter = /^\.\/([^/#]+)\.md(?:#(.+))?$/.exec(href)
+    if (chapter) {
+      const id = chapter[1] === 'README' ? 'overview' : chapter[1]
+      return `<a href="#chapters" data-open-chapter="${id}" data-anchor="${chapter[2] || ''}">${label}</a>`
+    }
+    const url = new URL(href, `https://github.com/cursor/plugins/blob/${DATA.commit}/pstack/docs/guide/`).href
+    return `<a href="${url}" target="_blank" rel="noreferrer">${label}</a>`
+  }
+
+  function inlineMarkdown(text) {
+    const codes = []
+    const held = text.replace(/`([^`]+)`/g, (_, code) => `\uE000${codes.push(code) - 1}\uE000`)
+    return esc(held)
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => link(label, href))
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^\w*])\*([^\s*][^*]*)\*(?![\w*])/g, '$1<em>$2</em>')
+      .replace(/\uE000(\d+)\uE000/g, (_, index) => `<code>${esc(codes[index])}</code>`)
+  }
+
+  function renderMarkdown(chapter) {
+    const lines = chapter.markdown.split('\n')
+    const diagrams = [...chapter.diagrams]
+    const LIST = { ul: /^[-*]\s+/, ol: /^\d+\.\s+/ }
+    const startsBlock = (line) => line.trim() === '' || line.startsWith('```') || /^#{1,3}\s/.test(line) || LIST.ul.test(line) || LIST.ol.test(line)
+    const out = []
+    let i = 0
+    const takeWhile = (test) => {
+      const start = i
+      while (i < lines.length && test(lines[i])) i += 1
+      return lines.slice(start, i)
+    }
+    while (i < lines.length) {
+      const line = lines[i]
+      const heading = /^(#{1,3})\s+(.+)$/.exec(line)
+      const list = Object.keys(LIST).find((tag) => LIST[tag].test(line))
+      if (line.trim() === '') {
+        i += 1
+      } else if (line.startsWith('```')) {
+        i += 1
+        const code = takeWhile((l) => !l.startsWith('```')).join('\n')
+        i += 1
+        out.push(line === '```mermaid' ? diagramSvg(diagrams.shift(), 'en') : snippet(`code-${i}`, code, { save: true, title: chapterTitle(chapter) }))
+      } else if (heading) {
+        const tag = `h${heading[1].length + 2}`
+        out.push(`<${tag} id="chapter-${headingSlug(heading[2])}" tabindex="-1">${inlineMarkdown(heading[2])}</${tag}>`)
+        i += 1
+      } else if (list) {
+        out.push(`<${list}>${takeWhile((l) => LIST[list].test(l)).map((l) => `<li>${inlineMarkdown(l.replace(LIST[list], ''))}</li>`).join('')}</${list}>`)
+      } else {
+        const html = inlineMarkdown(takeWhile((l) => !startsBlock(l)).join(' '))
+        if (html) out.push(`<p>${html}</p>`)
+      }
+    }
+    return out.join('\n')
+  }
+
+  function renderChapter() {
+    renderTabs('chapterTabs')
+    const index = DATA.chapters.findIndex((c) => c.id === TABS.chapterTabs.active)
+    const chapterLink = (c, body, current) => `<a href="#chapters" data-open-chapter="${esc(c.id)}"${current ? ' aria-current="page"' : ''}>${body}</a>`
+    byId('chapterNav').setAttribute('aria-label', t('chapterNav'))
+    setHtml(byId('chapterNav'), `<div class="nav-label">${esc(t('chapterNav'))}</div>${DATA.chapters.map((c) => chapterLink(c, `<span>${esc(c.number)}</span><span lang="en">${esc(chapterTitle(c))}</span>`, c === DATA.chapters[index])).join('')}`)
+    byId('chapterContent').innerHTML = renderMarkdown(DATA.chapters[index])
+    centerRouter(byId('chapterContent'))
+    renderActions(byId('chapterContent'))
+    const [previous, next] = [DATA.chapters[index - 1], DATA.chapters[index + 1]]
+    byId('chapterPager').setAttribute('aria-label', t('chapterTabs'))
+    byId('chapterPager').innerHTML = `<span lang="en">${previous ? chapterLink(previous, `← ${esc(chapterTitle(previous))}`) : ''}</span><span lang="en">${next ? chapterLink(next, `${esc(chapterTitle(next))} →`) : ''}</span>`
+  }
+
+  function openChapter(id, anchor) {
+    selectTab('chapterTabs', id)
+    routedSection = null
+    const heading = (anchor && byId(`chapter-${anchor}`)) || byId('chapterContent').querySelector('h3')
+    ;(anchor ? heading : byId('chapters')).scrollIntoView()
+    heading.focus({ preventScroll: true })
+  }
+
+  function renderAll() {
+    renderShell()
+    renderGates()
+    renderAutonomy()
+    renderScenes()
+    renderDiagrams()
+    renderCatalog()
+    renderChapter()
+    renderHostParts()
+  }
+
+  let routedSection = null
+
+  function goTo(id) {
+    byId(id).scrollIntoView()
+    routedSection = { id, y: window.scrollY }
+  }
+
+  function keepRoutedSectionInView() {
+    if (routedSection && Math.abs(window.scrollY - routedSection.y) < 2) goTo(routedSection.id)
+  }
+
+  function switchLang(next) {
+    lang = next
+    renderAll()
+    host.sync(lang)
+  }
+
+  function applyRoute() {
+    const route = parseHash()
+    if (route.lang && route.lang !== lang) switchLang(route.lang)
+    if (route.section) goTo(route.section)
+  }
+
+  function markActiveSection() {
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+    const passed = SECTIONS.filter((s) => byId(s.id).getBoundingClientRect().top <= 160)
+    const active = atEnd ? SECTIONS.at(-1) : passed.at(-1) || SECTIONS[0]
+    if (byId(`nav-${active.id}`).getAttribute('aria-current')) return
+    for (const s of SECTIONS) {
+      if (s === active) byId(`nav-${s.id}`).setAttribute('aria-current', 'location')
+      else byId(`nav-${s.id}`).removeAttribute('aria-current')
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')
+    if (act) {
+      if (act.getAttribute('aria-disabled') === 'true') return
+      const bar = act.closest('.snippet-actions')
+      const code = bar.closest('.snippet').querySelector('.code-snippet')
+      const run = { copy: () => copySnippet(code), save: () => saveSnippet(bar, code.textContent) }[act.dataset.act]
+        || (() => deliver(act.dataset.act, code.textContent))
+      act.setAttribute('aria-disabled', 'true')
+      run().finally(() => { if (host.state.status !== 'connecting' || act.dataset.act === 'copy') act.removeAttribute('aria-disabled') })
+      return
+    }
+    const chapter = e.target.closest('[data-open-chapter]')
+    if (chapter) {
+      e.preventDefault()
+      openChapter(chapter.dataset.openChapter, chapter.dataset.anchor)
+      return
+    }
+    const chip = e.target.closest('[data-find-prompt]')
+    if (chip) {
+      query.prompts = chip.dataset.findPrompt
+      byId('promptSearch').value = query.prompts
+      selectTab('promptTabs', 'all')
+      goTo('prompts')
+      byId('promptSearch').focus({ preventScroll: true })
+      return
+    }
+    const tab = e.target.closest('[role="tab"]')
+    if (tab) {
+      selectTab(tab.closest('[role="tablist"]').id, tab.dataset.tab)
+      return
+    }
+    const choice = e.target.closest('[data-theme-choice]')
+    if (choice) {
+      theme = choice.dataset.themeChoice
+      store.write('theme', theme)
+      renderTheme()
+      return
+    }
+    if (e.target.closest('#refreshTargetsBtn')) {
+      host.sync(lang)
+      return
+    }
+    if (e.target.closest('#langBtn')) {
+      switchLang(lang === 'zh' ? 'en' : 'zh')
+      store.write('lang', lang)
+      if (parseHash().lang) history.replaceState(null, '', `${location.hash.split('?')[0]}?lang=${lang}`)
+    }
+  })
+
+  document.addEventListener('keydown', (e) => {
+    const tab = e.target.closest('[role="tab"]')
+    if (!tab) return
+    const name = tab.closest('[role="tablist"]').id
+    const ids = TABS[name].items().map((item) => item.id)
+    const at = ids.indexOf(tab.dataset.tab)
+    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: ids.length - 1 }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    const id = ids[(next + ids.length) % ids.length]
+    selectTab(name, id)
+    byId(`${name}-${id}`).focus()
+  })
+
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-gate]')) {
+      gates[e.target.dataset.gate] = e.target.checked
+      store.write('gates', gates)
+      renderGates()
+    } else if (e.target.matches('#targetSelect')) {
+      selectedTarget = e.target.value
+      renderHostParts()
+    }
+  })
+
+  document.addEventListener('input', (e) => {
+    if (e.target.matches('#promptSearch')) {
+      query.prompts = e.target.value
+      renderPrompts()
+    } else if (e.target.matches('#catalogSearch')) {
+      query.catalog = e.target.value
+      renderCatalog()
+    } else if (e.target.matches('[data-blank]')) {
+      const card = e.target.closest('.prompt-card')
+      const id = card.dataset.prompt
+      blanks[id] = { ...blanks[id], [e.target.dataset.blank]: e.target.value }
+      card.querySelector('.code-snippet').textContent = fillBlanks(promptItems().find((p) => p.id === id).template, blanks[id])
+    }
+  })
+
+  // Reopening the guide at the URL it already shows fires popstate but not hashchange.
+  addEventListener('popstate', applyRoute)
+  addEventListener('scroll', markActiveSection, { passive: true })
+
+  renderAll()
+  applyRoute()
+  host.sync(lang)
+})()
+</script>
+</body>
+</html>

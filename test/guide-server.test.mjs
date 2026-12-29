@@ -1,61 +1,83 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { get } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
-import { startGuideServer } from '../scripts/guide-server.mjs'
+import { HOST_CONFIG_SLOT, startGuideServer } from '../scripts/guide-server.mjs'
 
-test('guide-server serves index with injected token, serves allowlisted assets, and rejects unauthenticated API calls', async (t) => {
+test('the served page carries the token in its host slot only, and the file on disk has none', async (t) => {
+  const srv = await startGuideServer()
+  t.after(() => srv.close())
+  for (const path of ['', 'index.html']) {
+    const res = await fetch(`${srv.url}${path}`)
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8')
+    assert.equal(res.headers.get('cache-control'), 'no-store')
+    const html = await res.text()
+    assert.equal(html.split(srv.token).length, 2)
+    assert.deepEqual(JSON.parse(/id="pstack-host-config">(.*?)<\/script>/.exec(html)[1]), { token: srv.token })
+    assert.equal(html.replace(JSON.stringify({ token: srv.token }), 'null').includes(HOST_CONFIG_SLOT), true)
+  }
+  const head = await fetch(srv.url, { method: 'HEAD' })
+  assert.equal(head.status, 200)
+  assert.equal(await head.text(), '')
+  assert.equal((await fetch(srv.url, { method: 'POST' })).status, 405)
+})
+
+test('only the page is public: the template and the removed multi-file paths return 404', async (t) => {
+  const srv = await startGuideServer()
+  t.after(() => srv.close())
+  for (const path of ['template.html', 'generated/data.js', 'generated/assets/router.jpg', 'generated/assets/logo.png', 'generated/assets/..%2F..%2Ftemplate.html', '..%2Fmain.mjs']) {
+    assert.equal((await fetch(`${srv.url}${path}`)).status, 404, path)
+  }
+})
+
+test('a page without exactly one host slot is refused instead of served without Orca access', async (t) => {
+  const guideDir = mkdtempSync(join(tmpdir(), 'pstack-guide-slot-'))
+  const srv = await startGuideServer({ guideDir })
+  t.after(async () => {
+    await srv.close()
+    rmSync(guideDir, { recursive: true, force: true })
+  })
+  const page = (body) => writeFileSync(join(guideDir, 'index.html'), `<html><head></head><body>${body}</body></html>`)
+  assert.equal((await fetch(srv.url)).status, 404)
+  const filled = HOST_CONFIG_SLOT.replace('null', '{"token":"x"}')
+  for (const body of ['', HOST_CONFIG_SLOT.repeat(2), filled, HOST_CONFIG_SLOT + filled]) {
+    page(body)
+    for (const method of ['GET', 'HEAD']) assert.equal((await fetch(srv.url, { method })).status, 500, body)
+    const text = await (await fetch(srv.url)).text()
+    assert.match(text, /exactly one host config slot/)
+    assert.equal(text.includes(srv.token), false)
+  }
+  page(HOST_CONFIG_SLOT)
+  assert.equal((await fetch(srv.url)).status, 200)
+})
+
+test('the API needs the token and a same-origin caller', async (t) => {
   const dispatches = []
   const srv = await startGuideServer({
-    onTargets: async () => ({ ok: true, workspace: { displayName: 'demo' }, terminals: [{ id: 't1', title: 'Codex' }], chats: [], agents: [] }),
-    onPrompts: async (input) => ({ ok: true, action: input.action, items: [] }),
+    onTargets: async () => ({ ok: true, terminals: [{ id: 't1', title: 'Codex' }] }),
     onDispatch: async (input) => {
       dispatches.push(input)
-      return { ok: true, mode: input.mode, detail: 'ok' }
+      return { ok: true }
     },
   })
   t.after(() => srv.close())
+  const token = { 'X-Pstack-Token': srv.token }
+  const send = (headers) => fetch(`${srv.url}api/dispatch`, { method: 'POST', headers, body: JSON.stringify({ mode: 'copy', text: 'hi' }) })
 
-  const htmlRes = await fetch(srv.url)
-  assert.equal(htmlRes.status, 200)
-  const html = await htmlRes.text()
-  assert.ok(html.includes(srv.token))
-  assert.ok(html.includes('pstack Visual Guide'))
+  assert.equal((await fetch(`${srv.url}api/targets`)).status, 403)
+  assert.equal((await send({})).status, 403)
+  assert.equal((await send({ ...token, Origin: 'https://evil.example' })).status, 403)
+  assert.deepEqual(dispatches, [])
 
-  const dataRes = await fetch(`${srv.url}generated/data.js`)
-  assert.equal(dataRes.status, 200)
-  assert.ok((await dataRes.text()).includes('PSTACK_GUIDE_DATA'))
-
-  const imgRes = await fetch(`${srv.url}generated/assets/router.jpg`)
-  assert.equal(imgRes.status, 200)
-  assert.equal(imgRes.headers.get('content-type'), 'image/jpeg')
-
-  const traversal = await fetch(`${srv.url}generated/assets/..%2F..%2Fpackage.json`)
-  assert.equal(traversal.status, 400)
-
-  const forbidden = await fetch(`${srv.url}api/targets`)
-  assert.equal(forbidden.status, 403)
-
-  const badOrigin = await fetch(`${srv.url}api/dispatch`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Pstack-Token': srv.token, Origin: 'https://evil.example' },
-    body: JSON.stringify({ mode: 'copy', text: 'hi' }),
-  })
-  assert.equal(badOrigin.status, 403)
-  assert.equal(dispatches.length, 0)
-
-  const targetsRes = await fetch(`${srv.url}api/targets`, {
-    headers: { 'X-Pstack-Token': srv.token },
-  })
-  assert.equal(targetsRes.status, 200)
-  assert.equal((await targetsRes.json()).terminals[0].id, 't1')
-
-  const sendRes = await fetch(`${srv.url}api/dispatch`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Pstack-Token': srv.token },
-    body: JSON.stringify({ mode: 'fill-terminal', targetId: 't1', text: '/poteto-mode fix bug' }),
-  })
-  assert.equal(sendRes.status, 200)
-  assert.equal(dispatches[0].text, '/poteto-mode fix bug')
+  const targets = await fetch(`${srv.url}api/targets`, { headers: token })
+  assert.equal(targets.headers.get('cache-control'), 'no-store')
+  assert.equal((await targets.json()).terminals[0].id, 't1')
+  assert.equal((await send(token)).status, 200)
+  assert.equal((await send({ ...token, Origin: new URL(srv.url).origin })).status, 200)
+  assert.deepEqual(dispatches, [{ mode: 'copy', text: 'hi' }, { mode: 'copy', text: 'hi' }])
 })
 
 test('guide-server refuses requests addressed to another host so DNS rebinding cannot read the token', async (t) => {

@@ -13,15 +13,19 @@ const TARGETS = {
   agents: [{ id: 'codex', name: 'Codex' }],
 }
 
-async function serve(t, { prompts = [PROMPT, OTHER], targets = TARGETS, dispatchResult = { ok: true, detail: 'Delivered' } } = {}) {
+const NO_TARGETS = { ok: true, workspace: null, terminals: [], chats: [], agents: [] }
+
+async function serve(t, { prompts = [PROMPT, OTHER], onTargets = async () => TARGETS, onList, dispatchResult = { ok: true, detail: 'Delivered' } } = {}) {
   const dispatches = []
   const promptRequests = []
+  const library = [...prompts]
   const server = await startGuideServer({
-    onTargets: async () => targets,
+    onTargets,
     onPrompts: async (input) => {
       promptRequests.push(input)
-      const items = input.action === 'save' ? [...prompts, { ...OTHER, ...input.item, id: 'saved', builtin: false }] : prompts
-      return { ok: true, items }
+      if (input.action === 'save') library.push({ ...OTHER, ...input.item, id: 'saved', builtin: false })
+      else if (onList) return onList(input)
+      return { ok: true, items: [...library] }
     },
     onDispatch: async (input) => {
       dispatches.push(input)
@@ -68,10 +72,11 @@ test('each delivery button sends the visible prompt to the selected target in th
 test('chapter links open the chapter and its code blocks deliver the code they show', async (t) => {
   const { server, dispatches } = await serve(t)
   const page = await openGuidePage({ server })
-  const tab = page.byId('chapterTabs').querySelectorAll('[data-chap]').find((b) => b.dataset.chap === '07-overnight')
-  await page.click(tab)
+  const link = page.byId('sceneGrid').querySelector('[data-open-chapter="07-overnight"]')
+  await page.click(link)
   const content = page.byId('chapterContent')
-  assert.ok(tab.textContent.endsWith(content.querySelector('h1').textContent))
+  assert.equal(content.querySelector('h3').textContent, 'Run work while you sleep')
+  assert.equal(page.byId('chapterTabs-07-overnight').attrs['aria-selected'], 'true')
   const code = content.querySelector('pre').textContent
   await page.click(button(content, 'send'))
   assert.deepEqual(dispatches, [{ mode: 'send-terminal', targetId: 't1', text: code }])
@@ -81,7 +86,7 @@ test('typing a placeholder updates the preview and the text that is delivered, a
   const { server, dispatches } = await serve(t)
   const page = await openGuidePage({ server })
   const card = page.byId('promptGrid').querySelector('.prompt-card')
-  const input = card.querySelector('[data-ph-key="bug"]')
+  const input = card.querySelector('[data-blank="bug"]')
   const value = `"a" < b && 'c'`
   await page.type(input, value)
   const expected = `/poteto-mode fix ${value} in <file>`
@@ -91,10 +96,10 @@ test('typing a placeholder updates the preview and the text that is delivered, a
 
   await page.selectTarget('chat::orca_session_id:c1')
   const rerendered = page.byId('promptGrid').querySelector('.prompt-card')
-  assert.equal(rerendered.querySelector('[data-ph-key="bug"]').value, value)
+  assert.equal(rerendered.querySelector('[data-blank="bug"]').value, value)
   assert.equal(rerendered.querySelector('.code-snippet').textContent, expected)
 
-  await page.type(rerendered.querySelector('[data-ph-key="bug"]'), '  ')
+  await page.type(rerendered.querySelector('[data-blank="bug"]'), '  ')
   assert.equal(rerendered.querySelector('.code-snippet').textContent, PROMPT.template)
 })
 
@@ -119,13 +124,12 @@ test('copy uses the browser clipboard and falls back to the worker when the brow
 })
 
 test('without delivery targets or without Orca, only copy is offered and built-in prompts still render', async (t) => {
-  const { server } = await serve(t, { targets: { ok: true, workspace: null, terminals: [], chats: [], agents: [] } })
+  const { server } = await serve(t, { onTargets: async () => NO_TARGETS })
   const noTargets = await openGuidePage({ server })
   assert.deepEqual([...new Set(actions(noTargets.byId('promptGrid')))], ['copy'])
 
   const offline = await openGuidePage()
-  assert.equal(offline.byId('targetSelect').style.display, 'none')
-  assert.ok(offline.byId('promptGrid').querySelectorAll('.prompt-card').length >= 15)
+  assert.equal(offline.byId('promptGrid').querySelectorAll('.prompt-card').length, 23)
   for (const section of ['ladderGrid', 'sceneGrid', 'promptGrid', 'chapterContent']) {
     assert.deepEqual([...new Set(actions(offline.byId(section)))].filter((a) => a !== 'copy'), [], section)
   }
@@ -141,8 +145,7 @@ test('saving a guide snippet creates a custom prompt and shows it in the workben
   const text = card.querySelector('.code-snippet').textContent
   const title = card.querySelector('h3').textContent
   await page.click(button(card, 'save'))
-  const { action, item } = promptRequests.at(-1)
-  assert.equal(action, 'save')
+  const { item } = promptRequests.find((r) => r.action === 'save')
   assert.deepEqual([item.title, item.category, item.template], [title, 'custom', text])
   assert.ok(page.byId('promptGrid').querySelectorAll('h3').some((h) => h.textContent === title))
 })
@@ -183,19 +186,19 @@ test('prompt search, category tabs, scene chips, and catalog tabs filter what is
   await page.type(page.byId('promptSearch'), 'INTERROGATE')
   assert.deepEqual(titles(), ['Review'])
   await page.type(page.byId('promptSearch'), '')
-  await page.click(page.byId('promptCats').querySelector('[data-pcat="daily"]'))
+  await page.click(page.byId('promptTabs-daily'))
   assert.deepEqual(titles(), ['Fix a bug'])
 
-  const chip = page.byId('sceneGrid').querySelector('[data-filter-prompt]')
+  const chip = page.byId('sceneGrid').querySelector('[data-find-prompt]')
   await page.click(chip)
   assert.equal(page.byId('promptSearch').value, chip.textContent)
 
-  const firstName = () => page.byId('catalogList').querySelector('.name').textContent
+  const firstName = () => page.byId('catalogList').querySelector('strong').textContent
   const playbook = firstName()
-  await page.click(page.byId('tabPrinciples'))
+  await page.click(page.byId('catalogTabs-principles'))
   assert.notEqual(firstName(), playbook)
   await page.type(page.byId('catalogSearch'), 'laziness')
-  assert.equal(page.byId('catalogList').querySelectorAll('.cat-item').length, 1)
+  assert.equal(page.byId('catalogList').querySelectorAll('.entry').length, 1)
 })
 
 test('the readiness gate opens only when all four checks are ticked, and survives a reload', async () => {
@@ -207,10 +210,10 @@ test('the readiness gate opens only when all four checks are ticked, and survive
     assert.equal(page.byId('gateStatus').textContent, `${index} / 4`)
     await page.check(page.byId('gateList').querySelector(`[data-gate="${id}"]`), true)
   }
-  assert.ok(page.byId('gateStatus').classList.contains('green'))
+  assert.ok(page.byId('gateStatus').classList.contains('ok'))
 
   const reloaded = await openGuidePage({ storage })
-  assert.ok(reloaded.byId('gateStatus').classList.contains('green'))
+  assert.ok(reloaded.byId('gateStatus').classList.contains('ok'))
   await reloaded.check(reloaded.byId('gateList').querySelector('[data-gate]'), false)
   assert.equal(reloaded.byId('gateStatus').textContent, '3 / 4')
 })
@@ -224,4 +227,187 @@ test('markup in a saved prompt is shown as text and never becomes an element', a
   assert.equal(page.byId('promptGrid').querySelector('img'), null)
   await page.click(button(card, 'send'))
   assert.equal(dispatches[0].text, hostile)
+})
+
+test('offline, the page makes no request and shows no Orca control, status, or sidebar step in either language', async () => {
+  for (const language of ['zh-CN', 'en-US']) {
+    const page = await openGuidePage({ language })
+    assert.equal(page.requests, 0)
+    assert.equal(page.byId('hostBar').children.length, 0)
+    assert.equal(page.byId('targetSelect'), null)
+    const text = page.document.querySelector('main').textContent + page.document.querySelector('aside').textContent
+    assert.doesNotMatch(text, /Step 1\/2|左侧|离线浏览|未连接|Offline view|Connected|pstack prompts/)
+    assert.match(page.byId('installHelp').textContent, /orca plugin install parkth1026\/pstack-orca/)
+  }
+})
+
+test('a late response for the previous language never replaces the current one', async (t) => {
+  let releaseZh
+  const zhHeld = new Promise((resolve) => { releaseZh = resolve })
+  let zhAnswered
+  const zhDone = new Promise((resolve) => { zhAnswered = resolve })
+  const { server } = await serve(t, {
+    onList: async ({ lang }) => {
+      if (lang === 'zh') await zhHeld
+      if (lang === 'zh') setTimeout(zhAnswered, 0)
+      return { ok: true, items: [{ ...PROMPT, title: `Title-${lang}` }] }
+    },
+  })
+  const page = await openGuidePage({ server })
+  const title = () => page.byId('promptGrid').querySelector('h3').textContent
+  page.byId('langBtn').fire('click')
+  page.byId('langBtn').fire('click')
+  while (title() !== 'Title-en') await new Promise((resolve) => setTimeout(resolve, 5))
+  releaseZh()
+  await zhDone
+  await page.settle()
+  assert.equal(title(), 'Title-en')
+  assert.equal(page.document.documentElement.attrs.lang, 'en')
+})
+
+test('a failed target refresh clears the old targets and send buttons, and retry restores them', async (t) => {
+  let fail = false
+  const { server } = await serve(t, { onTargets: async () => (fail ? { ok: false, code: 'io_error', message: 'Orca is gone' } : TARGETS) })
+  const page = await openGuidePage({ server })
+  assert.deepEqual([...new Set(actions(page.byId('promptGrid')))], ['fill', 'send', 'copy'])
+  fail = true
+  await page.click(page.byId('refreshTargetsBtn'))
+  assert.equal(page.byId('targetSelect'), null)
+  assert.match(page.byId('hostBar').textContent, /Orca is gone/)
+  for (const section of ['ladderGrid', 'sceneGrid', 'promptGrid', 'chapterContent']) {
+    assert.deepEqual([...new Set(actions(page.byId(section)))], ['copy'], section)
+  }
+  fail = false
+  await page.click(page.byId('refreshTargetsBtn'))
+  assert.ok(page.byId('targetSelect'))
+  assert.deepEqual([...new Set(actions(page.byId('promptGrid')))], ['fill', 'send', 'copy'])
+})
+
+test('an unreadable prompt library falls back to the built-in prompts and keeps sending available', async (t) => {
+  const { server } = await serve(t, { onList: async () => ({ ok: false, code: 'invalid_config', message: 'prompts.json is broken' }) })
+  const page = await openGuidePage({ server })
+  assert.equal(page.byId('promptGrid').querySelectorAll('.prompt-card').length, 23)
+  assert.match(page.byId('promptNotice').textContent, /prompts\.json is broken/)
+  assert.ok(button(page.byId('promptGrid'), 'send'))
+})
+
+test('blocked or corrupted storage falls back to defaults, and choices still work for the session', async () => {
+  const cases = [
+    { storageWorks: false },
+    { storage: { 'pstack.guide.gates': '{broken', 'pstack.guide.lang': 'fr', 'pstack.guide.theme': 'neon' } },
+    { storage: { 'pstack.guide.gates': '[true]' } },
+    { storage: { 'pstack.guide.gates': 'null' } },
+  ]
+  for (const options of cases) {
+    const page = await openGuidePage(options)
+    assert.equal(page.byId('promptGrid').querySelectorAll('.prompt-card').length, 23)
+    assert.equal(page.document.documentElement.attrs['data-theme'], 'auto')
+    assert.equal(page.byId('gateStatus').textContent, '0 / 4')
+    await page.check(page.byId('gateList').querySelector('[data-gate]'), true)
+    assert.equal(page.byId('gateStatus').textContent, '1 / 4')
+    await page.click(page.byId('theme-dark'))
+    assert.equal(page.document.documentElement.attrs['data-theme'], 'dark')
+    assert.equal(page.byId('theme-dark').attrs['aria-pressed'], 'true')
+    await page.click(page.byId('langBtn'))
+    assert.equal(page.document.documentElement.attrs.lang, 'zh-CN')
+  }
+})
+
+test('copy tries the legacy command, and when every path fails it selects the text and says so', async (t) => {
+  const legacy = await openGuidePage({ clipboardWorks: false, legacyCopyWorks: true })
+  const first = legacy.byId('ladderGrid').querySelector('.stage-card')
+  await legacy.click(button(first, 'copy'))
+  assert.deepEqual(legacy.legacyCopies, [first.querySelector('.code-snippet').textContent])
+  assert.equal(legacy.byId('toast').textContent, 'Copied to clipboard')
+
+  const { server } = await serve(t, { dispatchResult: { ok: false, code: 'io_error', message: 'no clipboard tool' } })
+  for (const page of [await openGuidePage({ clipboardWorks: false }), await openGuidePage({ server, clipboardWorks: false })]) {
+    const copy = button(page.byId('promptGrid'), 'copy')
+    copy.focus()
+    await page.click(copy)
+    assert.match(page.byId('toast').textContent, /copy it by hand/)
+    assert.equal(page.selectedText, page.byId('promptGrid').querySelector('.code-snippet').textContent)
+    assert.equal(page.document.activeElement.id, copy.id)
+  }
+})
+
+test('the URL scrolls to its section with or without a language, even when nothing else changes', async (t) => {
+  const { server } = await serve(t)
+  const page = await openGuidePage({ server, hash: '#prompts?lang=zh' })
+  const at = () => page.document.scrolledTo?.id
+  assert.equal(at(), 'prompts')
+  for (const [hash, section] of [['#autonomy?lang=en', 'autonomy'], ['#catalog?lang=en', 'catalog'], ['#catalog?lang=en', 'catalog'], ['#prompts', 'prompts']]) {
+    await page.navigate(hash)
+    assert.equal(at(), section, hash)
+  }
+  await page.navigate('#nowhere')
+  assert.equal(at(), undefined)
+})
+
+test('tabs expose their state and follow the arrow, Home, and End keys', async () => {
+  const page = await openGuidePage()
+  for (const name of ['promptTabs', 'catalogTabs', 'chapterTabs']) {
+    const tabs = () => page.byId(name).querySelectorAll('[role="tab"]')
+    const selected = () => tabs().filter((tab) => tab.attrs['aria-selected'] === 'true')
+    const ids = tabs().map((tab) => tab.id)
+    assert.equal(selected()[0].id, ids[0])
+    selected()[0].focus()
+    for (const [key, id] of [['ArrowRight', ids[1]], ['ArrowLeft', ids[0]], ['ArrowLeft', ids.at(-1)], ['ArrowRight', ids[0]], ['End', ids.at(-1)], ['Home', ids[0]]]) {
+      await page.press(key)
+      assert.deepEqual(selected().map((tab) => tab.id), [id], `${name} ${key}`)
+      assert.deepEqual(tabs().filter((tab) => tab.attrs.tabindex === '0').map((tab) => tab.id), [id])
+      assert.equal(page.document.activeElement.id, id)
+      const panel = page.byId(selected()[0].attrs['aria-controls'])
+      assert.equal(panel.attrs.role, 'tabpanel')
+      assert.equal(panel.attrs['aria-labelledby'], id)
+    }
+  }
+})
+
+test('every chapter renders its text without lost characters, images, or unmapped diagrams', async () => {
+  const page = await openGuidePage({ language: 'zh-CN' })
+  const content = page.byId('chapterContent')
+  assert.equal(content.attrs.lang, 'en')
+  const diagrams = {}
+  const tabs = page.byId('chapterTabs').querySelectorAll('[role="tab"]').map((tab) => tab.id)
+  assert.equal(tabs.length, 11)
+  for (const id of tabs) {
+    await page.click(page.byId(id))
+    assert.ok(content.querySelector('h3'), id)
+    assert.equal(page.document.querySelector('img'), null)
+    assert.doesNotMatch(content.textContent, /[\uE000-\uF8FF]|undefined/, id)
+    const drawn = content.querySelectorAll('svg').filter((svg) => svg.attrs.role === 'img').map((svg) => svg.attrs['aria-label'])
+    if (drawn.length) diagrams[id] = drawn
+  }
+  assert.deepEqual(diagrams, {
+    'chapterTabs-02-poteto-mode': ['How /poteto-mode picks a playbook'],
+    'chapterTabs-04-design': ['/arena candidates and the cross-vendor judge'],
+    'chapterTabs-07-overnight': ['The overnight loop'],
+  })
+  await page.click(page.byId('chapterTabs-09-make-it-yours'))
+  const codes = content.querySelectorAll('code').map((el) => el.textContent)
+  assert.ok(codes.includes('.cursor/rules/**') && codes.includes('.cursor/skills/**'))
+  await page.click(page.byId('chapterTabs-08-principles'))
+  assert.ok(content.querySelector('a').attrs.href.startsWith('https://github.com/cursor/plugins/blob/'))
+})
+
+test('every scene chip finds at least one built-in prompt in both languages', async () => {
+  for (const language of ['zh-CN', 'en-US']) {
+    const page = await openGuidePage({ language })
+    for (const chip of page.byId('sceneGrid').querySelectorAll('[data-find-prompt]')) {
+      await page.click(chip)
+      assert.ok(page.byId('promptGrid').querySelector('.prompt-card'), `${language} ${chip.textContent}`)
+    }
+  }
+})
+
+test('disclosures open and close, and hold the overnight comparison', async () => {
+  const page = await openGuidePage()
+  const pitfalls = page.byId('pitfalls')
+  assert.equal(pitfalls.open, false)
+  await page.click(pitfalls.querySelector('summary'))
+  assert.equal(pitfalls.open, true)
+  assert.equal(page.byId('pitfallTable').querySelectorAll('tr').length, 6)
+  await page.click(pitfalls.querySelector('summary'))
+  assert.equal(pitfalls.open, false)
 })

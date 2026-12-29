@@ -36,7 +36,7 @@ declare module 'orca' {
     'save-routing': { input: { routing: Routing }, output: { ok: true, routing: Routing } | Failure }
     'cleanup-legacy': { input: { confirm: boolean }, output: { ok: true, removedPaths: string[], skipped?: Skip[] } | Failure }
     'agent-models': { input: { agent: string }, output: { ok: true, agent: string, models: Model[] } | Failure }
-    'open-guide': { input: { section?: string, lang?: Lang }, output: { ok: true, url: string, reused?: boolean } | Failure }
+    'open-guide': { input: { section?: string, lang?: Lang }, output: { ok: true, url: string, reused?: boolean, navigated?: boolean } | Failure }
   }
 }
 

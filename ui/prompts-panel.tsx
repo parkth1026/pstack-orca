@@ -45,7 +45,7 @@ declare module 'orca' {
       input: { mode: 'fill-terminal' | 'send-terminal' | 'send-chat' | 'launch-agent' | 'copy'; targetId?: string; agent?: string; text: string }
       output: { ok: true; mode: string; detail: string; terminalId?: string | null } | Failure
     }
-    'open-guide': { input: { section?: string; lang?: Lang }; output: { ok: true; url: string; reused?: boolean } | Failure }
+    'open-guide': { input: { section?: string; lang?: Lang }; output: { ok: true; url: string; reused?: boolean; navigated?: boolean } | Failure }
   }
 }
 

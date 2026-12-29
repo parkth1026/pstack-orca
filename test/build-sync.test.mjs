@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { buildTree, render, sha256Normalized, UPSTREAM_ANCHORS, validate } from '../scripts/build-tree.mjs'
+import { DATA_SLOT, renderTemplate } from '../scripts/build-guide.mjs'
+import { buildTree, readPinnedVersion, render, sha256Normalized, UPSTREAM_ANCHORS, validate } from '../scripts/build-tree.mjs'
+import { HOST_CONFIG_SLOT } from '../scripts/guide-server.mjs'
+import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BUILD_SCRIPT = join(ROOT, 'scripts', 'build-tree.mjs')
 const SYNC_SCRIPT = join(ROOT, 'scripts', 'sync-upstream.mjs')
 const ADAPTER_PATH = join(ROOT, 'adapter', 'orca.md')
+const TEMPLATE_PATH = join(ROOT, 'guide', 'template.html')
+const HOSTILE_TEXT = "</script><script>alert(1)</script> </head> $& $$ $` $' <!-- \\ "
 
 function findLocalUpstream() {
   const candidates = [
@@ -50,7 +55,6 @@ function createFixture() {
     copyFiltered(join(localUpstream, 'pstack', 'plugin.json'), join(source, 'pstack', 'plugin.json'))
     copyFiltered(join(localUpstream, 'pstack', 'LICENSE'), join(source, 'pstack', 'LICENSE'))
     copyFiltered(join(localUpstream, 'pstack', 'README.md'), join(source, 'pstack', 'README.md'))
-    copyFiltered(join(localUpstream, 'pstack', 'assets', 'logo.png'), join(source, 'pstack', 'assets', 'logo.png'))
     copyFiltered(join(localUpstream, 'pstack', 'agents'), join(source, 'pstack', 'agents'))
     copyFiltered(join(localUpstream, 'pstack', 'skills'), join(source, 'pstack', 'skills'))
     copyFiltered(join(localUpstream, 'pstack', 'docs', 'guide'), join(source, 'pstack', 'docs', 'guide'))
@@ -74,7 +78,21 @@ function createFixture() {
     join(source, 'cursor-team-kit', 'skills', 'deslop', 'SKILL.md'),
     '---\nname: deslop\ndescription: Remove slop\n---\n\n# Deslop\n'
   )
-  writeFileSync(join(source, 'pstack', 'docs', 'guide', '01-setup.md'), '# Setup\n')
+  const guide = {
+    'README.md': '# Guide\n\n[Setup](./01-setup.md#first-run) and [route](../../skills/poteto-mode/SKILL.md).\n',
+    '01-setup.md': `# Setup\n\n## First run\n\n${HOSTILE_TEXT}\n`,
+    '02-poteto-mode.md': '# Route\n\n```mermaid\nA --> B[poteto-mode]\n```\n',
+    '04-design.md': '# Design\n\n```mermaid\nC --> F[Cross-judge]\n```\n',
+    '07-overnight.md': '# Overnight\n\n```mermaid\nE --> G[Log one decision row]\n```\n',
+  }
+  for (const name of ['03-understand', '05-build', '06-verify', '08-principles', '09-yours', '10-recipes']) guide[`${name}.md`] = `# ${name}\n`
+  for (const [name, text] of Object.entries(guide)) writeFileSync(join(source, 'pstack', 'docs', 'guide', name), text)
+  const table = (summary, row) => `<details>\n<summary>${summary}</summary>\n\n${row}\n</details>\n`
+  writeFileSync(join(source, 'pstack', 'README.md'), [
+    table('the twenty-two playbooks', '| Feature | Build it |'),
+    table('all skills', '| /how | Explain it |'),
+    table('all twenty-four principles', '| Laziness | Core | Do less |'),
+  ].join('\n'))
   writeFileSync(
     join(source, 'pstack', 'skills', 'poteto-mode', 'SKILL.md'),
     [
@@ -301,41 +319,154 @@ test('incomplete adapter fails closed on missing Cursor-term coverage and real a
   }
 })
 
-test('missing upstream guide image fails dry-run and leaves the existing tree untouched', () => {
+function guideFixture(t) {
   const fixture = createFixture()
+  t.after(() => rmSync(fixture.base, { recursive: true, force: true }))
   const outDir = join(fixture.base, 'tree-out')
-  const guideOutDir = join(fixture.base, 'guide-out')
-  try {
-    rmSync(join(fixture.source, 'pstack', 'docs', 'guide', 'images', 'router.jpg'), { force: true })
-    mkdirSync(outDir)
-    writeFileSync(join(outDir, 'existing.md'), 'keep')
-    for (const dryRun of [true, false]) {
-      const res = buildTree({ source: fixture.source, outDir, guideOutDir, dryRun, anchors: fixture.anchors })
-      assert.equal(res.ok, false)
-      assert.ok(res.problems.some((p) => p.includes('images/router.jpg')), res.problems.join('\n'))
-    }
-    assert.equal(readFileSync(join(outDir, 'existing.md'), 'utf8'), 'keep')
-    assert.equal(existsSync(guideOutDir), false)
-  } finally {
-    rmSync(fixture.base, { recursive: true, force: true })
+  const guideDir = join(fixture.base, 'guide')
+  const guideTemplate = join(guideDir, 'template.html')
+  mkdirSync(guideDir)
+  cpSync(TEMPLATE_PATH, guideTemplate)
+  return {
+    ...fixture,
+    outDir,
+    guideDir,
+    guideTemplate,
+    guideOut: join(guideDir, 'index.html'),
+    chapter: (name) => join(fixture.source, 'pstack', 'docs', 'guide', name),
+    build: (options) => buildTree({ source: fixture.source, outDir, guideOut: join(guideDir, 'index.html'), guideTemplate, anchors: fixture.anchors, ...options }),
+  }
+}
+
+function guideData(html) {
+  return JSON.parse(/<script type="application\/json" id="pstack-guide-data">(.*?)<\/script>/s.exec(html)[1])
+}
+
+test('the guide builds to one file, twice the same, and keeps its template and neighbors', (t) => {
+  const f = guideFixture(t)
+  writeFileSync(join(f.guideDir, 'notes.txt'), 'mine')
+  assert.equal(f.build().ok, true)
+  const first = readFileSync(f.guideOut)
+  assert.equal(f.build().ok, true)
+  assert.ok(readFileSync(f.guideOut).equals(first))
+  assert.equal(first.includes('\r'), false)
+  assert.deepEqual(readdirSync(f.guideDir).sort(), ['index.html', 'notes.txt', 'template.html'])
+  assert.ok(readFileSync(f.guideTemplate).equals(readFileSync(TEMPLATE_PATH)))
+  assert.equal(f.build({ check: true }).ok, true)
+  const data = guideData(first.toString('utf8'))
+  assert.deepEqual(data.chapters.map((c) => c.number), ['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10'])
+  assert.deepEqual(data.chapters.flatMap((c) => c.diagrams), ['router', 'arena', 'overnight'])
+  assert.equal(data.builtinPrompts.length, 23)
+})
+
+test('a custom tree output leaves the guide alone unless a guide output is named', (t) => {
+  const f = guideFixture(t)
+  assert.equal(buildTree({ source: f.source, outDir: f.outDir, anchors: f.anchors }).ok, true)
+  assert.equal(existsSync(f.guideOut), false)
+})
+
+test('text that looks like markup or a replacement pattern survives into the guide data unchanged', () => {
+  const template = readFileSync(TEMPLATE_PATH, 'utf8')
+  const html = renderTemplate(template, { text: HOSTILE_TEXT, slot: HOST_CONFIG_SLOT })
+  assert.deepEqual(guideData(html), { text: HOSTILE_TEXT, slot: HOST_CONFIG_SLOT })
+  assert.equal(html.split('</script>').length, template.split('</script>').length)
+  assert.equal(html.split(HOST_CONFIG_SLOT).length, 2)
+})
+
+test('--check reports a stale or missing guide/index.html', (t) => {
+  const f = guideFixture(t)
+  assert.equal(f.build().ok, true)
+  const good = readFileSync(f.guideOut)
+  for (const spoil of [() => writeFileSync(f.guideOut, 'stale'), () => writeFileSync(f.guideOut, `${good}\n`), () => rmSync(f.guideOut)]) {
+    spoil()
+    const checked = f.build({ check: true })
+    assert.deepEqual([checked.ok, checked.code, checked.drifted], [false, 'guide_drifted', ['index.html']])
   }
 })
 
-test('the --check command lists stale guide files when tree/ is current', (t) => {
+test('a broken template or upstream guide fails before tree/ or the guide is touched', (t) => {
+  const f = guideFixture(t)
+  mkdirSync(f.outDir)
+  writeFileSync(join(f.outDir, 'existing.md'), 'keep')
+  writeFileSync(f.guideOut, 'old guide')
+  const template = readFileSync(TEMPLATE_PATH, 'utf8')
+  const chapterFile = readdirSync(join(f.source, 'pstack', 'docs', 'guide')).find((name) => name.startsWith('03-'))
+  const chapter = readFileSync(f.chapter(chapterFile), 'utf8')
+  const setTemplate = (text) => () => writeFileSync(f.guideTemplate, text)
+  const setChapter = (text) => () => writeFileSync(f.chapter(chapterFile), text)
+  const cases = [
+    [/Missing guide template/, () => rmSync(f.guideTemplate)],
+    [/__PSTACK_GUIDE_DATA__ exactly once/, setTemplate(template.replace(DATA_SLOT, ''))],
+    [/__PSTACK_GUIDE_DATA__ exactly once/, setTemplate(template.replace(DATA_SLOT, DATA_SLOT.repeat(2)))],
+    [/pstack-host-config.* exactly once/, setTemplate(template.replace(HOST_CONFIG_SLOT, ''))],
+    [/pstack-host-config.* exactly once/, setTemplate(template.replace(HOST_CONFIG_SLOT, HOST_CONFIG_SLOT.repeat(2)))],
+    [/both slots before its script/, setTemplate(template.replace(HOST_CONFIG_SLOT, '').replace('</body>', () => `${HOST_CONFIG_SLOT}</body>`))],
+    [/Missing upstream guide chapter: .*03-/, () => rmSync(f.chapter(chapterFile))],
+    [/Duplicate upstream guide chapter 03-/, () => writeFileSync(f.chapter('03-again.md'), '# Again\n')],
+    [/Unexpected upstream guide chapter: .*11-extra\.md/, () => writeFileSync(f.chapter('11-extra.md'), '# Extra\n')],
+    [/no title/, setChapter('text only\n')],
+    [/Unmapped Mermaid diagram/, setChapter(`${chapter}\n\n\`\`\`mermaid\nA --> B\n\`\`\`\n`)],
+    [/Invalid link .*\.\/99-gone\.md/, setChapter(`${chapter}\n\n[x](./99-gone.md)\n`)],
+    [/Invalid link .*#no-such-heading/, setChapter(`${chapter}\n\n[x](./01-setup.md#no-such-heading)\n`)],
+    [/Invalid link .*javascript:/, setChapter(`${chapter}\n\n[x](javascript:alert)\n`)],
+    [/Leftover guide\/generated\//, () => mkdirSync(join(f.guideDir, 'generated'))],
+  ]
+  for (const [expected, spoil] of cases) {
+    spoil()
+    for (const mode of [{ dryRun: true }, { check: true }, {}]) {
+      const res = f.build(mode)
+      assert.equal(res.code, 'validation_failed', String(expected))
+      assert.ok(res.problems.some((p) => expected.test(p)), `${expected}: ${res.problems.join('\n')}`)
+    }
+    assert.deepEqual(readdirSync(f.outDir), ['existing.md'])
+    assert.equal(readFileSync(f.guideOut, 'utf8'), 'old guide')
+    writeFileSync(f.guideTemplate, template)
+    writeFileSync(f.chapter(chapterFile), chapter)
+    for (const extra of ['03-again.md', '11-extra.md']) rmSync(f.chapter(extra), { force: true })
+  }
+  rmSync(join(f.guideDir, 'generated'), { recursive: true })
+  assert.equal(f.build().ok, true)
+})
+
+test('the committed guide matches its template, the built-in prompts, and the pinned upstream', () => {
+  const committed = readFileSync(join(ROOT, 'guide', 'index.html'), 'utf8')
+  const data = guideData(committed)
+  assert.ok(renderTemplate(readFileSync(TEMPLATE_PATH, 'utf8'), data) === committed, 'guide/index.html is stale, run scripts/build-tree.mjs')
+  assert.deepEqual(data.builtinPrompts, BUILTIN_PROMPTS)
+  const pinned = readPinnedVersion()
+  assert.deepEqual([data.version, data.commit], [pinned.version, pinned.commit])
+  assert.equal(existsSync(join(ROOT, 'guide', 'generated')), false)
+})
+
+test('the build and sync commands regenerate the guide, and --check names a stale one', (t) => {
   const fixture = createFixture()
   t.after(() => rmSync(fixture.base, { recursive: true, force: true }))
-  if (!fixture.usesRealUpstream) return t.skip('the CLI pins the real upstream anchors')
   const repo = join(fixture.base, 'repo')
-  for (const path of ['scripts', 'adapter', 'bundle-sources.mjs', 'orca-plugin.json', 'LICENSE', 'NOTICE.md']) {
+  for (const path of ['scripts', 'adapter', 'guide/template.html', 'bundle-sources.mjs', 'orca-plugin.json', 'LICENSE', 'NOTICE.md']) {
     cpSync(join(ROOT, path), join(repo, path), { recursive: true })
   }
   const script = join(repo, 'scripts', 'build-tree.mjs')
-  const built = runNode(script, [fixture.source])
-  assert.equal(built.status, 0, built.stderr)
+  let source = readFileSync(script, 'utf8')
+  for (const [rel, hash] of Object.entries(UPSTREAM_ANCHORS)) source = source.replace(hash, fixture.anchors[rel])
+  writeFileSync(script, source)
+
+  const sync = () => runNode(join(repo, 'scripts', 'sync-upstream.mjs'), ['--source', fixture.source, '--no-fetch', '--skip-tests', '--json'])
+  const synced = sync()
+  assert.equal(synced.status, 0, synced.stdout)
+  const index = join(repo, 'guide', 'index.html')
+  const good = readFileSync(index)
   assert.equal(runNode(script, [fixture.source, '--check']).status, 0)
 
-  writeFileSync(join(repo, 'guide', 'generated', 'data.js'), 'stale')
+  writeFileSync(index, 'stale')
   const checked = runNode(script, [fixture.source, '--check'])
   assert.equal(checked.status, 1)
-  assert.equal(checked.stderr, 'guide/generated/data.js\nguide/generated/ is out of date. Run scripts/build-tree.mjs and commit the result.\n')
+  assert.equal(checked.stderr, 'guide/index.html\nguide/ is out of date. Run scripts/build-tree.mjs and commit the result.\n')
+  assert.equal(sync().status, 0)
+  assert.ok(readFileSync(index).equals(good))
+
+  rmSync(join(repo, 'guide', 'template.html'))
+  const failed = sync()
+  assert.equal(failed.status, 1)
+  assert.match(JSON.parse(failed.stdout).error, /Missing guide template/)
+  assert.ok(readFileSync(index).equals(good))
 })

@@ -6,8 +6,13 @@ import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEFAULT_GUIDE_DIR = join(REPO_ROOT, 'guide')
-const ASSET_NAME_RE = /^[a-z0-9-]+\.(?:jpg|png)$/
 const MAX_BODY_BYTES = 64 * 1024
+const HOST_SLOT_OPEN = '<script type="application/json" id="pstack-host-config">'
+export const HOST_CONFIG_SLOT = `${HOST_SLOT_OPEN}null</script>`
+
+export function hasOneHostSlot(html) {
+  return html.split(HOST_CONFIG_SLOT).length === 2 && html.split('id="pstack-host-config"').length === 2
+}
 
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload)
@@ -100,45 +105,13 @@ export async function startGuideServer({
           return
         }
         const raw = readFileSync(htmlPath, 'utf8')
-        const injected = raw.replace('</head>', `<script>window.__PSTACK_GUIDE_TOKEN__=${JSON.stringify(token)};</script>\n</head>`)
+        if (!hasOneHostSlot(raw)) throw new Error('Guide index.html must contain exactly one host config slot. Rebuild it with scripts/build-tree.mjs.')
+        const injected = raw.replace(HOST_CONFIG_SLOT, () => `${HOST_SLOT_OPEN}${JSON.stringify({ token })}</script>`)
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-store',
         })
         res.end(req.method === 'HEAD' ? undefined : injected)
-        return
-      }
-
-      if (path === '/generated/data.js') {
-        const dataPath = join(guideDir, 'generated', 'data.js')
-        if (!existsSync(dataPath)) {
-          res.writeHead(404)
-          res.end()
-          return
-        }
-        const buf = readFileSync(dataPath)
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
-        res.end(req.method === 'HEAD' ? undefined : buf)
-        return
-      }
-
-      if (path.startsWith('/generated/assets/')) {
-        const fileName = path.slice('/generated/assets/'.length)
-        if (!ASSET_NAME_RE.test(fileName)) {
-          res.writeHead(400)
-          res.end()
-          return
-        }
-        const assetPath = join(guideDir, 'generated', 'assets', fileName)
-        if (!existsSync(assetPath)) {
-          res.writeHead(404)
-          res.end()
-          return
-        }
-        const mime = fileName.endsWith('.png') ? 'image/png' : 'image/jpeg'
-        const buf = readFileSync(assetPath)
-        res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=3600' })
-        res.end(req.method === 'HEAD' ? undefined : buf)
         return
       }
 

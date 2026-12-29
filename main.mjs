@@ -271,6 +271,7 @@ export default async function activate(orca) {
       const targetUrl = `${srv.url}${suffix}`
 
       let reused = false
+      let navigated = true
       try {
         const tabs = await orcaJson(['tab', 'list', '--json'], { timeout: 4000 })
         const list = Array.isArray(tabs?.tabs) ? tabs.tabs : Array.isArray(tabs) ? tabs : []
@@ -279,7 +280,9 @@ export default async function activate(orca) {
         if (pageId) {
           await orcaJson(['tab', 'switch', '--page', String(pageId), '--focus', '--json'], { timeout: 4000 })
           reused = true
+          navigated = false
           await orcaJson(['goto', '--url', targetUrl, '--page', String(pageId), '--json'], { timeout: 6000 })
+          navigated = true
         }
       } catch (err) {
         orca.log?.(`guide tab reuse failed: ${err?.message || err}`)
@@ -288,7 +291,7 @@ export default async function activate(orca) {
       if (!reused) {
         await orcaJson(['tab', 'create', '--url', targetUrl, '--focus', '--json'], { timeout: 6000 })
       }
-      return { ok: true, url: targetUrl, reused }
+      return { ok: true, url: targetUrl, reused, navigated }
     } catch (err) {
       orca.log?.(`open-guide failed: ${err?.message || err}`)
       return { ok: false, code: 'io_error', message: err?.message || String(err) }
@@ -302,7 +305,8 @@ export default async function activate(orca) {
 
   orca.commands.register('parkth1026-pstack.guide', async () => {
     const res = await runOpenGuide({})
-    return res.ok ? `Opened pstack Visual Guide (${res.url})` : `pstack guide error: ${res.message}`
+    if (!res.ok) return `pstack guide error: ${res.message}`
+    return res.navigated ? `Opened pstack Visual Guide (${res.url})` : 'Focused the open pstack Visual Guide tab, but could not move it to the requested section'
   })
 
   orca.commands.register('parkth1026-pstack.prompts', async () => {

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildGuide, DEFAULT_GUIDE_GENERATED, renderGuide } from './build-guide.mjs'
+import { buildGuide, DEFAULT_GUIDE_OUT, renderGuide } from './build-guide.mjs'
 import { TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -493,8 +493,8 @@ export function validate(files, { source, adapterText, oldCommit, upstreamSkillM
   return problems
 }
 
-export function buildTree({ source, outDir = DEFAULT_OUT, guideOutDir, adapterPath = DEFAULT_ADAPTER, check = false, dryRun = false, anchors = UPSTREAM_ANCHORS }) {
-  const effectiveGuideOut = guideOutDir ?? (resolvePath(outDir) === resolvePath(DEFAULT_OUT) ? DEFAULT_GUIDE_GENERATED : null)
+export function buildTree({ source, outDir = DEFAULT_OUT, guideOut, guideTemplate, adapterPath = DEFAULT_ADAPTER, check = false, dryRun = false, anchors = UPSTREAM_ANCHORS }) {
+  const guideFile = guideOut ?? (resolvePath(outDir) === resolvePath(DEFAULT_OUT) ? DEFAULT_GUIDE_OUT : null)
   const resolvedSource = source ? resolvePath(source) : undefined
   if (!hasValidSourceLayout(resolvedSource)) {
     return {
@@ -514,7 +514,8 @@ export function buildTree({ source, outDir = DEFAULT_OUT, guideOutDir, adapterPa
     renderProblems: rendered.renderProblems,
     anchors,
   })
-  if (effectiveGuideOut) problems.push(...renderGuide({ source: resolvedSource }).problems)
+  const guide = guideFile ? renderGuide({ source: resolvedSource, templatePath: guideTemplate, outFile: guideFile }) : null
+  if (guide) problems.push(...guide.problems)
   if (problems.length > 0) {
     return { ok: false, code: 'validation_failed', problems, version: rendered.version, commit: rendered.commit }
   }
@@ -545,28 +546,23 @@ export function buildTree({ source, outDir = DEFAULT_OUT, guideOutDir, adapterPa
     if (drifted.length > 0) {
       return { ok: false, code: 'tree_drifted', drifted, version: rendered.version, commit: rendered.commit }
     }
-    if (effectiveGuideOut) {
-      const guideCheck = buildGuide({ source: resolvedSource, outDir: effectiveGuideOut, check: true })
-      if (!guideCheck.ok) {
-        return {
-          ok: false,
-          code: guideCheck.code,
-          drifted: guideCheck.drifted,
-          version: rendered.version,
-          commit: rendered.commit,
-        }
-      }
+    if (guide) {
+      const checked = buildGuide({ outFile: guideFile, check: true, rendered: guide })
+      if (!checked.ok) return { ...checked, version: rendered.version, commit: rendered.commit }
     }
     return { ok: true, check: true, version: rendered.version, commit: rendered.commit }
   }
 
+  if (guide) {
+    const written = buildGuide({ outFile: guideFile, rendered: guide })
+    if (!written.ok) return { ...written, version: rendered.version, commit: rendered.commit }
+  }
   rmSync(outDir, { recursive: true, force: true })
   for (const [relPath, bytes] of rendered.files) {
     const dest = join(outDir, relPath)
     mkdirSync(dirname(dest), { recursive: true })
     writeFileSync(dest, bytes)
   }
-  if (effectiveGuideOut) buildGuide({ source: resolvedSource, outDir: effectiveGuideOut })
   return {
     ok: true,
     skillCount: rendered.skillCount,
@@ -586,7 +582,7 @@ function runCli(argv) {
     if (res.code === 'invalid_source') {
       console.error(res.problems[0])
     } else if (res.drifted) {
-      const dir = res.code === 'tree_drifted' ? 'tree/' : 'guide/generated/'
+      const dir = res.code === 'tree_drifted' ? 'tree/' : 'guide/'
       for (const key of res.drifted.slice(0, 20)) console.error(`${dir}${key}`)
       console.error(`${dir} is out of date. Run scripts/build-tree.mjs and commit the result.`)
     } else {
@@ -597,9 +593,9 @@ function runCli(argv) {
   if (dryRun) {
     console.log(`Dry-run OK: ${res.skillCount} skills (${res.cursorSkillCount} Cursor-dependent with orca.md pointer), ${res.fileCount} files`)
   } else if (check) {
-    console.log('tree/ is up to date.')
+    console.log('tree/ and guide/index.html are up to date.')
   } else {
-    console.log(`Built tree/: ${res.skillCount} skills (${res.cursorSkillCount} Cursor-dependent with orca.md pointer), ${res.fileCount} files`)
+    console.log(`Built tree/ and guide/index.html: ${res.skillCount} skills (${res.cursorSkillCount} Cursor-dependent with orca.md pointer), ${res.fileCount} files`)
   }
 }
 

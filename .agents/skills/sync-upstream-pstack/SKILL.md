@@ -5,7 +5,7 @@ description: Sync upstream cursor/plugins pstack into this repo on demand, resol
 
 # Sync upstream pstack
 
-Pull upstream `cursor/plugins`, regenerate `tree/` through fail-closed gates, verify the repo locally, and sync local hosts on demand without GitHub Actions CI.
+Pull upstream `cursor/plugins`, regenerate `tree/` and `guide/index.html` through fail-closed gates, verify the repo locally, and sync local hosts on demand without GitHub Actions CI.
 
 ## 1. Fetch and check upstream
 
@@ -36,6 +36,9 @@ When `scripts/build-tree.mjs` aborts, inspect the upstream change before updatin
   1. Inspect the unmapped Cursor tool, path, or rule reported in upstream skills.
   2. Add the minimal Orca mapping in `adapter/orca.md`, keeping `adapter/orca.md` at `<= 120` lines with zero control-plane scripts.
   3. Rerun `node scripts/sync-upstream.mjs`.
+- **Guide structure** (missing, duplicate, or unexpected chapter, invalid link, or unmapped Mermaid diagram):
+  1. Compare `<source>/pstack/docs/guide/` with `CHAPTER_NUMBERS` and `DIAGRAM_RULES` in `scripts/build-guide.mjs`.
+  2. Update those rules, and the matching diagram or chapter count text in `guide/template.html`, then rerun.
 
 ## 3. Run full local verification
 
@@ -65,6 +68,6 @@ node scripts/install.mjs sync --hosts codex,antigravity,claude
 
 ## Guardrails
 
-- Never edit `tree/` by hand; always regenerate via `scripts/sync-upstream.mjs` or `scripts/build-tree.mjs`.
+- Never edit `tree/` or `guide/index.html` by hand (edit `guide/template.html` instead); always regenerate via `scripts/sync-upstream.mjs` or `scripts/build-tree.mjs`.
 - Never update `UPSTREAM_ANCHORS` without inspecting the upstream diff first.
 - Never auto-commit, auto-push, or auto-publish a release without explicit user confirmation.
