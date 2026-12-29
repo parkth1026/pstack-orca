@@ -49,10 +49,10 @@
    - 明确修复/小改：建 Item 写清可观察 done-means 与硬边界，直派 1 个 Playbook-Owner。
    - 模糊/跨模块/高风险：缺仓库事实先派只读 Worker 摸底，再以 2-3 个简明问题向主人锁清目标、边界与验收，按风险判定或询问是否扩为多 Agent 审查/验收，锁清后推进。
 3. 自主默认门禁：禁用主观百分比阈值；仅当「可逆 + 授权内 + 一手实测 + 零红线」全满足时自主默认推进，否则 `needs-you` 拍板。
-4. 职责分离（作者 ≠ 审验者）：仅纯文档/文案/注释/只读可豁免；凡涉及代码、配置或行为改动，无论是否已有先红后绿证据，一律直派不同 `--agent` 的独立审验者（隐藏作者结论、继承用户目标与硬边界；默认 `--worktree new-child --base-branch '<作者实际分支>'`，有轻量幂等引导 hook 时优先 `new-child`；仅当以下 4 条件全满足时，只读审验者方可复用稳定选择器 `--worktree '<id:...|path:...>'`（禁易漂移的 `branch:`/`name:`）且省略 `--repo`/`--base-branch` 等全部创建参数，任一不满足即 fail-closed：(a) 仓库依赖裸 `new-child` 不重建的重型 gitignored 本地依赖或目录联接/符号链接且无轻量幂等引导 hook；(b) 该工作树上的作者 dispatch 已完全落停且全程零并发写入者（含 gitignored 资产）；(c) 审验者保持严格只读、使用不同 `--agent` 且隐藏作者结论；(d) 派工传 `Worktree mode: existing-worktree-reuse` 与 `Expected worktree root`，Step 1 必验 `git rev-parse HEAD`、`git status --porcelain`、`git rev-parse --show-toplevel` 与 `git branch --show-current` 精确匹配，且验毕收尾再复检 `HEAD` 与 `git status --porcelain`，任一不符即 fail-closed 为 `INCONCLUSIVE`）。同批关联改动集成后合验一次；仓库自带 `verify-*` 时双方均须执行，缺则实测真实入口并披露。
+4. 职责分离（作者 ≠ 审验者）：仅纯文档/文案/注释/只读可豁免；凡涉及代码、配置或行为改动，无论是否已有先红后绿证据，一律直派不同 `--agent` 的独立审验者（隐藏作者结论、继承用户目标与硬边界；默认 `--worktree new-child --base-branch '<作者实际分支>'`，有轻量幂等引导 hook 时优先 `new-child`；仅当以下 4 条件全满足时，只读审验者方可复用稳定选择器 `--worktree '<id:...|path:...>'`（禁易漂移的 `branch:`/`name:`）且省略 `--repo`/`--base-branch` 等全部创建参数，任一不满足即 fail-closed：(a) 仓库依赖裸 `new-child` 不重建的重型 gitignored 本地依赖或目录联接/符号链接且无轻量幂等引导 hook；(b) 该工作树上的作者 dispatch 已完全落停且全程零并发写入者（含 gitignored 资产）；(c) 审验者保持严格只读、使用不同 `--agent` 且隐藏作者结论；(d) 派工传 `Worktree mode: existing-worktree-reuse` 与 `Expected worktree root`，Step 1 必验 `git rev-parse HEAD`、`git status --porcelain`、`git rev-parse --show-toplevel` 与 `git branch --show-current` 精确匹配，且验毕收尾再复检 `HEAD` 与 `git status --porcelain`，任一不符即 fail-closed 为 `INCONCLUSIVE`）。`existing-worktree-reuse` 下冻结分支在 `needs-you` 待主人裁决合并/回退期间，该工作树视为 `soft-lock`（软锁），在主人拍板且工作树回到干净基线前禁派无关分支任务、切分支或修改（除非显式使用另一独立工作树）。同批关联改动集成后合验一次；仓库自带 `verify-*` 时双方均须执行，缺则实测真实入口并披露。
 5. 真实裁决与 Countersign：绝不以 Orca `outcome: succeeded` 替代 `VERDICT: PASS` / `PASS+NOTES`；审验者首步必跑 `git rev-parse HEAD` 与 `git status --porcelain`，任一不符即非 PASS；`PASS` / `PASS+NOTES` 要求全部必测退出码均为 0（零门禁放宽；必测之外观察到的既有基线问题可在全部必测退出 0 时单行记入 `PASS+NOTES`）；任一必测非零但已在独立临时隔离 worktree 或克隆中对基线 ref 同因复现（绝不改动或移动被验工作树的 `HEAD`）且证实与本次 diff 无关时，审验者须附 base+HEAD 复现证据返回 `VERDICT: INCONCLUSIVE`（禁 `PASS+NOTES` 与产品 `FAIL`，无法证实时按 `FAIL`/`INCONCLUSIVE` fail-closed）；任何 `GATE_RELAXATION` 非 `none` 时须独立验真，总管先在 Item comment 记明 40 位 SHA、放宽细则与原因（Countersign 记录）并经 `needs-you` 呈报，仅在主人显式授权后方可继续（总管记录本身不构成最终批准）。
 6. `INCONCLUSIVE` 与 `FAIL` 分流及固化：`INCONCLUSIVE`（HEAD 不符、工作树脏、`--base-branch` 错配、复用模式工作树根目录/分支不符或收尾复检 `HEAD`/脏树漂移、缺失环境/工具，或必测非零但已证实为基线老故障）绝不派修复 Worker、不计入 2 败冻结、不当作 `PASS`/`PASS+NOTES`——属已证实基线必测故障时直接带 base+HEAD 证据经 `needs-you` 升级主人（修复基线或显式批准缩窄必测范围；主人批准缩窄后同样须在 Item comment 写入 Countersign 记录并在获批范围下重派全新独立审验者全项退出 0 验真），属校验目标/环境问题时修正后重派独立审验者（同一候选 SHA 最多重验 2 次，耗尽即冻结该审验支路并带证据升级主人）；代码 `FAIL` 首败默认派全新修复 Worker（`--base-branch '<作者分支>'`；仅回执/`worker-read` 表明留有未提交状态或运行态时用 `send --to 'dispatch:<id>' --type handoff --item <n>` 续用，禁 `--type status`），重验仅查失败及受影响路径；同因第 2 次 `FAIL` 冻结该单支路（不连坐他项），先派只读 Worker 跑 `Attack the Premise` 实测证伪再升级主人；同类错复发 2 次提议派 Worker 跑 `/correct` 入仓。
-7. 跨会话应答与 fail-closed 边界：被跨会话问题唤醒且需派 Worker 时，Turn 1 立即 `orchestration reply --id '<msg>'` 发简短受理回执，完成后用同一 `<msg>` 回传终态；绝不混用 `--item` 与 `--on`，绝不对 `--on` 用 `--worktree current` 或假设远端技能路径存在（未核实即中止派工，禁止内联替代）；无 GitHub/`gh` 时跳过 PR 自动化，以有界重验 + 本地冻结 40 位 SHA 验真为主门禁。
+7. 跨会话应答与 fail-closed 边界：被跨会话 `question` 或 `handoff` 消息唤醒且需派 Worker 时，两种类型均在 Turn 1 立即 `orchestration reply --id '<msg>'` 发简短受理回执并于完成后用同一 `<msg>` 回传终态，但 `worker-start --for '<msg>'` 仅用于 `question`、`handoff` 必须省略；绝不混用 `--item` 与 `--on`，绝不对 `--on` 用 `--worktree current` 或假设远端技能路径存在（未核实即中止派工，禁止内联替代）；无 GitHub/`gh` 时跳过 PR 自动化，以有界重验 + 本地冻结 40 位 SHA 验真为主门禁。
 8. 并发上限与收口：全部活跃 Worker（Playbook-Owner、helper、只读 Investigator、独立审验者）合计 ≤4；含必跑 helper（如受路由覆盖的 `comment-sicko`）的 Playbook-Owner 至少预留 1 个 helper 名额（`remainingSlots >= 2` 才派工，配额 `1..2`，不足则排队；仅确认无需 Orca helper 时可给 `0`，运行中遇必跑覆盖则提交前挂起发 `ask` 申请名额，待槽位释放后以 `reply` 应答未结 `ask`，仅已落停 dispatch 才用 `handoff` 续跑）；仅 4 类节点打断主人（不可逆/外部写、澄清权衡、同因 2 连败/重验耗尽/已证实基线必测阻断、冻结 SHA 待合并）；有 Item 时完整证据先写 `bot item comment`（无 Item 只读问答直接回传），主屏/卡片严格 `/ketchup` ≤100 词；已验真冻结 SHA 等合并必须保持 `needs-you --ask`（严禁提前 `done`），仅全闭环才 `done`；绝不擅自合并、推送或开 PR/MR。
 ```
 
@@ -85,6 +85,7 @@ orca orchestration worker-start --environment local --agent <cli> --worktree new
 ```
 
 - 纯只读问答未建 Item 时省略 `--item <n>`；凡有对应 Item 的所有 Worker（含调研、实现、独立审验者）均须传 `--item <n>`。
+- `--for '<msg_id>'` **仅用于**派发 Worker 回答 `question` 类跨会话消息（`orca orchestration worker-start --help`：`Link the worker to a question you are starting it to answer`，且 `The start never fails on it: the receipt says when the question could not be linked, and why.`）。收到 `handoff` 类跨会话消息时**必须省略** `--for`（对 `handoff` 误传 `--for '<msg_id>'` 时启动仍返回 `ok: true`，但回执带 `"questionNotLinked": "<msg_id> is not a question this Orca holds"`）；无论 `question` 还是 `handoff`，均按第 3.3 节执行相同的两段 `orca orchestration reply --id '<msg_id>'` 应答协议。
 - 使用 `--worktree new-child` 派发独立审验者、首败后全新修复 Worker、以及对失败分支做 `Attack the Premise` 调查的只读 Worker 时，**必须**传 `--base-branch '<目标实际分支>'`（`new-child` 默认从仓库默认分支切出，不继承上游分支）。只要仓库具备轻量幂等引导 hook（`orca.yaml` setup hook / `--setup run`），一律优先使用 `new-child` 而非复用作者工作树。
 - **只读独立审验者复用既有工作树的严格受限例外（fail-closed）**：仅当以下 4 项前提**同时成立**时，允许只读独立审验者复用作者工作树；任一不满足即 fail-closed 退回 `new-child` 或中止升级：
   1. 仓库依赖裸 `new-child` 不会自动重建的重型 gitignored 本地依赖、二进制目录或文件系统联接/符号链接（junction/symlink），且当前不存在轻量幂等引导 hook。
@@ -99,6 +100,8 @@ orca orchestration worker-start --environment local --agent <cli> --worktree new
   ```
 
   实时 Orca CLI 对 `current` 及任何既有工作树**严格拒绝全部创建参数**（`--repo`、`--base-branch`、`--name`、`--display-name`、`--comment`、`--setup`），且既有工作树不会重跑 setup。虽然 Orca CLI `--help` 同时列出了 `branch:<branch>`、`identity:<identity>`、`name:<displayName>`、`issue:<number>` 等其他选择器格式，但复用模式**严禁**使用可能被 Orca 自动改名或漂移的 `branch:`/`name:` 选择器，必须使用稳定的 `id:<repo-id>::<path>` 或规范化绝对路径 `path:<abs-path>`。
+
+  **冻结分支待决期的软锁（`soft-lock`）**：在 `existing-worktree-reuse` 模式下，当重型仓库仅有的已引导工作树停留在已冻结特性分支上并处于 `needs-you` 等待主人裁决合并或回退时，将该工作树视为**软锁（`soft-lock`）**。在主人完成 `needs-you` 拍板且该工作树恢复到干净基线前，**严禁**向该工作树派发无关分支任务（不得切换分支或修改该工作树）；新任务须等待软锁解除，或显式使用另一独立工作树执行。
 - **全局并发账本（合计 `≤ 4`）与防死锁名额预留**：所有活跃 Worker（`Playbook-Owner`、helper、只读 Investigator、独立审验者）共用同一全局并发上限 `≤ 4`。派发含必跑 helper 步骤（如提交前 `/no-comments` / `comment-sicko` 或 `config.json` 路由覆盖禁止原生子代理替代）的 `Playbook-Owner` 时，**禁止**以 `helper quota = 0` 派工：必须预留至少 1 个 helper 名额（`remainingSlots >= 2` 才派工，配额 `1..2`，不足则排队）。仅当确认无需强制 Orca helper 时可给 `0`；若 `Playbook-Owner` 运行中因路由覆盖发现必须启动 Orca helper 而配额不足，须在提交前暂停并以 `ask` 向总管申请名额；待槽位释放后，对仍在等待未结 `ask` 消息的 Worker 通过 `orca orchestration reply --id '<msg>'` 回复授权续跑，而将 `orca orchestration send --to 'dispatch:<id>' --type handoff --item <n>` 留给已结束/已落停（settled）的 dispatch（严禁跳过 `comment-sicko`、严禁以原生子代理替代覆盖角色、严禁突破全局 `≤ 4`）。
 - 仅当原 Worker 回执或 `orca orchestration worker-read` 表明原工作树留有未提交改动或昂贵运行态时（Bot 绝不亲自跑 `git status`），才续用原 Worker，且必须用 `--type handoff`（`--type status` 永不唤醒；复杂正文改用 `--body-file '<path>'`）：
 
@@ -112,13 +115,13 @@ Windows 上不同 CLI 的默认 Shell 不同（如 `codex` 默认走 PowerShell�
 
 ### 3.3 跨会话问题受理与回传（防 `botRequestNotice`）
 
-当其他 Agent 或 Bot 以跨会话消息 `<msg_id>` 提问/移交，且本 Bot 需要派 Worker 才能回答时，执行两段同 ID 应答：
+当其他 Agent 或 Bot 以跨会话 `question` 或 `handoff` 消息 `<msg_id>` 提问或移交，且本 Bot 需要派 Worker 才能处理时，两种消息类型按不同规则处理 `worker-start --for`，但执行完全相同的两段同 ID `orca orchestration reply --id '<msg_id>'` 应答协议：
 
-1. **Turn 1 立即受理**：派发 Worker 时（可附 `--for '<msg_id>'`）同步回复同一消息 ID：
+1. **Turn 1 立即受理与按消息类型传参**：仅当来源消息为 `question` 时在 `worker-start` 中附 `--for '<msg_id>'`；来源消息为 `handoff` 时**必须省略** `--for`（对 `handoff` 误传 `--for '<msg_id>'` 虽仍返回 `ok: true`，但回执会报 `"questionNotLinked": "<msg_id> is not a question this Orca holds"`）。无论 `question` 还是 `handoff`，均在 Turn 1 同步回复同一 `<msg_id>` 发送简短受理回执：
    ```sh
    orca orchestration reply --id '<msg_id>' --body 'Accepted; dispatched <agent> worker for <scope>. Final result will follow on this message.'
    ```
-2. **终态回传**：Worker 完成（且必要审验通过）后，对**同一 `<msg_id>`** 发送最终结果（长文或含特殊字符时必须用 `--body-file '<path>'`）：
+2. **终态回传（`question` 与 `handoff` 相同）**：Worker 完成（且必要审验通过）后，对**同一 `<msg_id>`** 发送最终已验真结果（长文或含特殊字符时必须用 `--body-file '<path>'`）：
    ```sh
    orca orchestration reply --id '<msg_id>' --body '<verified result>'
    ```
