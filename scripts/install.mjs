@@ -82,12 +82,17 @@ function readConfig(file) {
   if (!loaded.ok) return loaded
   if (!loaded.value) return { ok: true, config: null }
   const parsed = loaded.value
+  let { routing = { ...DEFAULT_ROUTING } } = parsed
+  if (routing?.worker !== undefined) {
+    const checked = validateRouting(routing)
+    if (checked.ok) routing = checked.routing
+  }
   return {
     ok: true,
     config: {
       version: 1,
       pluginVersion: typeof parsed.pluginVersion === 'string' ? parsed.pluginVersion : PLUGIN_VERSION,
-      routing: parsed.routing === undefined ? { ...DEFAULT_ROUTING } : parsed.routing,
+      routing,
       installed: parsed.installed && typeof parsed.installed === 'object' && !Array.isArray(parsed.installed) ? parsed.installed : {},
     },
   }

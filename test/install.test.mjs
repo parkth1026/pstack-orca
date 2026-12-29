@@ -278,6 +278,33 @@ test('saveRouting validates sparse and legacy inputs, preserves key order, and r
   assert.equal(syncHosts({ home, hosts: ['unknown'] }).code, 'invalid_hosts')
 })
 
+for (const action of ['sync', 'autoResyncIfNeeded']) {
+  test(`${action} migrates legacy worker routing on disk`, (t) => {
+    const home = makeTempHome(t)
+    const hosts = ['codex']
+    assert.equal(syncHosts({ home, hosts }).ok, true)
+    const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+    const config = JSON.parse(readFileSync(configPath, 'utf8'))
+    config.pluginVersion = '0.6.0'
+    config.routing = { worker: 'codex', reviewers: ['claude'], judge: 'claude' }
+    writeFileSync(configPath, JSON.stringify(config))
+
+    const expected = {
+      code: { agent: 'codex' },
+      judgment: { agent: 'codex' },
+      swarm: { agent: 'codex' },
+      reviewers: [{ agent: 'claude' }],
+      judge: [{ agent: 'claude' }],
+    }
+    assert.deepEqual(statusReport({ home }).routing, expected)
+    assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')).routing, config.routing)
+
+    const result = action === 'sync' ? syncHosts({ home, hosts }) : autoResyncIfNeeded({ home })
+    assert.deepEqual(result.synced, hosts)
+    assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')).routing, expected)
+  })
+}
+
 test('hand-broken routing runs as default, reports routingError, survives sync/remove/autoResync, and clears on saveRouting', (t) => {
   const home = makeTempHome(t)
   const configPath = join(home, '.config', 'pstack-orca', 'config.json')
