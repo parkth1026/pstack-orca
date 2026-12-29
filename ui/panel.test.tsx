@@ -143,7 +143,8 @@ async function mountPanel({
 
 test('Quick Start copies every skill in the tree and every example in both languages and prefixes', async () => {
   const { view, calls, cleanup } = await mountPanel()
-  const names = readdirSync('../tree/skills').filter((name) => existsSync('../tree/skills/' + name + '/SKILL.md')).sort()
+  const skills = new URL('../tree/skills/', import.meta.url)
+  const names = readdirSync(skills).filter((name) => existsSync(new URL(name + '/SKILL.md', skills))).sort()
   assert.equal(names.filter((name) => name.startsWith('principle-')).length, 24)
   assert.equal(names.length, 61)
   assert.ok(view.find({ text: /Codex uses \$name/ }))
