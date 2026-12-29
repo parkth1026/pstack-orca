@@ -456,13 +456,100 @@ test('every scene chip finds at least one built-in prompt in both languages', as
   }
 })
 
-test('disclosures open and close, and hold the overnight comparison', async () => {
+test('the first overnight mistake is shown directly, and the disclosure holds the others without repeating it', async () => {
   const page = await openGuidePage()
+  const mistakes = (id) => page.byId(id).querySelectorAll('.bad').map((el) => el.textContent)
+  assert.deepEqual(mistakes('pitfallFirst'), ['Work on perf for 4 hours'])
+  assert.equal(page.byId('pitfallFirst').closest('details'), null)
+  assert.equal(new Set([...mistakes('pitfallFirst'), ...mistakes('pitfallTable')]).size, 5)
+  assert.equal(page.byId('pitfallMore').textContent, '4 more overnight mistakes and the contract that fixes them')
   const pitfalls = page.byId('pitfalls')
   assert.equal(pitfalls.open, false)
   await page.click(pitfalls.querySelector('summary'))
   assert.equal(pitfalls.open, true)
-  assert.equal(page.byId('pitfallTable').querySelectorAll('tr').length, 6)
+  assert.equal(page.byId('pitfallTable').querySelectorAll('tr').length, 5)
   await page.click(pitfalls.querySelector('summary'))
   assert.equal(pitfalls.open, false)
+})
+
+test('a search with no hit in this category offers the categories that have hits and keeps the search', async () => {
+  const page = await openGuidePage()
+  const jumps = () => page.byId('catalogEmpty').querySelectorAll('[data-catalog-jump]')
+  assert.equal(page.byId('catalogEmpty').textContent, '')
+  await page.type(page.byId('catalogSearch'), '/reflect')
+  assert.equal(page.byId('catalogCount').textContent, '0 entries')
+  assert.deepEqual(jumps().map((b) => b.textContent), ['View 1 match in Skills'])
+  await page.click(page.byId('langBtn'))
+  assert.deepEqual(jumps().map((b) => b.textContent), ['Skills 中有 1 条匹配，切换查看'])
+  await page.click(jumps()[0])
+  assert.equal(page.byId('catalogTabs-skills').attrs['aria-selected'], 'true')
+  assert.equal(page.document.activeElement.id, 'catalogTabs-skills')
+  assert.equal(page.byId('catalogSearch').value, '/reflect')
+  assert.deepEqual(page.byId('catalogList').querySelectorAll('strong').map((el) => el.textContent), ['/reflect'])
+  assert.equal(page.byId('catalogEmpty').textContent, '')
+  await page.type(page.byId('catalogSearch'), 'no such entry anywhere')
+  assert.equal(jumps().length, 0)
+  assert.match(page.byId('catalogEmpty').textContent, /没有匹配的条目/)
+})
+
+test('each of the six scenes shares one numbered mark with the chapter it opens', async () => {
+  const page = await openGuidePage()
+  const cards = page.byId('sceneGrid').querySelectorAll('.scene-card')
+  const marks = cards.map((card) => card.querySelector('[data-scene-mark]'))
+  assert.deepEqual(marks.map((mark) => mark.textContent), ['01', '02', '03', '04', '05', '06'])
+  const drawings = marks.map((mark) => {
+    const symbol = page.byId(mark.querySelector('use').attrs.href.slice(1))
+    return symbol.querySelectorAll('path').map((el) => el.attrs.d).join()
+  })
+  assert.equal(new Set(drawings).size, 6)
+  for (const [i, card] of cards.entries()) {
+    await page.click(card.querySelector('[data-open-chapter]'))
+    const header = page.byId('chapterGuide').querySelector('[data-scene-mark]')
+    assert.equal(header.attrs['data-scene-mark'], marks[i].attrs['data-scene-mark'])
+    assert.equal(header.querySelector('use').attrs.href, marks[i].querySelector('use').attrs.href)
+  }
+  await page.click(page.byId('chapterTabs-01-setup'))
+  assert.equal(page.byId('chapterGuide').querySelector('[data-scene-mark]'), null)
+})
+
+test('all 11 chapters open with a guide in the page language above the unchanged upstream English', async () => {
+  const pages = { 'zh-CN': await openGuidePage({ language: 'zh-CN' }), en: await openGuidePage({ language: 'en-US' }) }
+  const { chapters } = JSON.parse(pages.en.byId('pstack-guide-data').textContent)
+  assert.equal(chapters.length, 11)
+  const letters = (text) => text.replace(/[\s`*]/g, '')
+  const shown = (el) => (el.classList.contains('snippet-actions') || el.classList.contains('diagram') ? '' : el.children.map((c) => (typeof c === 'string' ? c : shown(c))).join(' '))
+  const guides = new Set()
+  for (const { id, markdown } of chapters) {
+    const upstream = markdown
+      .replace(/^```mermaid\n[\s\S]*?^```$/gm, '')
+      .replace(/^```.*$/gm, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1')
+      .replace(/^(#{1,3}|[-*]|\d+\.)\s+/gm, '')
+    for (const [lang, page] of Object.entries(pages)) {
+      await page.click(page.byId(`chapterTabs-${id}`))
+      const [guide, text] = page.byId('chapterContent').children.filter((c) => typeof c !== 'string')
+      assert.deepEqual([guide.id, guide.attrs.lang, text.id, text.attrs.lang], ['chapterGuide', lang, 'chapterText', 'en'])
+      const points = guide.querySelectorAll('dd').map((el) => el.textContent)
+      assert.equal(points.length, 3, id)
+      assert.ok(points.every((point) => point.length > 15 && /[\u4e00-\u9fff]/.test(point) === (lang === 'zh-CN')), `${lang} ${id}`)
+      guides.add(points.join())
+      assert.equal(letters(shown(text)), letters(upstream), `${lang} ${id}`)
+    }
+  }
+  assert.equal(guides.size, 22)
+})
+
+test('the design background is collapsed at first and names a source for every tradeoff', async () => {
+  for (const language of ['zh-CN', 'en-US']) {
+    const page = await openGuidePage({ language })
+    const origins = page.byId('origins')
+    assert.equal(origins.open, false)
+    const items = origins.querySelectorAll('.origin')
+    assert.equal(items.length, 4)
+    for (const item of items) assert.match(item.querySelectorAll('p').at(-1).textContent, /^(依据|Sources) \S/)
+    const link = origins.querySelector('[data-open-chapter="09-make-it-yours"]')
+    await page.click(link)
+    assert.equal(page.byId('chapterText').querySelector('h3').textContent, 'Make it yours')
+  }
 })

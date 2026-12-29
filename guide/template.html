@@ -65,11 +65,12 @@ code, pre { font-family: var(--mono); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .muted { color: var(--text-2); font-size: 13px; }
 
-.side { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: auto; display: flex; flex-direction: column; gap: 16px; padding: 21px 12px; background: var(--sidebar); border-right: 1px solid var(--border); }
+.side { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 14px; padding: 21px 12px 16px; background: var(--sidebar); border-right: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 650; font-size: 15px; line-height: 1.3; }
 .brand small { display: block; font-weight: 400; font-size: 12px; color: var(--text-2); }
 .glyph { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
 .brand .glyph { background: var(--accent); color: var(--accent-ink); }
+.side-nav { flex: 1; min-height: 0; display: grid; align-content: start; gap: 16px; margin: 0 -8px; padding: 4px 8px; overflow-y: auto; scrollbar-width: thin; }
 .nav { display: grid; gap: 3px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 8px; color: var(--text-2); font-weight: 500; text-decoration: none; }
 .nav a:hover { background: var(--surface); }
@@ -77,20 +78,21 @@ code, pre { font-family: var(--mono); }
 .nav-label { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--text-2); }
 .chapter-nav a { gap: 8px; padding: 4px 12px; font-size: 13px; line-height: 1.5; }
 .chapter-nav span:first-child { flex: none; font: 12px var(--mono); }
-.side-foot { display: grid; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
+.side-foot { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
 .theme-seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 9px; background: var(--border); }
 .theme-seg button { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; padding: 4px 2px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; color: var(--text); }
 .theme-seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); font-weight: 600; }
 .theme-seg .icon { width: 14px; height: 14px; }
 
-main { width: min(100%, 1040px); min-width: 0; margin: 0 auto; padding: 32px 36px 65px; }
+main { width: min(100%, 1040px); min-width: 0; margin: 0 auto; padding: 24px 36px 65px; }
 main > section { margin-top: 48px; }
 main > section:first-of-type { margin-top: 0; }
 .section-head { display: grid; gap: 6px; margin-bottom: 18px; }
+.hero .lead { max-width: 88ch; }
 .lead { max-width: 76ch; text-wrap: pretty; color: var(--text-2); }
 
 #hostBar { position: sticky; top: var(--pinned); z-index: 3; }
-.host-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 24px; padding: 9px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; box-shadow: var(--shadow); }
+.host-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 18px; padding: 9px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; box-shadow: var(--shadow); }
 .host-bar select { flex: 1 1 110px; min-width: 0; max-width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); text-overflow: ellipsis; }
 .host-bar p { flex: 1 1 200px; min-width: 0; font-size: 13px; }
 
@@ -106,28 +108,42 @@ main > section:first-of-type { margin-top: 0; }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
 .pill.danger { background: var(--danger-soft); color: var(--danger); }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.mark { width: 48px; height: 48px; flex: none; border-radius: 11px; background: var(--accent-soft); color: var(--accent-text); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mark text { fill: currentColor; stroke: none; font: 700 12px var(--mono); text-anchor: middle; }
+.mark-fill { fill: currentColor; }
 
 .card { display: flex; flex-direction: column; gap: 11px; min-width: 0; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; box-shadow: var(--shadow); }
 .card.featured { border-color: var(--accent); }
 .card-head { display: flex; align-items: flex-start; gap: 12px; }
 .card-head > div { flex: 1; min-width: 0; }
+.scene-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 3px 12px; }
+.scene-head .mark { grid-row: span 2; }
+.scene-head p { grid-column: 2 / -1; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .callout { padding: 11px 14px; border-radius: 10px; background: var(--accent-soft); }
-.callout cite { display: block; margin-top: 4px; font-style: normal; font-size: 12px; color: var(--text-2); }
+blockquote.callout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; }
+.callout cite { font-style: normal; font-size: 12px; color: var(--text-2); }
 .callout.danger { background: var(--danger-soft); color: var(--danger); }
 
 .snippet { display: grid; gap: 9px; min-width: 0; margin-top: auto; }
 .code-snippet { max-width: 100%; overflow-x: auto; padding: 10px 13px; background: var(--surface-2); border-radius: 10px; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; }
 .snippet-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 
-.hero { display: grid; gap: 14px; margin-bottom: 26px; }
+.hero { display: grid; gap: 12px; margin-bottom: 16px; }
 .gates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .gate { display: flex; align-items: flex-start; gap: 10px; padding: 10px 13px; border: 1px solid var(--border); border-radius: 10px; }
 .gate:has(:checked) { border-color: var(--ok); background: var(--ok-soft); }
 .gate input { flex: none; width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--ok); }
 .gate strong, .gate span { display: block; }
 .gate span { font-size: 13px; color: var(--text-2); }
-.ladder-title { margin: 26px 0 12px; }
+.ladder-title { margin: 20px 0 10px; }
+.disclosures { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.disclosures > * { flex: 1 1 320px; min-width: 0; margin: 0; }
+.disclosures > :empty { display: none; }
+.disclosures > :has([open]), .disclosures > [open] { flex-basis: 100%; }
+.disclosures details { margin: 0; border-radius: 10px; }
+.disclosures summary { padding: 8px 13px; }
+.origin { display: grid; align-content: start; gap: 6px; }
 
 details { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; }
 summary { display: flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 13px; font-weight: 600; list-style: none; }
@@ -138,8 +154,9 @@ details[open] > summary .icon { transform: rotate(90deg); }
 .details-body { display: grid; gap: 11px; padding: 2px 16px 16px; }
 .card details { margin: 0; border-radius: 10px; }
 .card summary { padding: 8px 12px; font-size: 13px; }
+#pitfallFirst { margin-top: 14px; }
 .scroll-x { max-width: 100%; overflow-x: auto; }
-table { width: 100%; min-width: 620px; border-collapse: collapse; }
+table { width: 100%; border-collapse: collapse; }
 th, td { width: 33%; padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 tr:last-child td { border-bottom: 0; }
 .bad { color: var(--danger); }
@@ -159,6 +176,8 @@ tr:last-child td { border-bottom: 0; }
 .diagram .danger rect { fill: var(--danger-soft); stroke: var(--danger); }
 .diagram path { fill: none; stroke: var(--text-3); }
 .stack { display: grid; gap: 14px; }
+.swipe-hint { display: none; align-items: center; gap: 6px; }
+.swipe-hint .icon { width: 16px; height: 16px; }
 
 .toolbar { display: grid; gap: 11px; margin-bottom: 14px; }
 .search { position: relative; max-width: 420px; }
@@ -166,6 +185,10 @@ tr:last-child td { border-bottom: 0; }
 input[type="search"], input[type="text"] { width: 100%; min-height: 36px; padding: 6px 11px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface); }
 .search input { padding-left: 34px; }
 ::placeholder { color: var(--text-3); opacity: 1; }
+.toolbar.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.toolbar.inline .search { flex: 0 1 280px; }
+.toolbar.inline > [role="status"] { margin-left: auto; }
+.empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 5px; }
 .tabs button { min-height: 32px; padding: 4px 12px; border: 1px solid transparent; border-radius: 9px; background: var(--surface-2); color: var(--text-2); font-size: 13px; font-weight: 500; text-align: left; }
 .tabs button:hover { border-color: var(--border-2); }
@@ -177,7 +200,16 @@ input[type="search"], input[type="text"] { width: 100%; min-height: 36px; paddin
 .entry { padding: 12px 15px; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; }
 .entry strong { font: 600 13px var(--mono); color: var(--accent-text); }
 
-.chapter { display: grid; gap: 13px; grid-template-columns: minmax(0, 1fr); padding: 24px 28px; font-size: 15px; line-height: 1.7; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
+.chapter, .chapter-text { display: grid; gap: 13px; grid-template-columns: minmax(0, 1fr); }
+.chapter { gap: 22px; padding: 24px 28px; font-size: 15px; line-height: 1.7; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
+.chapter-text > :is(p, ul, ol, h3, h4, h5, blockquote) { max-width: 74ch; }
+.chapter-guide { display: grid; gap: 12px; padding: 16px 18px; border-radius: 13px; background: var(--accent-soft); font-size: 14px; line-height: 1.65; }
+.guide-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.guide-head strong { font: 600 17px/1.4 var(--serif); }
+.guide-head .mark { background: var(--surface); }
+.guide-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 22px; margin: 0; }
+.guide-points dt { margin-bottom: 3px; font-weight: 650; color: var(--accent-text); }
+.guide-points dd { margin: 0; }
 .chapter h3 { font: 600 22px/1.4 var(--serif); }
 .chapter h4 { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 17px; }
 .chapter h5 { margin-top: 6px; font-size: 15px; }
@@ -200,21 +232,41 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 }
 @media (max-width: 959px) {
   body { display: block; }
+  .guide-points { grid-template-columns: minmax(0, 1fr); }
   .side { top: -53px; z-index: 4; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 12px 5px; overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); }
   .side-foot { grid-area: 1 / 2; display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
   .brand { padding: 0; height: 40px; }
   .brand small, .chapter-nav, .nav-label, .theme-seg span { display: none; }
   .theme-seg button { min-width: 32px; }
-  #nav { grid-column: 1 / -1; display: flex; overflow-x: auto; scrollbar-width: none; }
+  .side-nav { grid-column: 1 / -1; display: block; min-width: 0; margin: 0; padding: 0; overflow: visible; }
+  #nav { display: flex; overflow-x: auto; scrollbar-width: none; }
   .nav a { padding: 6px 10px; white-space: nowrap; font-size: 13px; }
   .nav .icon { display: none; }
   main { padding: 22px 16px 45px; }
+}
+@media (max-width: 893px) {
+  .swipe-hint { display: flex; }
 }
 @media (max-width: 680px) {
   h1 { font-size: 24px; }
   h2 { font-size: 20px; }
   main > section { margin-top: 36px; }
   .grid, .gates { grid-template-columns: minmax(0, 1fr); }
+  .scene-head p { grid-column: 1 / -1; }
+  .scene-head .mark { grid-row: auto; }
+  .wide-only { display: none; }
+  .toolbar.inline .search { flex: 1 1 100%; }
+  .host-bar.has-target { flex-wrap: nowrap; gap: 8px; padding: 7px 9px; }
+  .has-target [role="status"] { flex: 0 1 auto; min-width: 0; max-width: 40%; }
+  .has-target .host-label { position: absolute; clip-path: inset(50%); }
+  .has-target .pill { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .has-target .pill .icon { margin-right: 5px; vertical-align: -2px; }
+  .pitfall-table, .pitfall-table tbody, .pitfall-table tr, .pitfall-table td { display: block; width: auto; }
+  .pitfall-table thead { display: none; }
+  .pitfall-table tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .pitfall-table tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .pitfall-table td { padding: 4px 0; border: 0; }
+  .pitfall-table td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 650; color: var(--text-2); }
   .card { padding: 14px; }
   .chapter { padding: 16px 14px; }
   input[type="search"], input[type="text"] { font-size: 16px; }
@@ -245,8 +297,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zm0 0V20"/></symbol>
-<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/></symbol>
-<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.500c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500V6zM9 12l2.200 2.200L15.500 10"/></symbol>
 <symbol id="i-loop" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15m0 5v-5h-5"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500 10 17l9-10"/></symbol>
@@ -254,13 +304,22 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="scene-01" viewBox="0 0 48 48"><path d="M7 17h10M17 17c7 0 6-10 14-10M17 17h14M17 17c7 0 6 10 14 10"/><circle class="mark-fill" cx="8" cy="17" r="2.5"/><path d="m36 4 5 3-5 3zM36 14l5 3-5 3zM36 24l5 3-5 3z" class="mark-fill"/></symbol>
+<symbol id="scene-02" viewBox="0 0 48 48"><path d="M8 8h13M8 14h8M8 20h8M8 26h11"/><circle cx="28" cy="15" r="8"/><path d="m34 21 6 6"/><circle class="mark-fill" cx="28" cy="15" r="2.5"/></symbol>
+<symbol id="scene-03" viewBox="0 0 48 48"><rect x="6" y="5" width="10" height="10" rx="2"/><rect x="6" y="19" width="10" height="10" rx="5"/><path d="M16 10h5v14h-5M21 17h7"/><path class="mark-fill" d="m35 9 8 8-8 8-8-8z"/></symbol>
+<symbol id="scene-04" viewBox="0 0 48 48"><path d="M24 4 12 8v8c0 7 5 11 12 14 7-3 12-7 12-14V8z"/><path d="m18 16 4.5 4.5L31 12"/></symbol>
+<symbol id="scene-05" viewBox="0 0 48 48"><path class="mark-fill" d="M27 24A10.5 10.5 0 1 1 20 5a8.5 8.5 0 0 0 7 19z"/><path d="M32 6v6M29 9h6M39 15v4M37 17h4M33 27h8"/></symbol>
+<symbol id="scene-06" viewBox="0 0 48 48"><path d="M33 9A12 11 0 0 0 13 13M15 25a12 11 0 0 0 20-4M33 3v6h-6M15 31v-6h6"/><path class="mark-fill" d="M20 13h8v2h-8zM20 18h8v2h-8z"/></symbol>
+<symbol id="i-swipe" viewBox="0 0 24 24"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></symbol>
 </svg>
 
 <aside class="side" id="side">
   <div class="brand"><span class="glyph"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><div>pstack Visual Guide<small id="versionLabel"></small></div></div>
-  <nav class="nav" id="nav"></nav>
-  <nav class="chapter-nav nav" id="chapterNav"></nav>
+  <div class="side-nav">
+    <nav class="nav" id="nav"></nav>
+    <nav class="chapter-nav nav" id="chapterNav"></nav>
+  </div>
   <div class="side-foot">
     <button type="button" class="btn" id="langBtn"></button>
     <div class="theme-seg" role="group" id="themeSeg"></div>
@@ -272,21 +331,21 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 
   <section id="autonomy" aria-labelledby="autonomyTitle">
     <header class="hero">
-      <div class="pills"><span class="pill accent" data-text="heroBadge"></span></div>
       <h1 id="autonomyTitle" data-text="heroTitle"></h1>
       <p class="lead" data-text="heroLead"></p>
-      <blockquote class="callout" style="margin:0"><p data-text="heroQuote"></p><cite data-text="heroCite"></cite></blockquote>
+      <blockquote class="callout"><p data-text="heroQuote"></p><cite data-text="heroCite"></cite></blockquote>
     </header>
-    <div id="installHelp"></div>
+    <div class="disclosures"><div id="installHelp"></div><details id="origins"></details></div>
     <div class="card">
       <div class="card-head"><div><h2 data-text="gateTitle"></h2><p class="muted" data-text="gateSub"></p></div><span class="pill" id="gateStatus" role="status"></span></div>
       <div class="gates" id="gateList"></div>
     </div>
     <h2 class="ladder-title" data-text="ladderTitle"></h2>
     <div class="grid" id="ladderGrid"></div>
+    <div class="card" id="pitfallFirst"></div>
     <details id="pitfalls">
-      <summary><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg><span data-text="pitfallTitle"></span></summary>
-      <div class="details-body"><div class="scroll-x" tabindex="0" role="region" id="pitfallTable"></div></div>
+      <summary><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg><span id="pitfallMore"></span></summary>
+      <div class="details-body" id="pitfallTable"></div>
     </details>
   </section>
 
@@ -313,11 +372,12 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 
   <section id="catalog" aria-labelledby="catalogTitle">
     <header class="section-head"><h2 id="catalogTitle" data-text="catTitle"></h2><p class="lead" data-text="catLead"></p></header>
-    <div class="toolbar">
+    <div class="toolbar inline">
       <div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="catalogSearch" autocomplete="off"></div>
       <div class="tabs" role="tablist" id="catalogTabs"></div>
       <p class="muted" id="catalogCount" role="status"></p>
     </div>
+    <div class="empty" id="catalogEmpty" role="status"></div>
     <div class="catalog" id="catalogList" role="tabpanel" tabindex="0" lang="en"></div>
   </section>
 
@@ -360,7 +420,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     themeAuto: ['自动', 'Auto'],
     themeLight: ['浅色', 'Light'],
     themeDark: ['深色', 'Dark'],
-    heroBadge: ['四阶信任路线图', 'Four-stage trust ladder'],
     heroTitle: ['装完 pstack，为什么还不能马上放手过夜？', 'Why installing pstack does not make overnight runs safe'],
     heroLead: [
       'pstack 先把验证门禁立稳，再逐级放权给 Agent。先让 Agent 拿到你自己使用的验收工具，在你盯着的时候证明可靠，再交给它过夜循环和 PR 队列。',
@@ -376,6 +435,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       '需要 Orca 1.4.248 或更高版本，以及 Node.js 22 或更高版本。在终端运行下面的命令安装插件，然后在 Orca 侧边栏打开 pstack setup，把技能同步到 Codex、Antigravity 或 Claude Code。',
       'You need Orca 1.4.248 or later and Node.js 22 or later. Run this command in a terminal to install the plugin, then open pstack setup in the Orca sidebar and sync the skills to Codex, Antigravity, or Claude Code.',
     ],
+    originTitle: ['pstack 为什么这样设计：四个取舍', 'Why pstack works this way: four tradeoffs'],
+    originLead: ['以下内容依据上游指南、本仓研究报告和 ADR 转述，不是作者原话。', 'Paraphrased from the upstream guide, this repo\'s research report, and its ADR. These are not the author\'s own words.'],
+    originSources: ['依据', 'Sources'],
     gateTitle: ['开跑前自检：4 项都满足再放手过夜', 'Pre-run checklist: four checks before you step away'],
     gateSub: [
       '这 4 项是你在本机开跑前的自检清单，缺任何一项就留在 L1 或 L2 盯着跑。它不能代替上游第 7 章的信任前提：每个阶段都能证明自己的结果，不达标就叫停；你也读过几份运行记录，并把反复出现的失误固化成工具、技能或检查。',
@@ -383,14 +445,15 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     ],
     gateReady: ['4 / 4 已就绪', '4 / 4 ready'],
     ladderTitle: ['四阶路径：今天跑哪一步，何时放手', 'Four stages: what to run today, when to let go'],
-    pitfallTitle: ['挂机常见失误与正确契约对照', 'Common overnight mistakes and the contract that fixes them'],
+    pitfallTitle: ['先避开这个写法：时长不是完成条件', 'Avoid this one first: a duration is not a finish condition'],
     wfTitle: ['六大高频场景', 'Six core workflows'],
     wfLead: {
       offline: ['按手头的任务找到对应场景，复制提示词，粘贴到你的 Agent 命令行。', 'Find the workflow that matches your task, copy the prompt, and paste it into your agent CLI.'],
       hosted: ['按手头的任务找到对应场景，复制提示词，或直接填入选中的终端。', 'Find the workflow that matches your task, then copy the prompt or fill it into the selected terminal.'],
     },
     diagTitle: ['三张核心流程图', 'Three core flowcharts'],
-    diagLead: ['对应上游第 2、4、7 章的三个执行流程。窄屏可以左右滑动查看。', 'The three execution flows from upstream chapters 2, 4, and 7. Scroll sideways on narrow screens.'],
+    diagLead: ['对应上游第 2、4、7 章的三个执行流程，每张图先给一句结论。', 'The three execution flows from upstream chapters 2, 4, and 7, each with its logic in one line.'],
+    swipe: ['左右滑动查看全图', 'Swipe sideways to see the whole chart'],
     diagSteps: ['文字版步骤', 'Steps as text'],
     promptTitle: ['提示词工作台', 'Prompt workbench'],
     promptLead: {
@@ -408,11 +471,18 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     catLead: ['从上游 README 解析得到，说明保留英文原文。', 'Parsed from the upstream README.'],
     catalogTabs: ['索引分类', 'Catalog categories'],
     catalogSearch: ['过滤名称或说明', 'Filter by name or description'],
+    catalogNone: ['没有匹配的条目，换个关键词试试。', 'No matching entries. Try another keyword.'],
+    catalogElsewhere: ['当前分类 0 条，其他分类有匹配：', 'Nothing in this category, but there are matches elsewhere:'],
     catalogCount: ['条', 'entries'],
     catalogCountOne: ['条', 'entry'],
     chapTitle: ['上游指南原文：总览与 10 个章节', 'Upstream guide: overview and 10 chapters'],
-    chapLead: ['正文保留上游英文原文，随上游版本同步更新。', 'The original upstream text, updated with each upstream sync.'],
+    chapLead: ['每章先看导读，再读英文原文。导读由本仓编写，原文随上游版本同步更新。', 'Each chapter opens with a short guide written for this repo, followed by the original upstream text, which updates with each upstream sync.'],
     chapterTabs: ['章节', 'Chapters'],
+    guideTitle: ['15 秒导读', 'The chapter in 15 seconds'],
+    guideProblem: ['本章在解决什么问题', 'The problem'],
+    guideWhy: ['核心推理与案例', 'The reasoning'],
+    guidePractice: ['关键实践', 'What to do'],
+    sceneLabel: ['场景', 'Workflow'],
     scrollable: ['可横向滚动', 'scrolls sideways'],
     copy: ['复制', 'Copy'],
     copied: ['已复制到剪贴板', 'Copied to clipboard'],
@@ -452,7 +522,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     { id: 'g1', title: ['你亲手做过，或盯着跑过一次', 'You did or watched the task once'], desc: ['先在 L1 盯着跑完一两个真实任务，清楚合格的交付长什么样。', 'Finish one or two real tasks in L1 first, so you know what a good result looks like.'] },
     { id: 'g2', title: ['仓库里有真实的验证技能', 'The repo has a real verification skill'], desc: ['运行过 /create-verification-skill，Agent 能启动并验收真实程序，不止于编译通过。', 'You ran /create-verification-skill, so agents check the running app and not only that it compiles.'] },
     { id: 'g3', title: ['过夜契约写全 4 个要素', 'The overnight contract has all four parts'], desc: ['独立 worktree、可判定通过与否的完成条件、提交授权、卡住时的退出条件。', 'A fresh worktree, a pass/fail finish condition, permission to commit, and a way out when stuck.'] },
-    { id: 'g4', title: ['约定决策日志和晨间审计', 'A decision log and a morning audit are set'], desc: ['提示词里写明 keep a decision log，第二天运行 /show-me-your-work，先看报告结尾的 Attention 部分。', 'The prompt says keep a decision log. In the morning, run /show-me-your-work and start with the Attention section at the end of the report.'] },
+    { id: 'g4', title: ['约定决策日志和晨间审计', 'A decision log and a morning audit are set'], desc: ['提示词里写明 keep a decision log，第二天运行 /show-me-your-work，先看报告结尾的 Attention 部分。', 'The prompt says keep a decision log. In the morning, run /show-me-your-work and read its Attention section first.'] },
   ]
 
   const STAGES = [
@@ -489,6 +559,100 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     },
   ]
 
+  const RESEARCH = ['本仓历史研究报告（1d2f1b3）', 'Research report in this repo\'s history (1d2f1b3)']
+  const ORIGINS = [
+    {
+      title: ['为什么先验证再放权，而不是一步到位全自动', 'Why verification comes before autonomy'],
+      body: [
+        '验证通常是最慢的一步，因为它在等人。跳过验证去多开 Agent，只会多出一堆没人检查的工作。据研究报告整理，Lauren Tan 在访谈里回忆，优化 Cursor 的 Agents 窗口时，火焰图和堆快照都要她本人查看，再转告模型。把操作产品和读取结果的能力交给 Agent 之后，她才有条件同时委派更多工作。所以顺序是先盯着一个 Agent，拿到可重跑的证据，再让它独立完成，最后才考虑并行和过夜。',
+        'Verification is usually the slowest step because it waits on a human. Skip it, and more agents only produce more unchecked work. The research report recounts an interview where Lauren Tan recalls tuning Cursor\'s Agents window: she had to read the flame graphs and heap snapshots herself and relay what she saw to the model. Delegating more became possible once agents could drive the product and read the results. So watch one agent first, get evidence you can rerun, let it work alone, and only then consider parallel and overnight runs.',
+      ],
+      sources: [{ chapter: '06-verify-and-ship' }, { chapter: '07-overnight' }, { note: RESEARCH, detail: ['C01、信任怎样逐步扩大', 'C01 and the trust section'] }],
+    },
+    {
+      title: ['为什么分成读、设、做、清、验，还要换人审', 'Why read, design, build, clean, and verify are separate, with a different reviewer'],
+      body: [
+        '每一段拦下不同的错误。误读在复述时纠正，只花一条消息。只试一次设计，会锁定模型最先想到的形状。写注释的 Agent 会替自己的注释辩护，写代码的 Agent 只会检查自己本来想做的事。因此清理注释、合并前验收都交给没有写过这份改动的 Agent。',
+        'Each stage catches a different mistake. A misreading costs one message to fix while it is still a restatement. A single design attempt locks in the first shape the model thought of. An author defends its own comments and checks only what it meant to build. So comment cleanup and the verdict before a merge both go to an agent that did not write the change.',
+      ],
+      sources: [{ chapter: '02-poteto-mode' }, { chapter: '04-design' }, { chapter: '05-build-and-clean' }, { note: ['上游 shipping.md', 'Upstream shipping.md'] }],
+    },
+    {
+      title: ['为什么用 /correct 固化教训，而不是继续加提示词', 'Why /correct changes the repo instead of adding more prompt text'],
+      body: [
+        '在对话里纠正，只能帮到这一次运行。文档里的规则被跳过时，也没有任何检查会失败。所以 /correct 先考虑让错误不可能发生的架构或数据结构，再考虑类型、lint 和 CI 检查，然后是测试，最后才写成规则。上游 PR #89 做过小样本试验，每轮 3 个候选。要求独立评审的措辞从建议改为强制，再到点名评审模型，实际执行依次是 1/3、2/3、1/3。措辞更强硬，没有稳定提高执行率。',
+        'A correction in chat helps one run, and nothing fails when an agent skips a written rule. So /correct first tries architecture or a data structure that makes the mistake impossible, then types, lint, and CI checks, then a test, and a written rule last. Upstream PR #89 ran a small trial with 3 candidates per round. The wording that asked for an independent review went from a suggestion, to mandatory, to naming the reviewer model. The review actually ran 1/3, 2/3, and 1/3 of the time. Stronger wording did not reliably raise compliance.',
+      ],
+      sources: [{ chapter: '09-make-it-yours' }, { note: RESEARCH, detail: ['C07、PR #89', 'C07 and PR #89'] }],
+    },
+    {
+      title: ['为什么 Orca 版用原生 CLI 派工，替代 Cursor 私有工具', 'Why the Orca version dispatches CLIs instead of Cursor\'s own tools'],
+      body: [
+        '官方 pstack 在 Cursor 里用 Task 派出子代理，并为角色选择模型。pstack-orca 改用 orca orchestration worker-start，选择由哪个 Agent CLI 执行。模型和推理强度默认沿用你在 Orca 的 Settings > Agents 里的设置，不用再配一遍。角色职责写进任务书，换一个 CLI，分工也不变。其余工作流以官方 pstack 为准。',
+        'Official pstack starts subagents with Cursor\'s Task tool and picks a model for each role. pstack-orca uses orca orchestration worker-start and picks which agent CLI does the work. Model and reasoning effort default to what you set in Orca under Settings > Agents, so there is nothing to configure twice. The role travels in the task brief, so switching CLIs does not change who does what. Everything else follows official pstack.',
+      ],
+      sources: [{ note: ['ADR-0001', 'ADR-0001'] }, { note: ['adapter/orca.md', 'adapter/orca.md'] }],
+    },
+  ]
+
+  const CHAPTER_GUIDES = {
+    '00': {
+      problem: ['你不用替 Agent 写步骤。说清目标和怎样算完成，匹配 playbook、调用技能和出示证据都由 /poteto-mode 负责。', 'You do not have to script the agent. State the goal and how you will know it is done, and /poteto-mode picks the playbook, runs the skills, and shows the evidence.'],
+      why: ['全书按一次改动的顺序编排：先理解代码，再设计、构建与清理、验证交付，然后才谈过夜。开篇的例子是重试后导出写出重复行。一句 repro first 加一个可检查的结果，就足以匹配到 Bug fix playbook。', 'The chapters follow the life of a change: understand, design, build and clean, verify and ship, and only then run overnight. The opening example is an export that writes duplicate rows after a retry. "repro first" plus a checkable outcome is enough to match the Bug fix playbook.'],
+      practice: ['第一次按顺序读，之后每章都能单独查。拿不准用哪个技能，就输入 /poteto-help 加上问题。它只回答并给出提示词，不会替你启动任务。', 'Read in order the first time, then use each page on its own. When unsure which skill fits, type /poteto-help with your question. It answers and hands you a prompt without starting the work.'],
+    },
+    '01': {
+      problem: ['装好插件、确定各角色用什么模型，并让 Agent 有办法自己验收。', 'Install the plugin, settle which models each role uses, and give agents a way to check their own work.'],
+      why: ['能自查的 Agent 会一直做到检查通过，不能自查的会把每个结果都交回给你。原文因此认为，整本指南里验证技能的回报最大。子代理和评审小组会多花 token，这是严谨的代价。', 'An agent that can check its own work keeps going until the check passes. One that cannot hands every result back to you. That is why the chapter says the verification skill pays off the most. Subagents and review panels cost extra tokens, which is the price of the rigor.'],
+      practice: ['原文的安装命令面向 Cursor 和 Claude Code。Orca 用户在 pstack setup 面板同步技能，模型默认沿用 Settings > Agents。新手应接受生成验证技能，再用一个真实的小任务试跑。明显的小改动不必用 /poteto-mode。', 'The install commands in this chapter are for Cursor and Claude Code. In Orca, sync from the pstack setup panel, and models default to Settings > Agents. If you are new, accept the verification skill, then try one small real task. An obvious edit does not need /poteto-mode.'],
+    },
+    '02': {
+      problem: ['用一两句话把任务交出去，不写规格书，也不替 Agent 排技能顺序。', 'Hand over a task in a sentence or two, without writing a spec or sequencing skills by hand.'],
+      why: ['有用的提示词最多包含五样：目标、完成条件、想看的证据、已知线索和真实约束。做法留给 Agent 决定。你对原因的猜测也先别说，否则它只会搜你指的地方。先让它复述问题，误读只花一条消息就能纠正。', 'A useful prompt carries up to five things: the goal, the done check, the proof you want, what you already know, and the real constraints. Leave out the how. Hold back your theory of the cause at first, because it narrows the search. A misreading caught in a restatement costs one message.'],
+      practice: ['参照原文的 CSV 导出例子，一条提示词写齐五样。换任务时说 new task，只想调查时说 don\'t change any code yet。本地并行时，每个任务用独立 worktree。', 'Copy the CSV export example, which has all five parts in one prompt. Say "new task" when you change subjects and "don\'t change any code yet" when you only want findings. Give each local parallel task its own worktree.'],
+    },
+    '03': {
+      problem: ['Agent 出错通常有两种原因：误解你的意思，或者缺少上下文。本章解决第二种。', 'Agents usually fail because they misread you or because they lack context. This chapter handles the second.'],
+      why: ['没有梳理清楚就动手，往往会在第一个看似合理的位置修掉症状。/how 从代码解释现状，/why 从提交和 PR 讨论里找原因，记录里没有答案就直说。Agent 必须解释自己的工作时，就得读代码并拿出证据。', 'An agent that edits without a traced model tends to fix the symptom at the first plausible spot. /how explains what the code does now. /why answers from commits and PR discussions, and says so when the record has no answer. Having to explain makes the agent read the code and back its claims.'],
+      practice: ['原因不明时先要结论，不要修复，并追问用了哪些数据。怀疑历史原因时，先 /why 再 /how。接着做旧任务先用 /recall，接手别人的分支用 Session pickup。', 'When the cause is unclear, ask for findings instead of a fix, and ask what data was used. If history may explain the mess, run /why before /how. Start old topics with /recall, and take over a branch with Session pickup.'],
+    },
+    '04': {
+      problem: ['两种常见的设计失误：直接采用 Agent 的第一版设计，以及反复打磨一份没有代码检验过的计划。', 'Two common design mistakes: taking the agent\'s first design, and polishing a plan that no code has tested.'],
+      why: ['/architect 先画两种不同的形状，选状态归属唯一、调用者需要了解最少的那种。/arena 让多个候选做同一份任务，由其他厂商的模型评分，再把落选方案的优点嫁接进来。/interrogate 只保留重跑后确实失败的发现。', '/architect sketches two different shapes and picks the one where state has one owner and callers need to know least. /arena has several candidates attempt one brief, a model from another vendor scores them, and the winner takes the best ideas from the rest. /interrogate keeps only findings that fail again on a rerun.'],
+      practice: ['多数改动用不上这些。跑一下就有答案的问题，做原型。给别人用的 API，先写教程再实现。设计定下来之后才写计划，迁移计划要写明 bugs included，保证新旧输出可以对照。', 'Most changes need none of this. Prototype any question a run can answer. For an API others will use, write the tutorial first. Write the plan after the design settles, and say "bugs included" for a migration so old and new output stay comparable.'],
+    },
+    '05': {
+      problem: ['每类构建任务该告诉 Agent 什么，以及怎样让 diff 便于评审。', 'What to tell the agent for each kind of build task, and how to keep the diff reviewable.'],
+      why: ['几套 playbook 遵循同一条纪律：你说观察到的现象，playbook 负责索要证据。修 bug 先复现，做功能先定数据结构，重构先固定行为，调性能先采样。清理注释要交给没写过它的审查者，因为作者会替自己的注释辩护。', 'The build playbooks share one discipline: you say what you observed, and the playbook demands the evidence. Reproduce before fixing, name the data shape before implementing, pin behavior before restructuring, profile before optimizing. Comments go to a reviewer who did not write them, because an author defends its own.'],
+      practice: ['性能问题写测得的数字，不写感觉。只有便宜的本地测试路径时才用 /tdd。提交前用 /deslop 清代码，用 /unslop 清文案，评审前用 /no-comments 清注释。', 'State a measured number for performance work, not an impression. Use /tdd when a cheap local test path exists. Clean code with /deslop before you commit, prose with /unslop, and comments with /no-comments before review.'],
+    },
+    '06': {
+      problem: ['编译通过不算证据。怎样让 Agent 对着真实程序验收，再一路推进到合并。', '"It compiles" is not evidence. How to have agents check the real app and then carry a PR to merged.'],
+      why: ['验证最慢，是因为它通常在等人。让 Agent 能自己验收，你就不再是瓶颈。没见过它失败的检查，什么也证明不了，所以形式验证要先在改坏的代码上报错。Shipping 里，评判改动的 Agent 从来不是写改动的那个。', 'Verification is slow because it usually waits on a human. Make the agent able to do it, and you stop being the bottleneck. A check you have never seen fail proves nothing, so a formal check must first catch a broken variant. In Shipping, the agent that judges a change is never the one that wrote it.'],
+      practice: ['在第一条提示词里写完成条件，并索要能打开查看的产物。用 /create-verification-skill 生成验证技能，提交到仓库。性能数字先过 /benchmark-checklist。Babysit 到可合并为止，合并由你另行决定。', 'Put the finish condition in the first prompt and ask for proof you can open. Generate a skill with /create-verification-skill and commit it. Run numbers through /benchmark-checklist. Babysit stops at merge-ready, because merging is a separate decision.'],
+    },
+    '07': {
+      problem: ['满足什么条件，才能放心让 Agent 独自跑一整夜。', 'What has to be true before you leave an agent running all night.'],
+      why: ['你不信任的循环，只会更快地产出未经检验的工作。放手之前要满足四点：你见过合格的结果，Agent 有你会用的工具，每一阶段都能证明结果并叫停，你也读过几份记录并修掉了反复出现的失误。每轮只做一处改动、一次检查、一行日志。', 'A loop you don\'t trust only produces unchecked work faster. Four things must hold first: you know what good looks like, the agent has the tools you would use, every stage proves its work and can stop the line, and you have read transcripts and fixed the repeated failures. Each round is one change, one check, one log row.'],
+      practice: ['过夜契约写明目标、可判定的完成条件、独立 worktree、提交授权和卡住时的退路。早上运行 /show-me-your-work，先看 Attention。想自己合并就选 Autopilot-stack。时长不是完成条件。', 'Write the goal, a pass/fail finish condition, a fresh worktree, permission to commit, and a way out when stuck. In the morning run /show-me-your-work and read Attention first. Pick Autopilot-stack to do the merging yourself. A duration is not a finish condition.'],
+    },
+    '08': {
+      problem: ['Agent 做到一半跑偏时，怎样用一句话把它拉回来。', 'How to redirect an agent mid-task with one phrase.'],
+      why: ['每个原则名都对应一条 Agent 能读到的完整规则，所以报一个名字，比写一段说明更准。Agent 还要在回复里说明这条规则改变了哪个决定。说不出来，就只是提了名字，没有真正应用。', 'Each name points at a complete rule the agent can read, so one phrase is more precise than a paragraph of instructions. The agent also has to say which decision the rule changed. A citation with no decision behind it means the rule was named, not applied.'],
+      practice: ['又要叠一层适配器时，说 subtract before you add。构建通过就报成功时，说 prove it works。两路并行要写同一分支时，说 separate before serializing shared state。24 条不用背，遇到问题再回来查。', 'About to stack another adapter? Say "subtract before you add". Claiming success from a green build? "prove it works". Two attempts writing one branch? "separate before serializing shared state". Don\'t memorize all 24. Come back when a name would have helped.'],
+    },
+    '09': {
+      problem: ['怎样把作者的个人风格换成你自己的，并让 Agent 不再重复同一个错误。', 'How to swap the author\'s style for your own and stop agents from repeating a mistake.'],
+      why: ['修复办法按约束力排序：架构或数据结构，类型、lint 或 CI，测试，最后才是文档规则，因为规则被跳过时没有检查会失败。改技能要盲测，因为 Agent 知道自己在被评测，表现就会不同。', 'Fixes rank by how well they hold: architecture or data structure, then types, lint, or CI, then a test, and a written rule last, because nothing fails when an agent skips it. Skill changes get a blind test, because an agent that knows it is being evaluated behaves differently.'],
+      practice: ['从少量技能开始，同一个失误出现两次再加技能或检查。/reflect 从一次会话提炼教训，经你批准才改技能。/correct 修改仓库，挡住一类错误。技能改动单独提 PR，不要混进功能开发。', 'Start small, and add a skill or check when the same failure shows up twice. /reflect improves skills from one session and waits for your approval. /correct changes the repo so a class of mistake cannot return. Ship a skill edit in its own PR, not inside feature work.'],
+    },
+    10: {
+      problem: ['可以直接复制的提示词，以及大家都会犯一次的错。', 'Prompts to copy, and the mistakes everyone makes once.'],
+      why: ['这些配方写得随意，但限定语都有实际作用。if it repros on main 让 Agent 在缺陷已消失时提前结束，don\'t change anything yet 保证只读，if there\'s a cheap test path 避免为了测试硬造脆弱的 mock。', 'The recipes are informal, but the qualifiers do real work. "if it repros on main" lets a run stop early when the bug is gone, "don\'t change anything yet" keeps it read-only, and "if there\'s a cheap test path" avoids forcing a test through brittle mocks.'],
+      practice: ['复制后换成自己的路径和完成条件。跑偏时用一句话纠正。最后对照踩坑清单，重点看三条：列举技能、完成条件含糊、还不信任就开始循环。', 'Swap in your own paths and finish conditions. Correct a drifting run with one line. Then check the pitfalls, starting with enumerating skills, a vague finish condition, and looping before you trust the loop.'],
+    },
+  }
+
   const PITFALL_HEAD = [['容易失败的写法', 'Fails overnight'], ['正确契约', 'Working contract'], ['在 Orca 里怎么做', 'In Orca']]
   const PITFALLS = [
     [['帮我优化 4 小时性能', 'Work on perf for 4 hours'], ['done means p95 < 120ms 且单测全绿，每轮记入 decisions.tsv', 'done means p95 < 120ms and all tests pass, log each round in decisions.tsv'], ['时长不是验收条件，必须给出能判定通过与否的命令。', 'A duration is not a check. Give a command that passes or fails.']],
@@ -499,19 +663,19 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   ]
 
   const SCENES = [
-    { icon: 'route', stage: 'L1', chapter: '02-poteto-mode', title: ['一句目标，自动选择 playbook', 'One goal picks the playbook'], when: ['日常开发的默认入口。只说目标、验收标准和硬约束，/poteto-mode 会从 22 套 playbook 里选出对应的一套。', 'The default entry for daily work. State the goal, the check, and the constraints, and /poteto-mode picks one of 22 playbooks.'], chips: ['/poteto-mode', 'Bug fix', 'Feature', 'Refactoring'], prompt: '/poteto-mode add a --json flag to this command. text output stays byte-identical. verify both.' },
-    { icon: 'search', stage: 'L1', chapter: '03-understand', title: ['改动前先查清机制和历史', 'Trace the mechanics and history first'], when: ['接手陌生代码、需求模糊或担心历史约束时，先只读调查，再动手。', 'For unfamiliar code, vague requests, or hidden constraints, investigate read-only before you edit.'], chips: ['/how', '/why', '/teach', '/in-your-own-words', '/blast-radius'], prompt: '/how do we cancel runs? do we have an n+1 when looking up runs? read-only first.' },
-    { icon: 'scale', stage: 'L2', chapter: '04-design', title: ['跨边界设计、多模型竞争与对抗评审', 'Design, bakeoffs, and adversarial review'], when: ['架构定错的返工成本很高时，先定边界，再让多个候选竞争，并由其他厂商的模型裁判或挑错。', 'When a wrong design is expensive to undo, settle the boundary, compare candidates, and have another vendor\'s model judge or attack them.'], chips: ['/architect', '/arena', '/swarm', '/interrogate'], prompt: '/interrogate review this branch. keep only findings proven by running code.' },
-    { icon: 'shield', stage: 'L0 / L2', chapter: '06-verify-and-ship', title: ['真实验证与合并交付', 'Real verification and shipping'], when: ['为项目建立验证技能，用真实程序证明行为，再把 PR 交给 babysit 和 shipping。', 'Build a verification skill for the project, prove behavior against the real app, then hand PRs to babysit and shipping.'], chips: ['/create-verification-skill', '/create-formal-verification-skill', 'babysit', 'land the stack'], prompt: '/poteto-mode babysit this pr. get it green.' },
-    { icon: 'moon', stage: 'L3', chapter: '07-overnight', title: ['过夜循环与多 PR 队列', 'Overnight loops and PR queues'], when: ['4 项开跑前自检都通过，也已按第 7 章积累起信任，再离开电脑。Agent 在独立 worktree 里按契约推进，并记录 decisions.tsv。', 'Step away once the four pre-run checks pass and you have earned the trust chapter 7 describes. The agent works in its own worktree under the contract and records decisions.tsv.'], chips: ['im going to bed', 'autopilot-stack', 'autopilot-full', '/show-me-your-work', '/ketchup', 'pause safely'], prompt: '/poteto-mode autopilot these changes, but don\'t merge. i\'ll review and land in the morning.' },
-    { icon: 'loop', stage: 'L1 - L3', chapter: '10-recipes-and-pitfalls', title: ['常用配方、清理与持续改进', 'Recipes, cleanup, and improvement'], when: ['送审前清理多余注释和生硬文案，任务结束后把踩过的坑固化成技能、类型或 CI 检查。', 'Strip needless comments and stiff prose before review, then turn repeated mistakes into skills, types, or CI checks.'], chips: ['/tdd', '/no-comments', '/unslop', '/reflect', '/correct', '/automate-me'], prompt: '/correct mine recent commits and review feedback for recurring mistakes and encode guardrails.' },
+    { name: ['路由', 'Router'], stage: 'L1', chapter: '02-poteto-mode', title: ['一句目标，自动选择 playbook', 'One goal picks the playbook'], when: ['日常开发的默认入口。只说目标、验收标准和硬约束，/poteto-mode 会从 22 套 playbook 里选出对应的一套。', 'The default entry for daily work. State the goal, the check, and the constraints, and /poteto-mode picks one of 22 playbooks.'], chips: ['/poteto-mode', 'Bug fix', 'Feature', 'Refactoring'], prompt: '/poteto-mode add a --json flag to this command. text output stays byte-identical. verify both.' },
+    { name: ['理解', 'Understand'], stage: 'L1', chapter: '03-understand', title: ['改动前先查清机制和历史', 'Trace the mechanics and history first'], when: ['接手陌生代码、需求模糊或担心历史约束时，先只读调查，再动手。', 'For unfamiliar code, vague requests, or hidden constraints, investigate read-only before you edit.'], chips: ['/how', '/why', '/teach', '/in-your-own-words', '/blast-radius'], prompt: '/how do we cancel runs? do we have an n+1 when looking up runs? read-only first.' },
+    { name: ['设计', 'Design'], stage: 'L2', chapter: '04-design', title: ['跨边界设计、多模型竞争与对抗评审', 'Design, bakeoffs, and adversarial review'], when: ['架构定错的返工成本很高时，先定边界，再让多个候选竞争，并由其他厂商的模型裁判或挑错。', 'When a wrong design is expensive to undo, settle the boundary, compare candidates, and have another vendor\'s model judge or attack them.'], chips: ['/architect', '/arena', '/swarm', '/interrogate'], prompt: '/interrogate review this branch. keep only findings proven by running code.' },
+    { name: ['验证', 'Verify'], stage: 'L0 / L2', chapter: '06-verify-and-ship', title: ['真实验证与合并交付', 'Real verification and shipping'], when: ['为项目建立验证技能，用真实程序证明行为，再把 PR 交给 babysit 和 shipping。', 'Build a verification skill for the project, prove behavior against the real app, then hand PRs to babysit and shipping.'], chips: ['/create-verification-skill', '/create-formal-verification-skill', 'babysit', 'land the stack'], prompt: '/poteto-mode babysit this pr. get it green.' },
+    { name: ['过夜', 'Overnight'], stage: 'L3', chapter: '07-overnight', title: ['过夜循环与多 PR 队列', 'Overnight loops and PR queues'], when: ['4 项开跑前自检都通过，也已按第 7 章积累起信任，再离开电脑。Agent 在独立 worktree 里按契约推进，并记录 decisions.tsv。', 'Step away once the four pre-run checks pass and you have earned the trust chapter 7 describes. The agent works in its own worktree under the contract and records decisions.tsv.'], chips: ['im going to bed', 'autopilot-stack', 'autopilot-full', '/show-me-your-work', '/ketchup', 'pause safely'], prompt: '/poteto-mode autopilot these changes, but don\'t merge. i\'ll review and land in the morning.' },
+    { name: ['复盘与配方', 'Recipes'], stage: 'L1 - L3', chapter: '10-recipes-and-pitfalls', title: ['常用配方、清理与持续改进', 'Recipes, cleanup, and improvement'], when: ['送审前清理多余注释和生硬文案，任务结束后把踩过的坑固化成技能、类型或 CI 检查。', 'Strip needless comments and stiff prose before review, then turn repeated mistakes into skills, types, or CI checks.'], chips: ['/tdd', '/no-comments', '/unslop', '/reflect', '/correct', '/automate-me'], prompt: '/correct mine recent commits and review feedback for recurring mistakes and encode guardrails.' },
   ]
 
   const DIAGRAMS = [
     {
       id: 'router', width: 860, height: 312,
       title: ['/poteto-mode 如何选择 playbook', 'How /poteto-mode picks a playbook'],
-      desc: ['第 2 章。先读原则索引，再匹配一套 playbook，所有路线都以真实验证收尾。图中是常见路线。', 'Chapter 2. It reads the Principles index, matches one playbook, and every route ends in real verification. These are the common routes.'],
+      chapter: 2, desc: ['任务的性质决定走哪条路线。不管走哪条，都先读原则索引，最后用真实产物验证。', 'The kind of task decides the route. Every route starts from the Principles index and ends by verifying the real artifact.'],
       boxes: [
         [300, 10, 260, 36, 'accent', ['你的提示词（/poteto-mode）', 'Your prompt (/poteto-mode)']],
         [280, 72, 300, 36, '', ['读原则索引，匹配 playbook', 'Read principles, match a playbook']],
@@ -535,7 +699,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     {
       id: 'arena', width: 860, height: 208,
       title: ['/arena 多候选竞争与跨厂商裁判', '/arena candidates and the cross-vendor judge'],
-      desc: ['第 4 章。同一份任务交给多个候选，由其他厂商的模型裁判，选出基线后嫁接其他方案的优点。', 'Chapter 4. Several candidates get one brief, a model from another vendor judges them, and the winner takes the best parts of the rest.'],
+      chapter: 4, desc: ['同一份任务做多版，由其他厂商的模型评分，选一版当基线，嫁接其余版本的优点，再实际运行验证。', 'Build several versions of one brief, have another vendor\'s model score them, graft the best parts onto the winner, then run it to verify.'],
       boxes: [
         [10, 80, 112, 48, 'accent', ['同一份任务', 'One brief']],
         [176, 14, 156, 44, '', ['候选 1（CLI A）', 'Candidate 1 (CLI A)']],
@@ -557,7 +721,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     {
       id: 'overnight', width: 860, height: 212,
       title: ['过夜自治循环', 'The overnight loop'],
-      desc: ['第 7 章。每轮只做一个有依据的最小改动并立即实测，有进展就提交，没有就丢弃，每轮记一行决策日志。', 'Chapter 7. Each round makes one small justified change and tests it at once. Progress is committed, the rest is discarded, and every round logs one row.'],
+      chapter: 7, desc: ['每轮只做一处最小改动并立即实测，有进展就提交，没有就丢弃，都记一行日志，直到满足完成条件。', 'Each round makes one small change and tests it. Commit progress, discard the rest, log a row either way, and repeat until the finish condition passes.'],
       boxes: [
         [10, 52, 150, 52, 'accent', ['1. 检查完成条件', '1. Check the finish'], ['通过与否可判定', 'Pass or fail']],
         [190, 52, 160, 52, '', ['2. 最小改动', '2. Smallest change'], ['独立 worktree', 'Isolated worktree']],
@@ -794,7 +958,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     if (offline) return
     const pill = {
       connecting: `<span class="pill">${icon('loop')}${esc(t('hostConnecting'))}</span>`,
-      ready: `<span class="pill ok">${icon('check')}${esc(t('hostReady'))}${workspace ? ` · ${esc(workspace)}` : ''}</span>`,
+      ready: `<span class="pill ok" title="${esc([t('hostReady'), workspace].filter(Boolean).join(' · '))}">${icon('check')}${workspace ? `<span class="host-label">${esc(t('hostReady'))} · </span>${esc(workspace)}` : esc(t('hostReady'))}</span>`,
       error: `<span class="pill danger">${icon('cross')}${esc(t('hostError'))}</span>`,
     }[status]
     const label = ({ kind, name }) => `${t(kind === 'agent' ? 'newAgent' : kind)}: ${name}`
@@ -808,7 +972,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     const body = current
       ? `<select id="targetSelect" aria-label="${esc(t('target'))}" title="${esc(label(current))}"${status === 'connecting' ? ' disabled' : ''}>${options}</select>`
       : `<p>${esc(note)}</p>`
-    setHtml(byId('hostBar'), `<div class="host-bar"><span role="status">${pill}</span>${body}<button type="button" class="btn" id="refreshTargetsBtn">${icon('loop')}${esc(t(status === 'error' ? 'retry' : 'refresh'))}</button></div>`)
+    const refresh = esc(t(status === 'error' ? 'retry' : 'refresh'))
+    setHtml(byId('hostBar'), `<div class="host-bar${current ? ' has-target' : ''}"><span role="status">${pill}</span>${body}<button type="button" class="btn" id="refreshTargetsBtn" aria-label="${refresh}" title="${refresh}">${icon('loop')}<span${status === 'error' ? '' : ' class="wide-only"'}>${refresh}</span></button></div>`)
   }
 
   function renderHostParts() {
@@ -830,7 +995,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     byId('langBtn').textContent = t('switchLang')
     byId('langBtn').setAttribute('aria-label', t('switchLangLabel'))
     byId('langBtn').setAttribute('lang', HTML_LANG[lang === 'zh' ? 'en' : 'zh'])
-    byId('pitfallTable').setAttribute('aria-label', `${t('pitfallTitle')} (${t('scrollable')})`)
     for (const id of ['promptSearch', 'catalogSearch']) {
       byId(id).setAttribute('placeholder', t(id))
       byId(id).setAttribute('aria-label', t(id))
@@ -858,10 +1022,27 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     byId('gateStatus').innerHTML = ready ? `${icon('check')}${esc(t('gateReady'))}` : `${done} / ${GATES.length}`
   }
 
+  const chapterLabel = (number) => pick([`上游第 ${number} 章`, `Chapter ${number}`])
+
+  function originSource({ chapter, note, detail }) {
+    if (!chapter) return esc(detail ? `${pick(note)} ${pick(detail)}` : pick(note))
+    return `<a href="#chapters" data-open-chapter="${chapter}">${esc(chapterLabel(parseInt(chapter, 10)))}</a>`
+  }
+
+  function pitfallTable(rows) {
+    const tones = ['bad', 'good', '']
+    return `<table class="pitfall-table" role="table">
+      <thead role="rowgroup"><tr role="row">${PITFALL_HEAD.map((cell) => `<th scope="col" role="columnheader">${esc(pick(cell))}</th>`).join('')}</tr></thead>
+      <tbody role="rowgroup">${rows.map((row) => `<tr role="row">${row.map((cell, i) => `<td role="cell" class="${tones[i]}" data-label="${esc(pick(PITFALL_HEAD[i]))}">${esc(pick(cell))}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>`
+  }
+
   function renderAutonomy() {
     if (offline) {
-      byId('installHelp').innerHTML = `<details style="margin:0 0 14px"><summary>${icon('chev')}<span>${esc(t('installTitle'))}</span></summary><div class="details-body"><p>${esc(t('installBody'))}</p>${snippet('install', 'orca plugin install parkth1026/pstack-orca')}</div></details>`
+      byId('installHelp').innerHTML = `<details><summary>${icon('chev')}<span>${esc(t('installTitle'))}</span></summary><div class="details-body"><p>${esc(t('installBody'))}</p>${snippet('install', 'orca plugin install parkth1026/pstack-orca')}</div></details>`
     }
+    byId('origins').innerHTML = `<summary>${icon('chev')}<span>${esc(t('originTitle'))}</span></summary>
+      <div class="details-body"><p class="muted">${esc(t('originLead'))}</p><div class="grid">${ORIGINS.map((o) => `<div class="origin"><h3>${esc(pick(o.title))}</h3><p>${esc(pick(o.body))}</p><p class="muted">${esc(t('originSources'))} ${o.sources.map(originSource).join(' · ')}</p></div>`).join('')}</div></div>`
     byId('ladderGrid').innerHTML = STAGES.map((s, i) => `
       <article class="card stage-card${s.featured ? ' featured' : ''}">
         <div class="pills"><span class="pill${s.featured ? ' accent' : ''}">${esc(pick(s.badge))}</span></div>
@@ -869,17 +1050,19 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
         <p class="muted">${esc(pick(s.desc))}</p>
         ${snippet(`stage-${i}`, pick(s.prompt), { save: true, title: pick(s.title), when: pick(s.desc) })}
       </article>`).join('')
-    byId('pitfallTable').innerHTML = `<table>
-      <thead><tr>${PITFALL_HEAD.map((cell) => `<th scope="col">${esc(pick(cell))}</th>`).join('')}</tr></thead>
-      <tbody>${PITFALLS.map(([bad, good, note]) => `<tr><td class="bad">${esc(pick(bad))}</td><td class="good">${esc(pick(good))}</td><td>${esc(pick(note))}</td></tr>`).join('')}</tbody>
-    </table>`
+    const [first, ...rest] = PITFALLS
+    byId('pitfallFirst').innerHTML = `<h3>${esc(t('pitfallTitle'))}</h3>${pitfallTable([first])}`
+    byId('pitfallMore').textContent = pick([`另外 ${rest.length} 条常见失误与正确契约`, `${rest.length} more overnight mistakes and the contract that fixes them`])
+    byId('pitfallTable').innerHTML = pitfallTable(rest)
   }
+
+  const sceneNumber = (index) => String(index + 1).padStart(2, '0')
+  const sceneMark = (index) => `<svg class="mark" viewBox="0 0 48 48" aria-hidden="true" data-scene-mark="${sceneNumber(index)}"><use href="#scene-${sceneNumber(index)}"/><text x="24" y="44">${sceneNumber(index)}</text></svg>`
 
   function renderScenes() {
     byId('sceneGrid').innerHTML = SCENES.map((s, i) => `
       <article class="card scene-card">
-        <div class="card-head"><span class="glyph">${icon(s.icon)}</span><div><h3>${esc(pick(s.title))}</h3></div><span class="pill">${esc(s.stage)}</span></div>
-        <p class="muted">${esc(pick(s.when))}</p>
+        <div class="scene-head">${sceneMark(i)}<h3>${esc(pick(s.title))}</h3><span class="pill">${esc(s.stage)}</span><p class="muted">${esc(pick(s.when))}</p></div>
         <div class="pills">${s.chips.map((chip) => `<button type="button" class="chip" data-find-prompt="${esc(chip)}">${esc(chip)}</button>`).join('')}</div>
         ${snippet(`scene-${i}`, s.prompt, { save: true, title: pick(s.title), when: pick(s.when), chapter: s.chapter })}
       </article>`).join('')
@@ -906,7 +1089,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   function renderDiagrams() {
     byId('diagramGrid').innerHTML = DIAGRAMS.map((d) => `
       <article class="card">
-        <div><h3>${esc(pick(d.title))}</h3><p class="muted">${esc(pick(d.desc))}</p></div>
+        <div class="card-head"><div><h3>${esc(pick(d.title))}</h3></div><span class="pill">${esc(chapterLabel(d.chapter))}</span></div>
+        <p class="diagram-gist">${esc(pick(d.desc))}</p>
+        <p class="swipe-hint muted">${icon('swipe')}${esc(t('swipe'))}</p>
         ${diagramSvg(d.id, lang)}
         <details><summary>${icon('chev')}<span>${esc(t('diagSteps'))}</span></summary><div class="details-body"><ol>${d.steps.map((step) => `<li>${esc(pick(step))}</li>`).join('')}</ol></div></details>
       </article>`).join('')
@@ -920,6 +1105,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   const promptItems = () => host.state.prompts
     || DATA.builtinPrompts.map((p) => ({ id: p.id, category: p.category, stage: p.stage, skill: p.skill, ...p[lang] }))
 
+  const CATALOGS = { playbooks: 'Playbooks', skills: 'Skills', principles: 'Principles' }
+
   const TABS = {
     promptTabs: {
       panel: 'promptGrid',
@@ -930,7 +1117,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     catalogTabs: {
       panel: 'catalogList',
       active: 'playbooks',
-      items: () => [['playbooks', 'Playbooks'], ['skills', 'Skills'], ['principles', 'Principles']].map(([id, label]) => ({ id, label: `${label} (${DATA[id].length})` })),
+      items: () => Object.entries(CATALOGS).map(([id, label]) => ({ id, label: `${label} (${DATA[id].length})` })),
       render: renderCatalog,
     },
     chapterTabs: {
@@ -979,7 +1166,11 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   function renderCatalog() {
     renderTabs('catalogTabs')
     const needle = query.catalog.trim().toLowerCase()
-    const rows = DATA[TABS.catalogTabs.active].filter((row) => Object.values(row).join(' ').toLowerCase().includes(needle))
+    const matches = (id) => DATA[id].filter((row) => Object.values(row).join(' ').toLowerCase().includes(needle))
+    const rows = matches(TABS.catalogTabs.active)
+    const elsewhere = rows.length ? [] : Object.keys(CATALOGS).map((id) => ({ id, count: matches(id).length })).filter(({ count }) => count > 0)
+    const jumps = elsewhere.map(({ id, count }) => `<button type="button" class="btn" data-catalog-jump="${id}">${esc(pick([`${CATALOGS[id]} 中有 ${count} 条匹配，切换查看`, `View ${count} ${count === 1 ? 'match' : 'matches'} in ${CATALOGS[id]}`]))}</button>`).join('')
+    byId('catalogEmpty').innerHTML = rows.length ? '' : `<p>${esc(t(jumps ? 'catalogElsewhere' : 'catalogNone'))}</p>${jumps}`
     byId('catalogCount').textContent = countLabel(rows.length, 'catalogCount')
     byId('catalogList').innerHTML = rows.map((row) => `<div class="entry"><strong>${esc(row.name)}</strong>${row.group ? ` <span class="pill">${esc(row.group)}</span>` : ''}<p class="muted">${esc(row.description || row.when || row.rule)}</p></div>`).join('')
   }
@@ -1045,13 +1236,24 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     return out.join('\n')
   }
 
+  function chapterGuide(chapter) {
+    const guide = CHAPTER_GUIDES[chapter.number]
+    const scene = SCENES.findIndex((s) => s.chapter === chapter.id)
+    const [mark, name] = scene === -1 ? ['', ''] : [sceneMark(scene), `<span class="pill">${esc(`${t('sceneLabel')} ${sceneNumber(scene)} · ${pick(SCENES[scene].name)}`)}</span>`]
+    const points = [['guideProblem', guide.problem], ['guideWhy', guide.why], ['guidePractice', guide.practice]]
+    return `<aside class="chapter-guide" id="chapterGuide" lang="${HTML_LANG[lang]}" aria-label="${esc(t('guideTitle'))}">
+      <div class="guide-head">${mark}<strong>${esc(t('guideTitle'))}</strong>${name}</div>
+      <dl class="guide-points">${points.map(([key, text]) => `<div><dt>${esc(t(key))}</dt><dd>${esc(pick(text))}</dd></div>`).join('')}</dl>
+    </aside>`
+  }
+
   function renderChapter() {
     renderTabs('chapterTabs')
     const index = DATA.chapters.findIndex((c) => c.id === TABS.chapterTabs.active)
     const chapterLink = (c, body, current) => `<a href="#chapters" data-open-chapter="${esc(c.id)}"${current ? ' aria-current="page"' : ''}>${body}</a>`
     byId('chapterNav').setAttribute('aria-label', t('chapterNav'))
     setHtml(byId('chapterNav'), `<div class="nav-label">${esc(t('chapterNav'))}</div>${DATA.chapters.map((c) => chapterLink(c, `<span>${esc(c.number)}</span><span lang="en">${esc(chapterTitle(c))}</span>`, c === DATA.chapters[index])).join('')}`)
-    byId('chapterContent').innerHTML = renderMarkdown(DATA.chapters[index])
+    byId('chapterContent').innerHTML = `${chapterGuide(DATA.chapters[index])}<div class="chapter-text" id="chapterText" lang="en">${renderMarkdown(DATA.chapters[index])}</div>`
     centerRouter(byId('chapterContent'))
     renderActions(byId('chapterContent'))
     const [previous, next] = [DATA.chapters[index - 1], DATA.chapters[index + 1]]
@@ -1062,7 +1264,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   function openChapter(id, anchor) {
     selectTab('chapterTabs', id)
     routedSection = null
-    const heading = (anchor && byId(`chapter-${anchor}`)) || byId('chapterContent').querySelector('h3')
+    const heading = (anchor && byId(`chapter-${anchor}`)) || byId('chapterText').querySelector('h3')
     ;(anchor ? heading : byId('chapters')).scrollIntoView()
     heading.focus({ preventScroll: true })
   }
@@ -1158,6 +1360,13 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       selectTab('promptTabs', 'all')
       goTo('prompts')
       byId('promptSearch').focus({ preventScroll: true })
+      return
+    }
+    const jump = e.target.closest('[data-catalog-jump]')
+    if (jump) {
+      const id = jump.dataset.catalogJump
+      selectTab('catalogTabs', id)
+      byId(`catalogTabs-${id}`).focus()
       return
     }
     const tab = e.target.closest('[role="tab"]')

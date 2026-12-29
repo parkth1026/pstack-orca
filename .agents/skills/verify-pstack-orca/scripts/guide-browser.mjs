@@ -264,6 +264,99 @@ const checks = {
     }))
   },
 
+  'desktop 1280x800: the sidebar footer, first screen, scenes, and catalog show what they promise': async (t) => {
+    const { server } = await serve(t)
+    await Promise.all([FILE_URL, server.url].flatMap((url) => ['zh', 'en'].map(async (lang) => {
+      const name = `${url === FILE_URL ? 'offline' : 'hosted'} ${lang}`
+      const page = await open(`${url}#autonomy?lang=${lang}`, { width: 1280, height: 800 })
+      if (url === server.url) await ready(page)
+      const inView = (selector) => page.locator(selector).evaluateAll((els) => els.filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight }).length)
+      await page.evaluate(() => scrollTo(0, 0))
+      await settled(page)
+      assert.equal(await inView('#langBtn, #themeSeg button'), 4, `${name}: sidebar footer`)
+      assert.equal(await inView('.gate'), 4, `${name}: checks`)
+      assert.equal(await inView('.stage-card h3'), 2, `${name}: L0 and L1 titles`)
+      const nav = await page.evaluate(() => {
+        const box = document.querySelector('.side-nav')
+        const names = [...document.querySelectorAll('#chapterNav a')]
+        box.scrollTop = box.scrollHeight
+        return { count: names.length, cut: names.filter((el) => el.scrollWidth > el.clientWidth).length, lastBottom: names.at(-1).getBoundingClientRect().bottom, bottom: box.getBoundingClientRect().bottom, pageMoved: scrollY }
+      })
+      assert.deepEqual([nav.count, nav.cut, nav.pageMoved], [11, 0, 0], name)
+      assert.ok(nav.lastBottom <= nav.bottom, `${name}: the last chapter is out of reach`)
+      assert.equal(await inView('#langBtn, #themeSeg button'), 4, `${name}: sidebar footer after scrolling the chapters`)
+      await page.click('#nav-workflows')
+      const [titles, copies] = [await inView('.scene-card h3'), await inView('#sceneGrid [data-act=copy]')]
+      if (url === FILE_URL) assert.ok(titles === 6 && copies >= 4, `${name}: ${titles} scene titles, ${copies} copy buttons`)
+      await page.click('#nav-catalog')
+      assert.ok(await inView('.entry') >= 15, `${name}: ${await inView('.entry')} entries`)
+      const rows = await page.locator('#catalog .toolbar > *').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2 }))
+      assert.ok(Math.max(...rows) - Math.min(...rows) < 3, `${name}: toolbar wraps`)
+      await page.fill('#catalogSearch', '/reflect')
+      await page.click('[data-catalog-jump=skills]')
+      assert.equal(await page.inputValue('#catalogSearch'), '/reflect')
+      assert.equal(await page.locator('.entry').count(), 1)
+      await page.keyboard.press('ArrowLeft')
+      assert.equal(await page.getAttribute('#catalogTabs-playbooks', 'aria-selected'), 'true')
+      await page.context().close()
+    })))
+  },
+
+  'chapters: text keeps a 74ch measure while code and charts stay wide': async () => {
+    const page = await open(`${FILE_URL}#chapters?lang=en`, { width: 1280, height: 800 })
+    for (const tab of await page.locator('#chapterTabs [role=tab]').all()) {
+      await tab.click()
+      const { prose, headings, limit, blocks, full } = await page.evaluate(() => {
+        const root = document.getElementById('chapterText')
+        const ruler = document.createElement('p')
+        ruler.style.width = '74ch'
+        root.append(ruler)
+        const limit = ruler.getBoundingClientRect().width
+        ruler.remove()
+        const width = (el) => el.getBoundingClientRect().width
+        return {
+          limit,
+          full: width(root),
+          prose: [...root.querySelectorAll(':scope > p, :scope > ul, :scope > ol')].map(width),
+          headings: [...root.querySelectorAll('h3, h4, h5')].every((el) => getComputedStyle(el).maxWidth !== 'none'),
+          blocks: [...root.querySelectorAll('pre, .diagram')].map(width),
+        }
+      })
+      assert.ok(limit < full * 0.75 && prose.length > 0 && Math.max(...prose) <= limit + 1, `${Math.max(...prose)} > ${limit}`)
+      assert.ok(headings)
+      for (const width of blocks) assert.ok(width >= full - 1, `${width} < ${full}`)
+    }
+    await page.context().close()
+  },
+
+  'narrow: the target bar is one row, the first copy button is on screen, and mistakes stack without sideways scrolling': async (t) => {
+    const { server } = await serve(t)
+    await Promise.all([320, 375].flatMap((width) => ['zh', 'en'].map(async (lang) => {
+      const name = `${width} ${lang}`
+      const page = await open(`${server.url}#autonomy?lang=${lang}`, { width, height: 800 })
+      await ready(page)
+      await page.click('#nav-prompts')
+      const at = await page.evaluate(() => {
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON()
+        const refresh = document.getElementById('refreshTargetsBtn')
+        return { bar: box('.host-bar'), title: box('#prompts h2'), copy: box('#promptGrid [data-act=copy]'), select: box('#targetSelect'), label: refresh.getAttribute('aria-label'), text: refresh.innerText.trim(), side: refresh.getBoundingClientRect().width }
+      })
+      assert.ok(at.bar.height < 60 && at.side < 50 && at.select.width >= 110, `${name}: ${JSON.stringify(at)}`)
+      assert.deepEqual([at.label, at.text], [lang === 'zh' ? '刷新目标' : 'Refresh targets', ''], name)
+      assert.ok(at.title.top >= at.bar.bottom, `${name}: the title is covered`)
+      if (width === 375) assert.ok(at.copy.bottom <= 800, `${name}: copy ends at ${at.copy.bottom}`)
+      await page.evaluate(() => { document.getElementById('pitfalls').open = true })
+      const cells = await page.locator('.pitfall-table tbody tr').evaluateAll((rows, w) => rows.map((row) => {
+        const boxes = [...row.children].map((cell) => cell.getBoundingClientRect())
+        return boxes.length === 3 && boxes.every((r, i) => r.left >= 0 && r.right <= w && (i === 0 || r.top >= boxes[i - 1].bottom - 1)) && [...row.children].every((cell) => getComputedStyle(cell, '::before').content.includes(cell.dataset.label))
+      }), width)
+      assert.deepEqual(cells, Array(5).fill(true), name)
+      assert.equal(await page.locator('.pitfall-table').evaluateAll((els) => els.filter((el) => el.parentElement.scrollWidth > el.parentElement.clientWidth).length), 0, name)
+      assert.equal(await page.locator('.swipe-hint').filter({ visible: true }).count(), 3, name)
+      await page.context().close()
+    })))
+  },
+
   'contrast: every visible text reaches 4.5:1 in both themes': async (t) => {
     const { server } = await serve(t)
     for (const colorScheme of ['light', 'dark']) {

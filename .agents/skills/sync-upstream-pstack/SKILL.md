@@ -39,6 +39,7 @@ When `scripts/build-tree.mjs` aborts, inspect the upstream change before updatin
 - **Guide structure** (missing, duplicate, or unexpected chapter, invalid link, or unmapped Mermaid diagram):
   1. Compare `<source>/pstack/docs/guide/` with `CHAPTER_NUMBERS` and `DIAGRAM_RULES` in `scripts/build-guide.mjs`.
   2. Update those rules, and the matching diagram or chapter count text in `guide/template.html`, then rerun.
+- **Changed chapter text** (no gate fails): reread the matching entry in `CHAPTER_GUIDES` in `guide/template.html`, and update both languages when it no longer matches the chapter.
 
 ## 3. Run full local verification
 
