@@ -280,6 +280,10 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 @media (pointer: coarse) {
   .btn, .chip, .tabs button, .theme-seg button, .host-bar select { min-height: 44px; }
 }
+@media (max-width: 680px) and (pointer: coarse) {
+  #promptTabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #promptTabs button { flex: none; white-space: nowrap; outline-offset: -2px; }
+}
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
@@ -2011,6 +2015,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   function selectTab(name, id) {
     TABS[name].active = id
     TABS[name].render()
+    const [strip, tab] = [byId(name), byId(`${name}-${id}`)]
+    strip.scrollLeft = tab.offsetLeft - strip.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2
   }
 
   function renderPrompts() {
