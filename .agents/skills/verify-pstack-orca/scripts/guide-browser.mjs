@@ -39,8 +39,8 @@ const fakeClipboard = (works) => {
   if (!works) document.execCommand = () => false
 }
 
-async function open(url, { width = 1200, height = 900, colorScheme = 'light', clipboard = true, reducedMotion = 'no-preference', hasTouch = false, init } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion, hasTouch })
+async function open(url, { width = 1200, height = 900, colorScheme = 'light', clipboard = true, reducedMotion = 'no-preference', hasTouch = false, isMobile = false, init } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion, hasTouch, isMobile })
   const page = await context.newPage()
   page.requests = []
   page.errors = []
@@ -355,6 +355,41 @@ const checks = {
       assert.equal(await page.locator('.swipe-hint').filter({ visible: true }).count(), 3, name)
       await page.context().close()
     })))
+  },
+
+  'touch: tapping to the workbench shows the first copy button, and every category stays in reach': async (t) => {
+    const { server } = await serve(t)
+    await Promise.all(['zh', 'en'].flatMap((lang) => ['light', 'dark'].flatMap((colorScheme) => [false, true].map(async (isMobile) => {
+      const name = `${lang} ${colorScheme} isMobile=${isMobile}`
+      const page = await open(`${server.url}#autonomy?lang=${lang}`, { width: 375, height: 800, colorScheme, hasTouch: true, isMobile })
+      await ready(page)
+      await page.tap('#nav-prompts')
+      await settled(page)
+      const at = await page.evaluate(() => {
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON()
+        return { coarse: matchMedia('(pointer: coarse)').matches, bar: box('.host-bar'), title: box('#prompts h2'), copy: box('#promptGrid [data-act=copy]'), tabs: [...document.querySelectorAll('#promptTabs button')].map((el) => el.getBoundingClientRect().height) }
+      })
+      assert.ok(at.coarse, name)
+      assert.ok(at.title.top >= at.bar.bottom, `${name}: the title is covered`)
+      assert.ok(at.copy.top >= at.bar.bottom && at.copy.bottom <= 800, `${name}: copy ends at ${at.copy.bottom}`)
+      assert.ok(Math.min(at.copy.height, ...at.tabs) >= 44, `${name}: ${JSON.stringify(at)}`)
+      assert.equal(await overflow(page), 0, name)
+      const assertSelected = async (id) => {
+        const tab = await page.locator('#promptTabs [aria-selected=true]').evaluate((el) => {
+          const { left, right } = el.getBoundingClientRect()
+          return { id: el.id, left, right }
+        })
+        assert.ok(tab.id === id && tab.left >= 0 && tab.right <= 375, `${name} ${id}: ${JSON.stringify(tab)}`)
+      }
+      for (const id of await page.locator('#promptTabs button').evaluateAll((els) => els.map((el) => el.id))) {
+        await page.tap(`#${id}`)
+        await assertSelected(id)
+      }
+      await page.locator('[data-find-prompt]').first().tap()
+      await assertSelected('promptTabs-all')
+      assert.equal(await overflow(page), 0, name)
+      await page.context().close()
+    }))))
   },
 
   'contrast: every visible text reaches 4.5:1 in both themes': async (t) => {
