@@ -80,7 +80,7 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` -> Anthropic; 
 | Project skills (`.cursor/skills/`) | Write canonical skills to `.agents/skills/<name>/SKILL.md`; add `.claude/skills/<name>/SKILL.md` pointer/mirror for Claude Code |
 | Transcripts (`agent-transcripts/`) | Current workspace only: `orca orchestration worker-read --source auto`, `orca worktree ps --json` + `orca agent read`, or local logs. Never scan other projects |
 | `environment: "cloud"` / `cloud_base_branch` | `--worktree new-child --name '<slug>' --base-branch '<ref>'` (Git worktrees only; omit for folder workspaces) |
-| `resume` / `file_attachments` | `orca orchestration send --to 'dispatch:<id>' --subject '<topic>' --body '<msg>'` (use `--body-file '<abs-path>'` for complex/multi-line bodies); list absolute paths in `--spec-file` |
+| `resume` / `file_attachments` | Settled dispatches: `orca orchestration send --to 'dispatch:<id>' --type handoff --subject '<topic>' --body '<msg>'` (`--type status` never wakes). Open `ask` waits: `orca orchestration reply --id '<msg>' --body '<answer>'`. Use `--body-file '<abs-path>'` for complex or multi-line bodies, list absolute paths in `--spec-file`, and single-quote all path, ID, and free-text arguments |
 | `worktree-cleanup` | `orca worktree list --json`, `orca worktree ps --json`, `orca worktree rm`. Never `git worktree remove --force` or `worktree-audit.sh` |
 | `create-skill` / `/deslop` | Draft `SKILL.md` directly per `authoring-a-skill.md`; read `<skillsDir>/deslop/SKILL.md` |
 | `/loop` | Host native loop (Claude `/loop`, Antigravity `schedule`); otherwise finish one turn with continuation prompt |
@@ -89,3 +89,5 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` -> Anthropic; 
 ## Windows Bundled Script Hints
 
 Invoke bundled scripts explicitly on Windows: `bun` for `watch-pr`, `bash` for `log.sh`, and `node --disable-warning=ExperimentalWarning` for `statechart.ts`.
+
+Windows agents may start in different default shells, such as `codex` in PowerShell and `claude` in Git Bash or MSYS. In Git Bash or MSYS, GNU `tar`, `find`, and `sort` shims can precede `C:\Windows\System32` in `PATH` and break Windows `.ps1` tooling. Run `.ps1` scripts through `pwsh` or `powershell`, or put `C:\Windows\System32` ahead of Git Bash and MSYS GNU shims in `PATH`. If a check fails only because shell `PATH` shadowing ran the wrong tool, rerun it in the proper Windows shell and `PATH`. Record that shell and `PATH` note instead of reporting a product failure.
