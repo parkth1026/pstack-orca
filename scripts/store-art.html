@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>pstack for Orca artwork</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; font: 34px/1.45 "Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei", sans-serif }
+  svg { display: block }
+  section {
+    --bg: #faf9f5; --ink: #141413; --muted: #5e5d59; --rule: #d6d2c4; --accent: #af5131;
+    --border: #e6e3d8; --surface: #fff; --shadow: rgb(31 30 29 / .04);
+    width: 1600px; height: 1000px; padding: 88px 104px; position: relative;
+    color: var(--ink); background: var(--bg);
+    display: flex; flex-direction: column; justify-content: center; align-items: start;
+  }
+  #dark {
+    --bg: #262624; --ink: #f5f4ee; --muted: #c3c1b8; --rule: #55534e; --accent: #d97757;
+    --border: #42413d; --surface: #30302e; --shadow: rgb(0 0 0 / .24);
+  }
+  header, footer { display: flex; align-items: center; gap: 22px }
+  header { position: absolute; top: 82px; font-weight: 600; letter-spacing: -.025em }
+  header svg { width: 65px; height: 65px }
+  h1, h2 { margin: 0; font: 118px/1.06 Georgia, SimSun, "Noto Serif CJK SC", serif; letter-spacing: -.024em }
+  h1 { font-size: 188px; line-height: .99; margin: -100px 0 64px -8px }
+  em { color: var(--accent) }
+  h1 em { font-size: .76em }
+  p { margin: 34px 0 0; color: var(--muted); max-width: 668px; text-wrap: balance }
+  #cover p { margin: 0; max-width: none; font-size: 36px }
+  #cover strong { color: var(--ink); font-weight: 600 }
+  #deck { position: absolute; right: 60px; top: 95px; width: 698px }
+  footer {
+    position: absolute; bottom: 80px; padding-top: 32px; width: 634px;
+    border-top: 1px solid var(--rule); color: var(--muted); font-size: 29px;
+  }
+  #cover footer { width: 1392px; font-size: 32px }
+  footer svg { color: var(--accent) }
+  footer span:last-child { margin-left: auto }
+  b { font: 26px "Cascadia Mono", "SF Mono", Consolas, monospace; color: var(--accent) }
+  figure {
+    margin: 0; position: absolute; right: 104px; top: 50%; transform: translateY(-50%);
+    border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 1px 2px var(--shadow);
+    background: var(--surface); padding: 12px;
+  }
+  img { display: block; object-fit: none; object-position: top left; border-radius: 9px }
+</style>
+
+<svg width="512" height="512" id="icon" viewBox="0 0 48 48">
+  <symbol id="mark" viewBox="0 0 48 48">
+    <rect width="48" height="48" rx="11" fill="#af5131"/>
+    <g stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 16 24 8.5 39 16 24 23.5Z" fill="#fff" stroke-width="3"/>
+      <path d="M9 24 24 31.5 39 24M9 32 24 39.5 39 32" fill="none" stroke-width="3.6"/>
+    </g>
+    <path d="m19 13.5 4 2.5-4 2.5m6 0h4" stroke="#af5131" stroke-width="2.2" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <use href="#mark"/>
+</svg>
+
+<section id="cover">
+  <h1>pstack<br><em>for Orca</em></h1>
+  <p><strong>Sync 61 skills and 2 roles</strong> across<br>Claude Code, Codex and Antigravity.</p>
+  <svg id="deck" viewBox="0 0 700 700" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <defs>
+      <path id="sheet" d="M68 163Q52 155 68 147L334 14Q350 6 366 14L632 147Q648 155 632 163L366 296Q350 304 334 296Z"/>
+      <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse">
+        <path d="M0 8 8 0" stroke="#5e5d59" stroke-width="1.6"/>
+      </pattern>
+      <g id="page" stroke="#141413" stroke-width="3">
+        <use href="#sheet" y="19" fill="#141413"/>
+        <use href="#sheet" y="12" fill="#faf9f5"/>
+        <use href="#sheet" y="6" fill="#faf9f5"/>
+        <use href="#sheet" fill="#fff"/>
+        <path d="M120 155 350 270 580 155 350 40Z" stroke="#d6d2c4" stroke-width="2"/>
+      </g>
+    </defs>
+    <g transform="translate(0 18)">
+      <use href="#sheet" y="365" fill="url(#hatch)"/>
+      <use href="#page" y="308"/>
+      <g stroke="#af5131" stroke-width="5">
+        <path d="m168 467 182 91 182-91M350 558v-58"/>
+        <circle cx="350" cy="558" r="10" fill="#af5131"/>
+      </g>
+      <use href="#page" y="162"/>
+      <path d="m160 310 190 95 190-95m-380 30 190 95 190-95" stroke="#af5131" stroke-width="5"/>
+      <use href="#page" y="16"/>
+      <use href="#sheet" y="16" fill="#af5131" stroke="#141413" stroke-width="3"/>
+      <g stroke="#faf9f5">
+        <path d="M108 171 350 292 592 171 350 50Z" stroke-width="2"/>
+        <path d="m274 131 72 40-72 40m104 0h65" stroke-width="23"/>
+      </g>
+      <g stroke="#141413" stroke-width="3">
+        <path d="M60 171v292m580-292v292" stroke-dasharray="3 10"/>
+        <path d="M60 171h-30m610 146h30M60 463h-30"/>
+        <g fill="#af5131">
+          <circle cx="23" cy="171" r="8"/><circle cx="677" cy="317" r="8"/><circle cx="23" cy="463" r="8"/>
+        </g>
+      </g>
+    </g>
+  </svg>
+  <footer>
+    <svg width="44" height="44" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round">
+      <path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/>
+    </svg>
+    <span>Offline guide &nbsp;·&nbsp; English &amp; <span lang="zh">中文</span></span>
+    <span>0 Orca host APIs in the guide</span>
+  </footer>
+</section>
+
+<section id="light">
+  <header><svg><use href="#mark"/></svg>pstack for Orca</header>
+  <h2>Choose<br><em>your CLIs</em></h2>
+  <p>Sync skills to Claude Code, Codex or Antigravity. Keep your local edits.</p>
+  <footer><b>01</b> pstack setup <span>Install</span></footer>
+  <figure><img width="630" height="870" alt="Install"></figure>
+</section>
+
+<section id="dark">
+  <header><svg><use href="#mark"/></svg>pstack for Orca</header>
+  <h2>Choose<br><em>who codes</em></h2>
+  <p>Pick a primary agent, add a backup and choose who reviews the work.</p>
+  <footer><b>02</b> pstack setup <span>Role Overrides</span></footer>
+  <figure><img width="630" height="944" alt="Role Overrides"></figure>
+</section>
+</html>

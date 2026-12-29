@@ -7,6 +7,38 @@
   "description": "Minimal Orca-native multi-CLI orchestration, offline bilingual visual guide, and pure Markdown skill sync for pstack.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",
+  "homepage": "https://github.com/parkth1026/pstack-orca#readme",
+  "icon": "images/icon.png",
+  "cover": {
+    "path": "images/cover.png",
+    "alt": "pstack for Orca syncs 61 skills and 2 roles across Claude Code, Codex and Antigravity. Its offline English and Chinese guide uses zero Orca host APIs."
+  },
+  "screenshots": [
+    {
+      "path": "images/setup-light.png",
+      "alt": "The light pstack setup panel lists Codex and Antigravity with a shared skills folder and Claude Code with its own folder.",
+      "caption": "Choose which CLIs get pstack",
+      "theme": "light"
+    },
+    {
+      "path": "images/setup-dark.png",
+      "alt": "The dark Role Overrides panel shows Claude as the primary coding agent, Codex as its backup and two reviewers.",
+      "caption": "Set a backup for coding and choose reviewers",
+      "theme": "dark"
+    },
+    {
+      "path": "images/guide-light.png",
+      "alt": "The Chinese Visual Guide shows four checks before an overnight run and the first two stages of agent autonomy.",
+      "caption": "Check readiness for overnight runs in Chinese",
+      "theme": "light"
+    },
+    {
+      "path": "images/guide-dark.png",
+      "alt": "The English Visual Guide diagrams how poteto-mode chooses a playbook and how arena compares candidates with a cross-vendor judge.",
+      "caption": "Follow the playbook and review flows in English",
+      "theme": "dark"
+    }
+  ],
   "license": "MIT",
   "engines": { "orca": ">=1.4.248" },
   "pluginApi": 1,
