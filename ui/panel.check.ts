@@ -52,6 +52,20 @@ export default defineCheck({
       'open-guide': openGuide,
     },
   },
+  codexOnly: {
+    requests: {
+      status: () => ({
+        ok: true,
+        version: '0.7.1',
+        agents,
+        firstClassHosts: baseHosts({ codex: true }),
+        routing: {},
+        legacy: { detected: false, paths: [] },
+      }),
+      'agent-models': agentModels,
+      'open-guide': openGuide,
+    },
+  },
   normal: {
     requests: {
       status: () => ({

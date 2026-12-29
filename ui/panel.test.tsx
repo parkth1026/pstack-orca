@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs'
 import { assert, mockHost, mount, test } from 'orca/testing'
 import * as panel from './panel'
 import type { HostId, Routing } from './panel'
@@ -133,48 +134,105 @@ async function mountPanel({
   const view = await mount(panel, { host, locale })
   const cleanup = async () => {
     assert.deepEqual(view.errors, [])
+    assert.deepEqual(view.warnings, [])
     assert.deepEqual(view.refusals, [])
     await view.unmount()
   }
   return { view, saves, calls, cleanup }
 }
 
-test('Quick Start copies each visible skill and localizes templates and guide navigation', async () => {
+test('Quick Start copies every skill in the tree and every example in both languages and prefixes', async () => {
   const { view, calls, cleanup } = await mountPanel()
-  const skills = ['poteto-mode', 'create-verification-skill', 'poteto-help', 'how', 'why', 'architect', 'arena',
-    'interrogate', 'deslop', 'no-comments', 'ketchup', 'correct', 'show-me-your-work']
-  const copy = async (command: string) => {
-    assert.ok(view.find({ text: command, type: 'Code' }), command)
-    const control = view.findAll({ type: 'Button' }).find((node) => node.props?.tooltip === command)
-    assert.ok(control, command)
-    await view.press(control!)
-    assert.equal(calls.at(-1), `copy:${command}`)
-  }
+  const names = readdirSync('../tree/skills').filter((name) => existsSync('../tree/skills/' + name + '/SKILL.md')).sort()
+  assert.equal(names.filter((name) => name.startsWith('principle-')).length, 24)
+  assert.equal(names.length, 61)
   assert.ok(view.find({ text: /Codex uses \$name/ }))
-  for (const skill of skills) {
-    await copy('/' + skill)
-    assert.equal(view.findAll({ type: 'Button', text: 'Copied' }).length, 1)
+  const groups = () => view.findAll({ type: 'Collapsible' })
+  assert.equal(view.find({ label: 'Start & Core Workflows · 16' })?.props?.open, true)
+  assert.equal(groups().filter((g) => !g.props?.open).length, 7)
+  for (const group of groups().filter((g) => !g.props?.open)) await view.toggle({ label: group.label! })
+  for (const lang of ['en', 'zh']) {
+    if (lang === 'zh') {
+      await view.press({ text: '中文', type: 'Button' })
+      assert.ok(view.find({ text: '3. 快速入门' }))
+      assert.ok(view.find({ text: /23 条可填空复制/ }))
+    }
+    for (const prefix of ['/', '$']) {
+      await view.press({ text: prefix === '/' ? '/ Claude · Antigravity' : '$ Codex', type: 'Button' })
+      const intro = (lang === 'en' ? 'Start with ' : '用 ') + prefix + 'poteto-mode'
+      assert.ok(view.findAll({ type: 'Text' }).some((node) => node.text.startsWith(intro)))
+      const commands = view.findAll({ type: 'CodeView' }).map((node) => {
+        assert.equal(node.props?.wrap, true)
+        return String(node.props?.code)
+      })
+      assert.deepEqual(commands.filter((c) => !c.includes(' ')).sort(), names.map((name) => prefix + name))
+      const examples = commands.filter((c) => c.includes(' '))
+      assert.equal(examples.length, 13)
+      assert.equal(new Set(examples).size, 13)
+      assert.ok(examples.every((c) => c.startsWith(prefix + 'poteto-mode ')))
+      assert.ok(examples[0].includes(prefix + 'tdd'))
+      assert.ok(examples[0].includes(lang === 'zh' ? '修复' : 'Fix'))
+      for (const command of commands) {
+        const control = view.findAll({ type: 'Button' }).find((node) => node.props?.tooltip === command)
+        assert.ok(control, command)
+        await view.press(control!)
+        assert.equal(calls.at(-1), 'copy:' + command)
+        assert.equal(view.findAll({ type: 'Button', text: lang === 'zh' ? '已复制' : 'Copied' }).length, 1)
+      }
+    }
+    await view.press({ type: 'Button', text: lang === 'zh' ? '打开完整可视化指南' : 'Open full Visual Guide' })
+    assert.equal(calls.at(-1), 'guide:autonomy:' + lang)
   }
-  await view.press({ text: 'Open Visual Guide', type: 'Button' })
-  assert.equal(calls.at(-1), 'guide:autonomy:en')
-  await view.press({ text: '中文', type: 'Button' })
-  assert.ok(view.find({ text: '3. 快速入门' }))
-  assert.ok(view.find({ text: /23 条可填空复制/ }))
-  await view.press({ text: '$ Codex', type: 'Button' })
-  for (const skill of skills) await copy('$' + skill)
-  await copy('$poteto-mode <现象>。先复现再修复，给出修复前后的输出。')
-  assert.ok(view.find({ type: 'Button', text: '已复制' }))
-  await view.press({ text: '打开可视化指南', type: 'Button' })
-  assert.equal(calls.at(-1), 'guide:autonomy:zh')
+  await cleanup()
+})
+
+test('search opens matching groups across languages and restores previous expansion on clear', async () => {
+  const { view, cleanup } = await mountPanel()
+  const search = (value: string) => view.type({ type: 'Input', label: 'Search skills, scenarios or groups' }, value, { replace: true })
+  const codes = () => view.findAll({ type: 'CodeView' }).map((node) => node.props?.code)
+  assert.ok(view.find({ text: '74 total · 61 skills · 13 examples' }))
+  assert.equal(codes().length, 7)
+  await view.toggle({ label: 'Code Cleanup & Technical Writing · 5' })
+  assert.equal(codes().length, 12)
+  await search(' /DeSLoP ')
+  assert.deepEqual(codes(), ['/deslop'])
+  assert.ok(view.find({ text: '1 total · 1 skill · 0 examples' }))
+  await search('执行路径')
+  assert.deepEqual(codes(), ['/how'])
+  await search('Requirements & Code')
+  assert.equal(codes().length, 7)
+  await search('trace how')
+  assert.deepEqual(codes(), ['/how'])
+  await search('委派')
+  assert.deepEqual(codes(), ['/principle-guard-the-context-window', '/principle-never-block-on-the-human'])
+  await search('$principle-model-the-domain')
+  assert.deepEqual(codes(), ['/principle-model-the-domain'])
+  await view.press({ type: 'Button', text: '$ Codex' })
+  assert.deepEqual(codes(), ['$principle-model-the-domain'])
+  await search('autopilot')
+  assert.equal(codes().length, 1)
+  assert.ok(String(codes()[0]).startsWith('$poteto-mode autopilot'))
+  await search('architecture')
+  assert.ok(view.findAll({ type: 'Collapsible' }).filter((node) => node.props?.open).length >= 2)
+  await search('nothing-matches-this')
+  assert.ok(view.find({ type: 'EmptyState' }))
+  assert.equal(codes().length, 0)
+  await view.press({ type: 'Button', text: 'Clear search' })
+  assert.equal(view.find({ type: 'EmptyState' }), null)
+  assert.equal(codes().length, 12)
+  assert.ok(codes().includes('$deslop'))
   await cleanup()
 })
 
 test('Quick Start defaults to $ for Codex alone and gives a manual fallback on failure', async () => {
   const { view, calls, cleanup } = await mountPanel({ installed: { codex: true }, copyWorks: false })
+  assert.ok(view.find({ text: /Start with \$poteto-mode/ }))
   await view.press(view.findAll({ type: 'Button', text: 'Copy' })[0])
   assert.equal(calls.at(-1), 'copy:$poteto-mode')
   assert.ok(view.find({ text: /copy it manually/ }))
   assert.equal(view.find({ text: 'Copied', type: 'Button' }), null)
+  await view.press({ type: 'Button', text: '/ Claude · Antigravity' })
+  assert.equal(view.find({ text: /copy it manually/ }), null)
   await cleanup()
 })
 

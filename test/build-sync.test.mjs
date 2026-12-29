@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { DEFAULT_GUIDE_OUT, DATA_SLOT, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
+import { skillGroups, principleGroups } from '../ui/catalog.mjs'
+import { catalogProblems, DEFAULT_GUIDE_OUT, DATA_SLOT, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
 import { buildTree, readPinnedVersion, render, sha256Normalized, UPSTREAM_ANCHORS, validate } from '../scripts/build-tree.mjs'
 import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
 
@@ -86,11 +87,19 @@ function createFixture() {
   }
   for (const name of ['03-understand', '05-build', '06-verify', '08-principles', '09-yours', '10-recipes']) guide[`${name}.md`] = `# ${name}\n`
   for (const [name, text] of Object.entries(guide)) writeFileSync(join(source, 'pstack', 'docs', 'guide', name), text)
+  const regular = skillGroups.flatMap(({ items }) => items).filter(({ name }) => name !== 'deslop')
+  for (const name of readdirSync(join(ROOT, 'tree', 'skills'))) {
+    const dir = join(source, 'pstack', 'skills', name)
+    if (name === 'deslop' || existsSync(dir)) continue
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'SKILL.md'), '---\nname: ' + name + '\n---\n')
+  }
   const table = (summary, row) => `<details>\n<summary>${summary}</summary>\n\n${row}\n</details>\n`
   writeFileSync(join(source, 'pstack', 'README.md'), [
     table('the twenty-two playbooks', '| Feature | Build it |'),
-    table('all skills', '| /how | Explain it |'),
-    table('all twenty-four principles', '| Laziness | Core | Do less |'),
+    table('all skills', regular.map(({ name }) => '| /' + name + ' | Explain it |').join('\n')),
+    table('all twenty-four principles', principleGroups.flatMap(({ id, items }) =>
+      items.map(({ name }) => '| ' + name.slice('principle-'.length) + ' | ' + id + ' | Rule |')).join('\n')),
   ].join('\n'))
   writeFileSync(
     join(source, 'pstack', 'skills', 'poteto-mode', 'SKILL.md'),
@@ -558,6 +567,49 @@ test('the six translation regressions stop dry run, write and check before eithe
   }
 })
 
+test('the merged tree rejects a new, removed or renamed skill before writing either output', (t) => {
+  const f = guideFixture(t)
+  const dir = join(f.source, 'pstack', 'skills')
+  const original = join(dir, 'how', 'SKILL.md')
+  const extra = join(dir, 'new-skill', 'SKILL.md')
+  mkdirSync(dirname(extra))
+  writeFileSync(extra, '# New skill\n')
+  const reject = (...errors) => {
+    const result = f.build()
+    assert.equal(result.code, 'validation_failed')
+    for (const label of ['Quick Start', 'Visual Guide']) {
+      for (const error of errors) assert.ok(result.problems.includes(label + ' ' + error), result.problems.join('\n'))
+    }
+    assert.equal(existsSync(f.guideOut), false)
+    assert.equal(existsSync(f.outDir), false)
+  }
+  reject('missing: new-skill')
+  rmSync(original)
+  reject('missing: new-skill', 'orphan: how')
+  rmSync(extra)
+  reject('orphan: how')
+})
+
+test('catalog validation names duplicate, misplaced, malformed and untranslated entries', () => {
+  const data = guideData(readFileSync(DEFAULT_GUIDE_OUT, 'utf8'))
+  const regular = structuredClone(skillGroups)
+  const rules = structuredClone(principleGroups)
+  regular[0].items.push({ ...regular[0].items[0], en: ' ' })
+  regular[1].id = 'unknown'
+  regular[1].items[0].zh = ''
+  rules[0].items[0].name = 'laziness-protocol'
+  data.skills.push(data.skills[0])
+  data.skills[1].name = '$poteto-help'
+  data.principles[1].group = 'invalid'
+  data.skills.find(({ name }) => name === '/deslop').zh = ''
+  const problems = catalogProblems(data, { regular, rules }).join('\n')
+  for (const pattern of [
+    /Quick Start duplicate: poteto-mode/, /bilingual scenario: poteto-mode/, /bilingual scenario: in-your-own-words/,
+    /Invalid Quick Start group unknown: in-your-own-words/, /Invalid Quick Start command in core: laziness-protocol/,
+    /Invalid guide skill: \/deslop/, /Visual Guide duplicate: poteto-mode/, /Invalid guide skill: \$poteto-help/, /Invalid guide principle: invalid\/foundational-thinking/,
+  ]) assert.match(problems, pattern)
+})
+
 test('the committed guide matches its template, its translations, the built-in prompts, and the pinned upstream', () => {
   const committed = readFileSync(join(ROOT, 'guide', 'index.html'), 'utf8')
   const data = guideData(committed)
@@ -567,6 +619,8 @@ test('the committed guide matches its template, its translations, the built-in p
   for (const { file, markdownZh } of data.chapters) assert.ok(readFileSync(join(translations, file), 'utf8') === markdownZh, `${file} is stale in guide/index.html, run scripts/build-tree.mjs`)
   assert.deepEqual(JSON.parse(readFileSync(join(translations, SOURCE_HASHES), 'utf8')), Object.fromEntries(data.chapters.map(({ file, markdown }) => [file, sha256Normalized(markdown)])))
   assert.deepEqual(data.builtinPrompts, BUILTIN_PROMPTS)
+  assert.deepEqual([data.skills.length, data.playbooks.length, data.principles.length], [37, 22, 24])
+  assert.deepEqual(catalogProblems(data), [])
   const pinned = readPinnedVersion()
   assert.deepEqual([data.version, data.commit], [pinned.version, pinned.commit])
   assert.equal(existsSync(join(ROOT, 'guide', 'generated')), false)
@@ -576,7 +630,7 @@ test('the build and sync commands regenerate the guide, and --check names a stal
   const fixture = createFixture()
   t.after(() => rmSync(fixture.base, { recursive: true, force: true }))
   const repo = join(fixture.base, 'repo')
-  for (const path of ['scripts', 'adapter', 'guide/template.html', 'bundle-sources.mjs', 'orca-plugin.json', 'LICENSE', 'NOTICE.md']) {
+  for (const path of ['scripts', 'ui/catalog.mjs', 'adapter', 'guide/template.html', 'bundle-sources.mjs', 'orca-plugin.json', 'LICENSE', 'NOTICE.md']) {
     cpSync(join(ROOT, path), join(repo, path), { recursive: true })
   }
   writeTranslations(fixture.source, join(repo, 'guide'))

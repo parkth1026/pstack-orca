@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
+import { skillGroups, principleGroups } from '../ui/catalog.mjs'
 import { BUILTIN_PROMPTS } from './prompts.mjs'
 import { writeFileAtomic } from './user-files.mjs'
 
@@ -204,7 +206,60 @@ export function renderTemplate(template, payload) {
   return template.replace(DATA_SLOT, () => json)
 }
 
-export function renderGuide({ source, templatePath = DEFAULT_GUIDE_TEMPLATE, outFile = DEFAULT_GUIDE_OUT }) {
+function builtSkillNames() {
+  const dir = join(REPO_ROOT, 'tree', 'skills')
+  return readdirSync(dir).filter((name) => existsSync(join(dir, name, 'SKILL.md')))
+}
+
+function nameProblems(label, expected, names) {
+  const problems = []
+  const seen = new Set()
+  for (const name of names) {
+    if (seen.has(name)) problems.push(label + ' duplicate: ' + name)
+    if (!expected.has(name)) problems.push(label + ' orphan: ' + name)
+    seen.add(name)
+  }
+  for (const name of expected) if (!seen.has(name)) problems.push(label + ' missing: ' + name)
+  return problems
+}
+
+export function catalogProblems({ skills, principles }, { treeNames = builtSkillNames(), regular = skillGroups, rules = principleGroups } = {}) {
+  const problems = []
+  const expected = new Set(treeNames)
+  const names = []
+  const principleCategories = new Map()
+  const bilingual = ({ zh, en }) => typeof zh === 'string' && /\p{Script=Han}/u.test(zh) && typeof en === 'string' && /[a-z]/i.test(en)
+  for (const [groups, ids, isRule] of [
+    [regular, ['start', 'understand', 'design', 'verify', 'cleanup', 'handoff'], false],
+    [rules, ['core', 'architecture', 'verification', 'delegation', 'meta'], true],
+  ]) {
+    problems.push(...nameProblems('Quick Start group', new Set(ids), groups.map((group) => group.id)))
+    for (const group of groups) {
+      if (!ids.includes(group.id) || !bilingual(group) || !group.items.length) {
+        problems.push('Invalid Quick Start group ' + group.id + ': ' + group.items.map((item) => item.name).join(', '))
+      }
+      for (const item of group.items) {
+        if (typeof item.name !== 'string' || !/^[a-z]+(?:-[a-z]+)*$/.test(item.name) || item.name.startsWith('principle-') !== isRule) {
+          problems.push('Invalid Quick Start command in ' + group.id + ': ' + item.name)
+        }
+        if (!bilingual(item)) problems.push('Missing bilingual scenario: ' + item.name)
+        names.push(item.name)
+        if (isRule) principleCategories.set(item.name, group.id)
+      }
+    }
+  }
+  problems.push(...nameProblems('Quick Start', expected, names))
+  for (const { name, when, zh } of skills) {
+    if (!/^\/(?!principle-)[a-z]+(?:-[a-z]+)*$/.test(name) || !bilingual({ zh, en: when })) problems.push('Invalid guide skill: ' + name)
+  }
+  for (const { name, group, rule, zh } of principles) {
+    if (principleCategories.get('principle-' + name) !== group || !bilingual({ zh, en: rule })) problems.push('Invalid guide principle: ' + group + '/' + name)
+  }
+  const guide = [...skills.map(({ name }) => name.slice(1)), ...principles.map(({ name }) => 'principle-' + name)]
+  return problems.concat(nameProblems('Visual Guide', expected, guide))
+}
+
+export function renderGuide({ source, treeNames, templatePath = DEFAULT_GUIDE_TEMPLATE, outFile = DEFAULT_GUIDE_OUT }) {
   const resolvedSource = resolvePath(source)
   const pstackDir = join(resolvedSource, 'pstack')
   const guideDir = join(pstackDir, 'docs', 'guide')
@@ -238,6 +293,12 @@ export function renderGuide({ source, templatePath = DEFAULT_GUIDE_TEMPLATE, out
   if (playbooks.length === 0) problems.push('Failed to parse playbooks table from upstream pstack/README.md')
   if (skills.length === 0) problems.push('Failed to parse skills table from upstream pstack/README.md')
   if (principles.length === 0) problems.push('Failed to parse principles table from upstream pstack/README.md')
+
+  const scenarios = new Map([...skillGroups, ...principleGroups].flatMap(({ items }) => items.map((item) => [item.name, item])))
+  for (const name of TEAM_KIT_SKILLS) skills.push({ name: '/' + name, when: scenarios.get(name)?.en })
+  for (const row of skills) row.zh = scenarios.get(row.name.slice(1))?.zh
+  for (const row of principles) row.zh = scenarios.get('principle-' + row.name)?.zh
+  problems.push(...catalogProblems({ skills, principles }, { treeNames }))
 
   const parsed = parseGuideChapters(guideDir)
   const translated = parseTranslations(join(dirname(templatePath), TRANSLATIONS_DIR), parsed.chapters)

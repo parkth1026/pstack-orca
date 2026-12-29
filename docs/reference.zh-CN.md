@@ -48,6 +48,12 @@
 - `node scripts/install.mjs save-routing --reset`
 - 旧参数 `--worker <current|cli> --reviewers <csv> --judge <auto|cli>` 仍兼容转换（禁止与 `--routing-file` 或 `--reset` 混用）。
 
+## Quick Start（快速入门）目录
+
+侧栏按场景列出 37 个普通技能，另设独立折叠组收录全部 24 条 `principle-*` 命令。第一组另有 4 条日常示例和 9 条进阶示例。检索时同时匹配中英文并展开命中分组，清空后恢复原来的展开状态。仅安装 Codex 时默认用 `$`，其他情况用 `/`。切换前缀也会更新示例内部的技能命令。
+
+构建时按名称逐项比对合并后的 `tree/skills/*/SKILL.md`、[侧栏目录](../ui/catalog.mjs) 和可视化指南。指南包含 37 个普通技能（含 `/deslop`）、22 个手册和 24 条原则。示例和手册不计入技能总数。运行 `node scripts/build-tree.mjs <upstream> --check` 可校验两份产物。
+
 ## 插件接口
 
 唯一侧栏 **pstack setup** 使用 7 个面板接口（`status`、`agent-models`、`sync`、`remove`、`save-routing`、`cleanup-legacy`、`open-guide`）。清单声明 `capabilities: []`，受信任工作进程仍以当前用户身份运行。

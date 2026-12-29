@@ -48,6 +48,12 @@ Default configuration (all roles use Orca **Settings > Agents** defaults):
 - `node scripts/install.mjs save-routing --reset`
 - Legacy flags `--worker <current|cli> --reviewers <csv> --judge <auto|cli>` remain supported for migration (cannot be mixed with `--routing-file` or `--reset`).
 
+## Quick Start catalog
+
+Quick Start groups 37 skills by scenario. A separate group covers all 24 `principle-*` commands. The first group also offers 4 daily and 9 advanced examples. Search matches both languages and opens matching groups. Clearing the search restores the previous groups. The default is `/` unless Codex is the only installed host. In that case it is `$`. The prefix also applies to commands inside examples.
+
+The build compares names in the merged `tree/skills/*/SKILL.md` output with [the sidebar catalog](../ui/catalog.mjs) and the Visual Guide. The guide includes 37 skills (including `/deslop`), 22 playbooks and 24 principles. Examples and playbooks do not count as skills. Run `node scripts/build-tree.mjs <upstream> --check` to verify both outputs.
+
 ## Handlers
 
 The only panel, **pstack setup**, uses seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`). The manifest declares `capabilities: []`. The trusted worker still runs as the current user.

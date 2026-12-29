@@ -477,269 +477,334 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
  "skills": [
   {
    "name": "/poteto-mode",
-   "when": "default entry point for any non-trivial task."
+   "when": "default entry point for any non-trivial task.",
+   "zh": "描述任务和完成条件，让 Agent 选择流程。"
   },
   {
    "name": "/poteto-help",
-   "when": "you're new to pstack, or unsure which skill, playbook, or principle fits. finds out what you're trying to do, answers that part, and hands you a prompt to type. runs only when you type /poteto-help."
+   "when": "you're new to pstack, or unsure which skill, playbook, or principle fits. finds out what you're trying to do, answers that part, and hands you a prompt to type. runs only when you type /poteto-help.",
+   "zh": "不确定用哪个技能时，按任务查找示例。"
   },
   {
    "name": "/in-your-own-words",
-   "when": "you want the agent to play back your goal and the problem before it starts. runs only when you type /in-your-own-words."
+   "when": "you want the agent to play back your goal and the problem before it starts. runs only when you type /in-your-own-words.",
+   "zh": "动手前，让 Agent 复述需求，确认目标一致。"
   },
   {
    "name": "/sharpen",
-   "when": "you want a prompt made deeper, not bigger, before you send it: what a top professional would do that you didn't ask for, the raw material they'd start from, their methods and tools, and an outside check that the result is right. hands back the rewritten prompt, which asks the agent to prototype any choice an experiment can settle and leaves product and preference choices to you. doesn't do the task. runs only when you type /sharpen."
+   "when": "you want a prompt made deeper, not bigger, before you send it: what a top professional would do that you didn't ask for, the raw material they'd start from, their methods and tools, and an outside check that the result is right. hands back the rewritten prompt, which asks the agent to prototype any choice an experiment can settle and leaves product and preference choices to you. doesn't do the task. runs only when you type /sharpen.",
+   "zh": "需求太笼统时，细化提示词并保持原有范围。"
   },
   {
    "name": "/reframe",
-   "when": "you can't name what you're building, so you can't ask an agent for it clearly. starts from your files and your own words. if they could describe more than one problem, it lists the two or three it could be, with the sign that tells each apart, and picks the likeliest. then it gives 8 to 12 expert terms ranked by how much they'd change what you build, each tied to the part of your description it names and to a real project whose link it checked. borrows terms from 2 or 3 neighboring fields that solved the same problem under other names, says where each analogy breaks, then rewrites your description with the new words. runs only when you type /reframe."
+   "when": "you can't name what you're building, so you can't ask an agent for it clearly. starts from your files and your own words. if they could describe more than one problem, it lists the two or three it could be, with the sign that tells each apart, and picks the likeliest. then it gives 8 to 12 expert terms ranked by how much they'd change what you build, each tied to the part of your description it names and to a real project whose link it checked. borrows terms from 2 or 3 neighboring fields that solved the same problem under other names, says where each analogy breaks, then rewrites your description with the new words. runs only when you type /reframe.",
+   "zh": "不知道专业术语时，用领域词汇重写需求。"
   },
   {
    "name": "/how",
-   "when": "you want a walkthrough of how a subsystem works."
+   "when": "you want a walkthrough of how a subsystem works.",
+   "zh": "追踪陌生代码的执行路径。"
   },
   {
    "name": "/why",
-   "when": "you want to know why something was built this way. answers from the record, not the code: the commits and pr discussions that introduced it and each later change, and other sources when that trail is thin. cites what the authors wrote, marks its own inferences, and says what the record does not answer."
+   "when": "you want to know why something was built this way. answers from the record, not the code: the commits and pr discussions that introduced it and each later change, and other sources when that trail is thin. cites what the authors wrote, marks its own inferences, and says what the record does not answer.",
+   "zh": "查阅提交历史，解释当时的设计原因。"
   },
   {
    "name": "/recall",
-   "when": "you're starting or resuming work and want your recent context on a topic rebuilt from your own chat history and the shared record, handed back as a tight current-state brief."
+   "when": "you're starting or resuming work and want your recent context on a topic rebuilt from your own chat history and the shared record, handed back as a tight current-state brief.",
+   "zh": "恢复旧任务时，从对话和项目现状找回上下文。"
   },
   {
    "name": "/ketchup",
-   "when": "you want what changed in this chat since your last message, in plain words and small visuals, with every item waiting on you listed and decidable from the reply alone, even when that makes the reply long."
+   "when": "you want what changed in this chat since your last message, in plain words and small visuals, with every item waiting on you listed and decidable from the reply alone, even when that makes the reply long.",
+   "zh": "离开一段时间后，查看进展和待决定事项。"
   },
   {
    "name": "/ketchup-video",
-   "when": "you want the /ketchup catch-up as a short subtitled video of slides, with the calls waiting on you as text under it."
+   "when": "you want the /ketchup catch-up as a short subtitled video of slides, with the calls waiting on you as text under it.",
+   "zh": "想快速回顾进展时，生成带字幕的交接短视频。"
   },
   {
    "name": "/blast-radius",
-   "when": "you have a small-looking change and want to know what else it could break, with the one fact it's safe because of proven by running code, not asserted."
+   "when": "you have a small-looking change and want to know what else it could break, with the one fact it's safe because of proven by running code, not asserted.",
+   "zh": "改动前，查清受影响的调用方和行为。"
   },
   {
    "name": "/architect",
-   "when": "you're about to write code that crosses a function boundary and want the caller's usage, types, and module shape settled first."
+   "when": "you're about to write code that crosses a function boundary and want the caller's usage, types, and module shape settled first.",
+   "zh": "跨模块开发前，先确定数据结构、接口和边界。"
   },
   {
    "name": "/arena",
-   "when": "you want N parallel attempts at the same thing, then to grab the best parts of each."
+   "when": "you want N parallel attempts at the same thing, then to grab the best parts of each.",
+   "zh": "方案难取舍时，让多个模型独立实现并交叉评审。"
   },
   {
    "name": "/swarm",
-   "when": "you want N parallel workers across different slices or races, then one aggregated report."
+   "when": "you want N parallel workers across different slices or races, then one aggregated report.",
+   "zh": "任务能独立拆分时，分派并行执行并汇总结果。"
   },
   {
    "name": "/interrogate",
-   "when": "you have a diff and want different models to try to break it, keeping only findings a run proves."
+   "when": "you have a diff and want different models to try to break it, keeping only findings a run proves.",
+   "zh": "审查改动时，让多个模型找出能复现的问题。"
   },
   {
    "name": "/automate-me",
-   "when": "you want your own -mode skill, drafted from how you've actually worked."
+   "when": "you want your own -mode skill, drafted from how you've actually worked.",
+   "zh": "希望 Agent 遵循个人习惯时，从工作记录提炼专属模式。"
   },
   {
    "name": "/make-bot-ui",
-   "when": "you want a page or dashboard whose buttons wake a Grok Bot over a webhook, including the sender-key handoff and Tailscale."
+   "when": "you want a page or dashboard whose buttons wake a Grok Bot over a webhook, including the sender-key handoff and Tailscale.",
+   "zh": "为 Grok Bot 制作通过 Webhook 触发任务的界面。"
   },
   {
    "name": "/setup-pstack",
-   "when": "you want to pick which models pstack uses per role. detects your models and writes a config rule."
+   "when": "you want to pick which models pstack uses per role. detects your models and writes a config rule.",
+   "zh": "需要调整各角色的客户端和模型分配时，配置 Orca 路由。"
   },
   {
    "name": "/reflect",
-   "when": "a long task landed and you want the recipe captured as a skill edit."
+   "when": "a long task landed and you want the recipe captured as a skill edit.",
+   "zh": "任务结束后，提炼可复用的技能改进。"
   },
   {
    "name": "/correct",
-   "when": "you keep correcting agents for the same mistakes. mines history for mistake classes, fixes each at the highest level that works (architecture, then types, lint, and ci, then tests, with docs last), and keeps a table pairing each rule with what enforces it."
+   "when": "you keep correcting agents for the same mistakes. mines history for mistake classes, fixes each at the highest level that works (architecture, then types, lint, and ci, then tests, with docs last), and keeps a table pairing each rule with what enforces it.",
+   "zh": "同类错误反复出现时，用仓库约束或测试阻止复发。"
   },
   {
    "name": "/no-prose",
-   "when": "you want to cut agent-facing markdown bloat. inventories docs, rules, and skills, replaces enforceable claims with code, types, lints, or tests, deletes dead prose, and drops surviving text that fails blinded ablation."
+   "when": "you want to cut agent-facing markdown bloat. inventories docs, rules, and skills, replaces enforceable claims with code, types, lints, or tests, deletes dead prose, and drops surviving text that fails blinded ablation.",
+   "zh": "Agent 文档膨胀时，把能自动检查的规则写进代码。"
   },
   {
    "name": "/teach",
-   "when": "you want to actually understand a change or subsystem, not just have it summarized. runs how + why and weaves one plain explanation, built up diagram by diagram."
+   "when": "you want to actually understand a change or subsystem, not just have it summarized. runs how + why and weaves one plain explanation, built up diagram by diagram.",
+   "zh": "想理解设计取舍时，结合图解学习实现原理。"
   },
   {
    "name": "/tdd",
-   "when": "you're fixing a bug and there's a cheap local test path. write the failing test first, then the fix."
+   "when": "you're fixing a bug and there's a cheap local test path. write the failing test first, then the fix.",
+   "zh": "缺陷能用本地测试复现时，先写失败用例再修复。"
   },
   {
    "name": "/benchmark-checklist",
-   "when": "you ran a benchmark or measured a speedup or regression. vets the number (limiter, tuning, errors, repeat runs, end-to-end relevance) before you report or act on it."
+   "when": "you ran a benchmark or measured a speedup or regression. vets the number (limiter, tuning, errors, repeat runs, end-to-end relevance) before you report or act on it.",
+   "zh": "报告性能数据前，核验瓶颈、误差和可重复性。"
   },
   {
    "name": "/no-comments",
-   "when": "strip comments before review; spawns Comment Sicko, fixes accepted findings, offers encodings for claimed constraints."
+   "when": "strip comments before review; spawns Comment Sicko, fixes accepted findings, offers encodings for claimed constraints.",
+   "zh": "送审前，请独立审查者删除多余注释并标出临时修补。"
   },
   {
    "name": "/typescript-best-practices",
-   "when": "you're reading or editing typescript. grounds the type-system-discipline principle in syntax."
+   "when": "you're reading or editing typescript. grounds the type-system-discipline principle in syntax.",
+   "zh": "读写 TypeScript 时，检查类型设计和收窄方式。"
   },
   {
    "name": "/figure-it-out",
-   "when": "no bundled playbook fits. designs a rigorous, auditable playbook for the task."
+   "when": "no bundled playbook fits. designs a rigorous, auditable playbook for the task.",
+   "zh": "现有手册不适用时，设计可审验的新流程。"
   },
   {
    "name": "/show-me-your-work",
-   "when": "you want a reviewable decision trail. logs decisions to a tsv you can commit."
+   "when": "you want a reviewable decision trail. logs decisions to a tsv you can commit.",
+   "zh": "长任务需要审验时，记录或查看决策日志。"
   },
   {
    "name": "/create-verification-skill",
-   "when": "your project has no scripted way to prove app behavior. generates a project-local verify skill with a feature map, for any language or platform."
+   "when": "your project has no scripted way to prove app behavior. generates a project-local verify skill with a feature map, for any language or platform.",
+   "zh": "新项目缺少验收步骤时，生成可重复执行的验证技能。"
   },
   {
    "name": "/maintain-verification-skill",
-   "when": "your verify skill's feature map has drifted from the app. source wave + one live pass, at most one PR of proven corrections."
+   "when": "your verify skill's feature map has drifted from the app. source wave + one live pass, at most one PR of proven corrections.",
+   "zh": "应用行为变化后，实跑并更新项目验证技能。"
   },
   {
    "name": "/create-formal-verification-skill",
-   "when": "tests can't reach the case that breaks a race, retry, state machine, parser, or unsafe code. verifies one property with the tool that fits and generates a project-local skill to recheck it on every change."
+   "when": "tests can't reach the case that breaks a race, retry, state machine, parser, or unsafe code. verifies one property with the tool that fits and generates a project-local skill to recheck it on every change.",
+   "zh": "测试难以覆盖竞态或重试时，为关键性质建立形式化验证。"
   },
   {
    "name": "/maintain-formal-verification-skill",
-   "when": "code your formal verification covers has changed since it was last checked. updates the model, harness, or properties to match the code, reruns, and says whether each failure is drift in the verification or a bug in the code."
+   "when": "code your formal verification covers has changed since it was last checked. updates the model, harness, or properties to match the code, reruns, and says whether each failure is drift in the verification or a bug in the code.",
+   "zh": "实现变化后，更新形式化模型并重跑证明。"
   },
   {
    "name": "/statechart",
-   "when": "someone who owns the behavior or proof needs to see it, not read a spec. checks a tla+ model or a lean 4 proof, draws it as mermaid, marks each rule break or unproven gap, and gives the shortest path to each one."
+   "when": "someone who owns the behavior or proof needs to see it, not read a spec. checks a tla+ model or a lean 4 proof, draws it as mermaid, marks each rule break or unproven gap, and gives the shortest path to each one.",
+   "zh": "需要解释状态机或证明缺口时，画出违规路径。"
   },
   {
    "name": "/unslop",
-   "when": "you're cleaning up writing. removes AI tells."
+   "when": "you're cleaning up writing. removes AI tells.",
+   "zh": "润色文案时，删掉空话和生硬的套话。"
   },
   {
    "name": "/bro",
-   "when": "you want the last message restated in plain human language, no jargon."
+   "when": "you want the last message restated in plain human language, no jargon.",
+   "zh": "上条回复术语太多时，换成通俗说法。"
   },
   {
    "name": "/technical-writing",
-   "when": "layered doc standard (Diátaxis + Google developer style + STE + Global English) for docs, RFCs, readmes, PR descriptions, commit messages."
+   "when": "layered doc standard (Diátaxis + Google developer style + STE + Global English) for docs, RFCs, readmes, PR descriptions, commit messages.",
+   "zh": "撰写或审阅 README、设计文档和 PR 说明。"
+  },
+  {
+   "name": "/deslop",
+   "when": "Remove redundant code and match the project style before committing.",
+   "zh": "提交前清理冗余代码，保持仓库原有风格。"
   }
  ],
  "principles": [
   {
    "name": "laziness-protocol",
    "group": "core",
-   "rule": "Bias toward deletion and the smallest change that solves the problem."
+   "rule": "Bias toward deletion and the smallest change that solves the problem.",
+   "zh": "改动范围扩大时，先找能解决问题的最小改法。"
   },
   {
    "name": "foundational-thinking",
    "group": "core",
-   "rule": "Apply before writing logic: choosing core types and data structures, sequencing scaffold-vs-feature work, asking what concurrent actors share. Get the data structures right so downstream code becomes obvious."
+   "rule": "Apply before writing logic: choosing core types and data structures, sequencing scaffold-vs-feature work, asking what concurrent actors share. Get the data structures right so downstream code becomes obvious.",
+   "zh": "写逻辑前，先选核心类型和数据结构。"
   },
   {
    "name": "redesign-from-first-principles",
    "group": "core",
-   "rule": "Redesign as if the requirement had been a foundational assumption from day one, instead of bolting it on."
+   "rule": "Redesign as if the requirement had been a foundational assumption from day one, instead of bolting it on.",
+   "zh": "加入新需求时，从基本约束重新推导设计。"
   },
   {
    "name": "attack-the-premise",
    "group": "core",
-   "rule": "Apply when two or more fixes that share one premise have failed the same gate. Write the premise down and test it directly before you write another fix that assumes it."
+   "rule": "Apply when two or more fixes that share one premise have failed the same gate. Write the premise down and test it directly before you write another fix that assumes it.",
+   "zh": "多次修复都失败时，直接验证共同假设。"
   },
   {
    "name": "subtract-before-you-add",
    "group": "core",
-   "rule": "Remove dead weight, redundant validators, and stub references first, then build on the simpler base."
+   "rule": "Remove dead weight, redundant validators, and stub references first, then build on the simpler base.",
+   "zh": "扩展功能前，先删除过时路径和重复校验。"
   },
   {
    "name": "minimize-reader-load",
    "group": "core",
-   "rule": "Count layers between question and answer, and hidden state in the reader's head; collapse one-caller wrappers and shrink mutable scope."
+   "rule": "Count layers between question and answer, and hidden state in the reader's head; collapse one-caller wrappers and shrink mutable scope.",
+   "zh": "代码难追踪时，减少间接调用和隐藏状态。"
   },
   {
    "name": "outcome-oriented-execution",
    "group": "core",
-   "rule": "Apply during planned rewrites and migrations with explicit phase boundaries. Converge on the target architecture; don't preserve smooth intermediate states with throwaway compatibility code."
+   "rule": "Apply during planned rewrites and migrations with explicit phase boundaries. Converge on the target architecture; don't preserve smooth intermediate states with throwaway compatibility code.",
+   "zh": "规划迁移时，围绕最终结构安排阶段。"
   },
   {
    "name": "experience-first",
    "group": "core",
-   "rule": "Choose user delight over implementation convenience; ship fewer polished features over more rough ones."
+   "rule": "Choose user delight over implementation convenience; ship fewer polished features over more rough ones.",
+   "zh": "决定功能取舍时，优先保证用户体验。"
   },
   {
    "name": "exhaust-the-design-space",
    "group": "core",
-   "rule": "Build 2-3 competing prototypes and compare side by side before committing."
+   "rule": "Build 2-3 competing prototypes and compare side by side before committing.",
+   "zh": "交互或架构没有先例时，制作多个原型对比。"
   },
   {
    "name": "build-the-lever",
    "group": "core",
-   "rule": "Apply to any non-trivial work, not just bulk work: edits, migrations, analyses, checks. Build the tool that does it or proves it (codemod, script, generator, or a skill your subagents follow) instead of working by hand. The tool is the artifact a reviewer can rerun."
+   "rule": "Apply to any non-trivial work, not just bulk work: edits, migrations, analyses, checks. Build the tool that does it or proves it (codemod, script, generator, or a skill your subagents follow) instead of working by hand. The tool is the artifact a reviewer can rerun.",
+   "zh": "任务复杂且需要复核时，制作能重跑的工具。"
   },
   {
    "name": "model-the-domain",
    "group": "architecture",
-   "rule": "Encode the domain in a structure instead of scattered conditionals."
+   "rule": "Encode the domain in a structure instead of scattered conditionals.",
+   "zh": "分支判断反复出现时，用数据结构表达领域规则。"
   },
   {
    "name": "boundary-discipline",
    "group": "architecture",
-   "rule": "Concentrate guards at system boundaries (CLI, config, network, external APIs); trust internal types and keep business logic in pure functions."
+   "rule": "Concentrate guards at system boundaries (CLI, config, network, external APIs); trust internal types and keep business logic in pure functions.",
+   "zh": "接入外部数据时，在系统边界统一校验。"
   },
   {
    "name": "type-system-discipline",
    "group": "architecture",
-   "rule": "Make illegal states unrepresentable, brand semantic primitives, parse external data at boundaries, exhaust variants, derive from authoritative schemas."
+   "rule": "Make illegal states unrepresentable, brand semantic primitives, parse external data at boundaries, exhaust variants, derive from authoritative schemas.",
+   "zh": "设计接口时，用类型排除非法状态。"
   },
   {
    "name": "make-operations-idempotent",
    "group": "architecture",
-   "rule": "Converge to the same end state regardless of partial prior runs."
+   "rule": "Converge to the same end state regardless of partial prior runs.",
+   "zh": "操作可能重试时，确保重复执行得到同一结果。"
   },
   {
    "name": "migrate-callers-then-delete-legacy-apis",
    "group": "architecture",
-   "rule": "Migrate callers and delete the old API in the same wave instead of preserving compatibility layers."
+   "rule": "Migrate callers and delete the old API in the same wave instead of preserving compatibility layers.",
+   "zh": "替换接口时，同步迁移调用方并删除旧接口。"
   },
   {
    "name": "separate-before-serializing-shared-state",
    "group": "architecture",
-   "rule": "Eliminate the sharing first; serialize structurally only when one shared writer is a real invariant."
+   "rule": "Eliminate the sharing first; serialize structurally only when one shared writer is a real invariant.",
+   "zh": "并发写入冲突时，先尝试拆分共享状态。"
   },
   {
    "name": "prove-it-works",
    "group": "verification",
-   "rule": "Apply after completing a task, before declaring done. Verify against the real artifact (run the feature, read the actual value, inspect the diff), not a proxy, self-report, or 'it compiles.'."
+   "rule": "Apply after completing a task, before declaring done. Verify against the real artifact (run the feature, read the actual value, inspect the diff), not a proxy, self-report, or 'it compiles.'.",
+   "zh": "宣布完成前，在真实产物上验证行为。"
   },
   {
    "name": "fix-root-causes",
    "group": "verification",
-   "rule": "Trace each symptom back to the first place the system went wrong and fix it there. A guard is a fix only when the state it handles is legitimate."
+   "rule": "Trace each symptom back to the first place the system went wrong and fix it there. A guard is a fix only when the state it handles is legitimate.",
+   "zh": "排查故障时，追踪最早出错的位置并修复。"
   },
   {
    "name": "sequence-verifiable-units",
    "group": "verification",
-   "rule": "Apply to multi-step work (sweeps, migrations, runs of similar edits) and to how you stack commits and PRs. Break work into small units that each end in a verifiable state, check each before the next, and order delivery so the sequence proves itself to a reviewer."
+   "rule": "Apply to multi-step work (sweeps, migrations, runs of similar edits) and to how you stack commits and PRs. Break work into small units that each end in a verifiable state, check each before the next, and order delivery so the sequence proves itself to a reviewer.",
+   "zh": "拆分多步任务时，让每一步都能独立验证。"
   },
   {
    "name": "test-behavior-not-implementation",
    "group": "verification",
-   "rule": "Apply when you write, change, or keep a test. Assert what the code's users can observe, so the test fails when that behavior breaks and keeps passing when only the internals change."
+   "rule": "Apply when you write, change, or keep a test. Assert what the code's users can observe, so the test fails when that behavior breaks and keeps passing when only the internals change.",
+   "zh": "编写测试时，断言用户能观察到的行为。"
   },
   {
    "name": "explain-the-number",
    "group": "verification",
-   "rule": "Apply before you trust, report, or act on a number you measured: a speedup, a regression, a throughput, a latency, or an eval result. Find what limits it, and rule out that it measured something other than the work you think."
+   "rule": "Apply before you trust, report, or act on a number you measured: a speedup, a regression, a throughput, a latency, or an eval result. Find what limits it, and rule out that it measured something other than the work you think.",
+   "zh": "采用测量结果前，查清限制因素和误差来源。"
   },
   {
    "name": "guard-the-context-window",
    "group": "delegation",
-   "rule": "Route bulk to subagents; keep summaries in the main thread, not raw payloads."
+   "rule": "Route bulk to subagents; keep summaries in the main thread, not raw payloads.",
+   "zh": "资料过多时，分派阅读并只汇总关键结论。"
   },
   {
    "name": "never-block-on-the-human",
    "group": "delegation",
-   "rule": "Proceed, present the result, let the human course-correct after the fact; reserve confirmation for irreversible actions."
+   "rule": "Proceed, present the result, let the human course-correct after the fact; reserve confirmation for irreversible actions.",
+   "zh": "遇到可逆决策时，先推进再说明选择。"
   },
   {
    "name": "encode-lessons-in-structure",
    "group": "meta",
-   "rule": "Encode the rule as a lint, metadata flag, runtime check, or script instead of more text."
+   "rule": "Encode the rule as a lint, metadata flag, runtime check, or script instead of more text.",
+   "zh": "同一要求反复提醒时，将它写成自动检查。"
   }
  ],
  "chapters": [
@@ -2000,7 +2065,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     const jumps = elsewhere.map(({ id, count }) => `<button type="button" class="btn" data-catalog-jump="${id}">${esc(pick([`${CATALOGS[id]} 中有 ${count} 条匹配，切换查看`, `View ${count} ${count === 1 ? 'match' : 'matches'} in ${CATALOGS[id]}`]))}</button>`).join('')
     byId('catalogEmpty').innerHTML = rows.length ? '' : `<p>${esc(t(jumps ? 'catalogElsewhere' : 'catalogNone'))}</p>${jumps}`
     byId('catalogCount').textContent = countLabel(rows.length, 'catalogCount')
-    byId('catalogList').innerHTML = rows.map((row) => `<div class="entry"><strong>${esc(row.name)}</strong>${row.group ? ` <span class="pill">${esc(row.group)}</span>` : ''}<p class="muted">${esc(row.description || row.when || row.rule)}</p></div>`).join('')
+    byId('catalogList').innerHTML = rows.map((row) => `<div class="entry"><strong>${esc(row.name)}</strong>${row.group ? ` <span class="pill">${esc(row.group)}</span>` : ''}<p class="muted">${esc(row.description || pick([row.zh, row.when || row.rule]))}</p></div>`).join('')
   }
 
   const chapterTitle = (c, titleLang = lang) => (titleLang === 'zh' ? c.titleZh : c.title).replaceAll('`', '')

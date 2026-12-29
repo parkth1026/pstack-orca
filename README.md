@@ -23,9 +23,9 @@ Open **pstack setup**, the only sidebar panel.
 
 1. **Install** detects local CLIs. Sync skills to Codex, Antigravity or Claude Code.
 2. **Role Overrides** optionally sets the five roles in `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles.
-3. **Quick Start** lets you copy commands and starter prompts. Choose `$name` for Codex or `/name` for Claude Code and Antigravity. Start with `/poteto-mode` and describe the goal, the checks and the evidence you want.
+3. **Quick Start** indexes 37 skills and 24 callable principles, plus 13 workflow examples. Search by command, scenario or group in English or Chinese. Matching groups expand as you type. Select `$` for Codex or `/` for Claude Code and Antigravity, then copy the command.
 
-Select **Open Visual Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 23 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
+Select **Open full Visual Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 23 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
 
 Or run the direct installer CLI from a checkout:
 
