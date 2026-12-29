@@ -249,10 +249,9 @@ async function loadTargets() {
   try {
     const res = await plugin.request('targets', undefined)
     if (gen !== mountGen) return
-    if (res.ok) {
-      set(targets, res)
-      syncSelectedTarget(res)
-    }
+    const next = res.ok ? res : null
+    set(targets, next)
+    syncSelectedTarget(next)
   } catch {}
 }
 

@@ -71,6 +71,7 @@ async function serve(t, overrides = {}) {
 
 const ready = (page) => page.waitForSelector('#hostBar .pill.ok')
 const sectionTop = (page, id) => page.evaluate((s) => document.getElementById(s).getBoundingClientRect().top, id)
+const settled = (page) => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)) }))
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 const background = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 const LIGHT = 'rgb(250, 249, 245)'
@@ -429,12 +430,11 @@ const checks = {
       const page = await open(`${url}#autonomy?lang=en`, options)
       if (url !== FILE_URL) await ready(page)
       const current = () => page.locator('#nav [aria-current]').evaluateAll((links) => links.map((el) => el.id))
-      const settled = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)) }))
       for (const id of ['workflows', 'diagrams', 'prompts', 'catalog', 'chapters', 'prompts', 'autonomy']) {
         const name = `${url === FILE_URL ? 'offline' : 'hosted'} ${JSON.stringify(options)} ${id}`
         await page.click(`#nav-${id}`)
         assert.deepEqual(await current(), [`nav-${id}`], name)
-        await settled()
+        await settled(page)
         assert.deepEqual(await current(), [`nav-${id}`], `${name} after the scroll`)
         const covered = await page.evaluate((s) => {
           const heading = document.querySelector(`#${s} h1, #${s} h2`).getBoundingClientRect()
@@ -444,7 +444,7 @@ const checks = {
         if (options.height > 900) continue
         for (const by of [6, -12]) {
           await page.evaluate((y) => scrollBy(0, y), by)
-          await settled()
+          await settled(page)
           assert.deepEqual(await current(), [`nav-${id}`], `${name} after scrolling ${by}px`)
         }
       }
@@ -453,6 +453,22 @@ const checks = {
     await Promise.all([FILE_URL, server.url, wrapped.server.url].map(async (url) => {
       for (const options of viewports) await visit(url, options)
     }))
+  },
+
+  'navigation: a section opened by URL keeps its gap below the target bar when the bar grows': async (t) => {
+    const { server } = await serve(t, { onTargets: async () => {
+      await new Promise((done) => { setTimeout(done, 100) })
+      return { ok: true, workspace: { displayName: 'feature/poteto-worker-102aadc43dd5' }, terminals: [{ id: 't1', title: LONG_NAME }] }
+    } })
+    await Promise.all([320, 375, 1200].flatMap((width) => ['zh', 'en'].map(async (lang) => {
+      const page = await open(`${server.url}#prompts?lang=${lang}`, { width, height: 800 })
+      await ready(page)
+      await settled(page)
+      const gap = await page.evaluate(() => document.getElementById('prompts').getBoundingClientRect().top - document.querySelector('.host-bar').getBoundingClientRect().bottom)
+      assert.ok(Math.abs(gap - 16) <= 2, `${width} ${lang}: gap is ${gap}`)
+      assert.equal(await page.getAttribute('#nav-prompts', 'aria-current'), 'location')
+      await page.context().close()
+    })))
   },
 
   'navigation: goto lands on its section, also when the URL is unchanged': async (t) => {

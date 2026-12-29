@@ -80,6 +80,7 @@ class Element {
   querySelectorAll(selector) { return [...this.descendants()].filter(matcher(selector)) }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn) }
+  getBoundingClientRect() { return { top: 0 } }
   scrollIntoView() { this.document.scrolledTo = this }
   fire(type, init = {}) {
     const event = { target: this, preventDefault() {}, ...init }
@@ -166,6 +167,7 @@ export async function openGuidePage({ server, hash = '', language = 'en-US', sto
     setTimeout: (fn, ms) => setTimeout(fn, ms).unref(),
     URL,
     scrollY: 0,
+    ResizeObserver: class { observe() {} },
     getSelection: () => ({ selectAllChildren: (el) => { selection = el } }),
     location,
     history: { replaceState: (_state, _title, url) => { location.hash = url } },

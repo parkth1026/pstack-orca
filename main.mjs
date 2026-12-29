@@ -356,23 +356,30 @@ function writeClipboard(text, platform = process.platform) {
 }
 
 export async function collectTargets(orca, agentsCache) {
-  let workspace = null
-  let agentRows = []
-  let chats = []
+  const failures = []
+  const ask = async (source, load) => {
+    try {
+      return await load()
+    } catch (err) {
+      const failure = `${source} unavailable: ${err?.message || err}`
+      failures.push(failure)
+      orca.log?.(failure)
+      return null
+    }
+  }
+  const liveSources = [
+    ask('workspace.readContext', () => orca.host.call('workspace.readContext')),
+    ask('agents.list', () => orca.host.call('agents.list')),
+    ask('orca agent list', () => orcaJson(['agent', 'list', '--worktree', 'active', '--json'], { timeout: 4000 })),
+  ]
+  const [workspace, live, listed] = await Promise.all(liveSources)
   let agents = []
-
   try {
-    workspace = await orca.host?.call?.('workspace.readContext')
-  } catch (err) {
-    orca.log?.(`workspace.readContext unavailable: ${err?.message || err}`)
-  }
+    agents = await agentsCache('installed')
+  } catch {}
+  if (failures.length === liveSources.length && agents.length === 0) return { ok: false, code: 'io_error', message: failures[0] }
 
-  try {
-    const res = await orca.host?.call?.('agents.list')
-    agentRows = Array.isArray(res?.agents) ? res.agents : []
-  } catch (err) {
-    orca.log?.(`agents.list unavailable: ${err?.message || err}`)
-  }
+  const agentRows = Array.isArray(live?.agents) ? live.agents : []
 
   const byTerminal = new Map()
   for (const row of agentRows) {
@@ -403,17 +410,10 @@ export async function collectTargets(orca, agentsCache) {
     }
   }
 
-  try {
-    const listed = await orcaJson(['agent', 'list', '--worktree', 'active', '--json'], { timeout: 4000 })
-    const raw = Array.isArray(listed?.agents) ? listed.agents : Array.isArray(listed) ? listed : []
-    chats = raw
-      .filter((a) => typeof a?.sessionId === 'string' && a.sessionId.startsWith('orca_session_id:') && !a.terminalId)
-      .map((a) => ({ id: a.sessionId, title: a.title || a.agent || a.sessionId, agent: a.agent || null, state: a.state || null }))
-  } catch {}
-
-  try {
-    agents = await agentsCache('installed')
-  } catch {}
+  const sessions = Array.isArray(listed?.agents) ? listed.agents : Array.isArray(listed) ? listed : []
+  const chats = sessions
+    .filter((a) => typeof a?.sessionId === 'string' && a.sessionId.startsWith('orca_session_id:') && !a.terminalId)
+    .map((a) => ({ id: a.sessionId, title: a.title || a.agent || a.sessionId, agent: a.agent || null, state: a.state || null }))
 
   return {
     ok: true,

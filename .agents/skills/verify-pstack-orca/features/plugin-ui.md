@@ -10,7 +10,7 @@ The Orca plugin (`orca-plugin.json`, `main.mjs`, `ui/panel.tsx`, `ui/prompts-pan
 - `plugin-release-entry` verifies the release package entry metadata for distribution.
 - `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, async `detectAgents` / `listAgentModels` (with normalized `efforts` strings), commands, and all 10 panel handlers via Node tests.
 - `guide-page-unit` runs `node --test test/guide-page.test.mjs`, which executes the real `guide/index.html` script against `startGuideServer` in the test DOM from `test/guide-dom.mjs`. It covers delivery modes, placeholders, copy and its failure message, save, language races, failed target refreshes, offline mode, corrupted storage, tabs, chapter rendering, filters, the readiness gate, and escaping. It does not cover layout, CSS, or a real browser.
-- `guide-browser` runs `node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs`, which drives `guide/index.html` in real Chrome from disk and through `startGuideServer`. It covers network requests, themes, keyboard focus, contrast, diagram legibility, and overflow from 320 to 1200 px. It needs `playwright-core` (global install or `PLAYWRIGHT_CORE`) and exits `2` when that is missing.
+- `guide-browser` runs `node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs`, which drives `guide/index.html` in real Chrome from disk and through `startGuideServer`. It covers network requests, themes, keyboard focus, contrast, diagram legibility, overflow from 320 to 1200 px, section navigation, and recovery when no target source answers. It needs `playwright-core` (global install or `PLAYWRIGHT_CORE`) and exits `2` when that is missing.
 
 ## How to get to it (user POV)
 

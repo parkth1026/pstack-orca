@@ -19,6 +19,7 @@
   --serif: Georgia, "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
   --mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
   --pinned: 0px;
+  --host-bar: 0px;
   accent-color: var(--accent);
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -48,8 +49,7 @@
   }
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: calc(var(--pinned) + 16px); }
-html:has(.host-bar) { scroll-padding-top: calc(var(--pinned) + 72px); }
+html { scroll-padding-top: calc(var(--pinned) + var(--host-bar) + 16px); }
 body { display: grid; grid-template-columns: 232px minmax(0, 1fr); margin: 0; color: var(--text); background: var(--bg); font: 14px/1.65 var(--sans); overflow-wrap: anywhere; }
 button, input, select { font: inherit; color: inherit; }
 button, label, summary, select { cursor: pointer; }
@@ -199,7 +199,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   #promptGrid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 959px) {
-  :root { --pinned: 47px; }
   body { display: block; }
   .side { top: -53px; z-index: 4; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 12px 5px; overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); }
   .side-foot { grid-area: 1 / 2; display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
@@ -216,7 +215,6 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   h2 { font-size: 20px; }
   main > section { margin-top: 36px; }
   .grid, .gates { grid-template-columns: minmax(0, 1fr); }
-  html:has(.host-bar) { scroll-padding-top: calc(var(--pinned) + 118px); }
   .card { padding: 14px; }
   .chapter { padding: 16px 14px; }
   input[type="search"], input[type="text"] { font-size: 16px; }
@@ -259,7 +257,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></symbol>
 </svg>
 
-<aside class="side">
+<aside class="side" id="side">
   <div class="brand"><span class="glyph"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><div>pstack Visual Guide<small id="versionLabel"></small></div></div>
   <nav class="nav" id="nav"></nav>
   <nav class="chapter-nav nav" id="chapterNav"></nav>
@@ -1251,8 +1249,11 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
       '需要 Orca 1.4.248 或更高版本，以及 Node.js 22 或更高版本。在终端运行下面的命令安装插件，然后在 Orca 侧边栏打开 pstack setup，把技能同步到 Codex、Antigravity 或 Claude Code。',
       'You need Orca 1.4.248 or later and Node.js 22 or later. Run this command in a terminal to install the plugin, then open pstack setup in the Orca sidebar and sync the skills to Codex, Antigravity, or Claude Code.',
     ],
-    gateTitle: ['放手过夜前，先满足 4 项硬条件', 'Meet four conditions before you step away'],
-    gateSub: ['缺任何一项就留在 L1 或 L2，盯着屏幕跑，先把缺口补上。', 'If any box is unchecked, stay in L1 or L2, keep watching, and close the gap first.'],
+    gateTitle: ['开跑前自检：4 项都满足再放手过夜', 'Pre-run checklist: four checks before you step away'],
+    gateSub: [
+      '这 4 项是你在本机开跑前的自检清单，缺任何一项就留在 L1 或 L2 盯着跑。它不能代替上游第 7 章的信任前提：每个阶段都能证明自己的结果，不达标就叫停；你也读过几份运行记录，并把反复出现的失误固化成工具、技能或检查。',
+      'Run through these four checks on your machine before each unattended run. If any box is unchecked, stay in L1 or L2 and keep watching. The list does not replace the trust chapter 7 asks you to earn first: every stage proves its work and can stop the line, and you have read a few transcripts and turned repeated failures into tools, skills, or checks.',
+    ],
     gateReady: ['4 / 4 已就绪', '4 / 4 ready'],
     ladderTitle: ['四阶路径：今天跑哪一步，何时放手', 'Four stages: what to run today, when to let go'],
     pitfallTitle: ['挂机常见失误与正确契约对照', 'Common overnight mistakes and the contract that fixes them'],
@@ -1272,6 +1273,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     promptTabs: ['提示词分类', 'Prompt categories'],
     promptSearch: ['搜索场景、技能或关键词', 'Search scenarios, skills, or keywords'],
     promptCount: ['条提示词', 'prompts'],
+    promptCountOne: ['条提示词', 'prompt'],
     promptNone: ['没有匹配的提示词，换个关键词或分类试试。', 'No matching prompts. Try another keyword or category.'],
     promptsFailed: ['提示词库读取失败，当前显示内置版本。', 'Could not read your prompt library. Showing the built-in prompts.'],
     pinned: ['已置顶', 'Pinned'],
@@ -1280,6 +1282,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     catalogTabs: ['索引分类', 'Catalog categories'],
     catalogSearch: ['过滤名称或说明', 'Filter by name or description'],
     catalogCount: ['条', 'entries'],
+    catalogCountOne: ['条', 'entry'],
     chapTitle: ['上游指南原文：总览与 10 个章节', 'Upstream guide: overview and 10 chapters'],
     chapLead: ['正文保留上游英文原文，随上游版本同步更新。', 'The original upstream text, updated with each upstream sync.'],
     chapterTabs: ['章节', 'Chapters'],
@@ -1322,7 +1325,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     { id: 'g1', title: ['你亲手做过，或盯着跑过一次', 'You did or watched the task once'], desc: ['先在 L1 盯着跑完一两个真实任务，清楚合格的交付长什么样。', 'Finish one or two real tasks in L1 first, so you know what a good result looks like.'] },
     { id: 'g2', title: ['仓库里有真实的验证技能', 'The repo has a real verification skill'], desc: ['运行过 /create-verification-skill，Agent 能启动并验收真实程序，不止于编译通过。', 'You ran /create-verification-skill, so agents check the running app and not only that it compiles.'] },
     { id: 'g3', title: ['过夜契约写全 4 个要素', 'The overnight contract has all four parts'], desc: ['独立 worktree、可判定通过与否的完成条件、提交授权、卡住时的退出条件。', 'A fresh worktree, a pass/fail finish condition, permission to commit, and a way out when stuck.'] },
-    { id: 'g4', title: ['约定决策日志和晨间审计', 'A decision log and a morning audit are set'], desc: ['提示词里写明 keep a decision log，第二天用 /show-me-your-work 先看 Attention 部分。', 'The prompt says keep a decision log. In the morning, /show-me-your-work lists the Attention items first.'] },
+    { id: 'g4', title: ['约定决策日志和晨间审计', 'A decision log and a morning audit are set'], desc: ['提示词里写明 keep a decision log，第二天运行 /show-me-your-work，先看报告结尾的 Attention 部分。', 'The prompt says keep a decision log. In the morning, run /show-me-your-work and start with the Attention section at the end of the report.'] },
   ]
 
   const STAGES = [
@@ -1364,7 +1367,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     [['帮我优化 4 小时性能', 'Work on perf for 4 hours'], ['done means p95 < 120ms 且单测全绿，每轮记入 decisions.tsv', 'done means p95 < 120ms and all tests pass, log each round in decisions.tsv'], ['时长不是验收条件，必须给出能判定通过与否的命令。', 'A duration is not a check. Give a command that passes or fails.']],
     [['直接在当前分支改完提交', 'Edit directly on the current branch'], ['in a fresh worktree off main', 'in a fresh worktree off main'], ['Orca 原生支持隔离 worktree，不会碰你未提交的改动。', 'Orca worktrees keep the run away from your uncommitted changes.']],
     [['不行就继续试，直到搞定', 'Keep trying until it works'], ['if truly stuck after 3 tries, stop and write up why', 'if truly stuck after 3 tries, stop and write up why'], ['给出退出条件，防止 Agent 悄悄放宽测试或改动需求。', 'A way out stops the agent from quietly relaxing tests or the goal.']],
-    [['睡醒翻 300 条对话找问题', 'Read 300 chat turns tomorrow'], ['keep a decision log，第二天运行 /show-me-your-work 或 /ketchup', 'keep a decision log, then run /show-me-your-work or /ketchup'], ['由另一个模型先审 decisions.tsv，你只看 Attention 清单。', 'Another model reviews decisions.tsv first, so you read only the Attention list.']],
+    [['睡醒翻 300 条对话找问题', 'Read 300 chat turns tomorrow'], ['keep a decision log，第二天运行 /show-me-your-work 审计', 'keep a decision log, then audit it with /show-me-your-work'], ['/show-me-your-work 会让另一家厂商的模型先审 decisions.tsv，你从报告结尾的 Attention 部分看起。/ketchup 只读地汇总最新进展和待你决定的事项，适合快速了解状态，不做审计。', '/show-me-your-work has a model from another vendor review decisions.tsv, and you start with the Attention section at the end of the report. /ketchup is a quick read-only summary of what changed and what waits on you, not an audit.']],
     [['以为所有 CLI 都有 /loop', 'Assume every CLI has /loop'], ['按宿主选择续跑方式', 'Pick the wake-up mechanism your host has'], ['Claude Code 用 /loop，Antigravity 用 schedule，其他宿主在一轮结束时给出续跑提示词。', 'Claude Code has /loop and Antigravity has schedule. Other hosts end the turn with a continuation prompt.']],
   ]
 
@@ -1373,7 +1376,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     { icon: 'search', stage: 'L1', chapter: '03-understand', title: ['改动前先查清机制和历史', 'Trace the mechanics and history first'], when: ['接手陌生代码、需求模糊或担心历史约束时，先只读调查，再动手。', 'For unfamiliar code, vague requests, or hidden constraints, investigate read-only before you edit.'], chips: ['/how', '/why', '/teach', '/in-your-own-words', '/blast-radius'], prompt: '/how do we cancel runs? do we have an n+1 when looking up runs? read-only first.' },
     { icon: 'scale', stage: 'L2', chapter: '04-design', title: ['跨边界设计、多模型竞争与对抗评审', 'Design, bakeoffs, and adversarial review'], when: ['架构定错的返工成本很高时，先定边界，再让多个候选竞争，并由其他厂商的模型裁判或挑错。', 'When a wrong design is expensive to undo, settle the boundary, compare candidates, and have another vendor\'s model judge or attack them.'], chips: ['/architect', '/arena', '/swarm', '/interrogate'], prompt: '/interrogate review this branch. keep only findings proven by running code.' },
     { icon: 'shield', stage: 'L0 / L2', chapter: '06-verify-and-ship', title: ['真实验证与合并交付', 'Real verification and shipping'], when: ['为项目建立验证技能，用真实程序证明行为，再把 PR 交给 babysit 和 shipping。', 'Build a verification skill for the project, prove behavior against the real app, then hand PRs to babysit and shipping.'], chips: ['/create-verification-skill', '/create-formal-verification-skill', 'babysit', 'land the stack'], prompt: '/poteto-mode babysit this pr. get it green.' },
-    { icon: 'moon', stage: 'L3', chapter: '07-overnight', title: ['过夜循环与多 PR 队列', 'Overnight loops and PR queues'], when: ['4 项硬条件都满足后再离开电脑。Agent 在独立 worktree 里按契约推进，并记录 decisions.tsv。', 'Step away once all four conditions hold. The agent works in its own worktree under the contract and records decisions.tsv.'], chips: ['im going to bed', 'autopilot-stack', 'autopilot-full', '/show-me-your-work', '/ketchup', 'pause safely'], prompt: '/poteto-mode autopilot these changes, but don\'t merge. i\'ll review and land in the morning.' },
+    { icon: 'moon', stage: 'L3', chapter: '07-overnight', title: ['过夜循环与多 PR 队列', 'Overnight loops and PR queues'], when: ['4 项开跑前自检都通过，也已按第 7 章积累起信任，再离开电脑。Agent 在独立 worktree 里按契约推进，并记录 decisions.tsv。', 'Step away once the four pre-run checks pass and you have earned the trust chapter 7 describes. The agent works in its own worktree under the contract and records decisions.tsv.'], chips: ['im going to bed', 'autopilot-stack', 'autopilot-full', '/show-me-your-work', '/ketchup', 'pause safely'], prompt: '/poteto-mode autopilot these changes, but don\'t merge. i\'ll review and land in the morning.' },
     { icon: 'loop', stage: 'L1 - L3', chapter: '10-recipes-and-pitfalls', title: ['常用配方、清理与持续改进', 'Recipes, cleanup, and improvement'], when: ['送审前清理多余注释和生硬文案，任务结束后把踩过的坑固化成技能、类型或 CI 检查。', 'Strip needless comments and stiff prose before review, then turn repeated mistakes into skills, types, or CI checks.'], chips: ['/tdd', '/no-comments', '/unslop', '/reflect', '/correct', '/automate-me'], prompt: '/correct mine recent commits and review feedback for recurring mistakes and encode guardrails.' },
   ]
 
@@ -1560,6 +1563,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     return pair[LANGS.indexOf(lang)]
   }
   const t = (key) => pick(TEXT[key])
+  const countLabel = (n, key) => `${n} ${t(n === 1 ? `${key}One` : key)}`
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
   const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`
 
@@ -1621,9 +1625,11 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     toast(res.ok ? res.detail || t('delivered') : res.message || t('failed'), !res.ok)
   }
 
+  const firstSkill = (text) => /(?:^|\s)(\/[a-z][a-z-]*)/.exec(text)?.[1] ?? ''
+
   async function saveSnippet(bar, text) {
-    const { title, when, skill } = bar.dataset
-    const res = await host.savePrompt({ title, category: 'custom', when, example: text, template: text, skill: skill || '/poteto-mode' }, lang)
+    const { title, when } = bar.dataset
+    const res = await host.savePrompt({ title, category: 'custom', when, example: text, template: text, skill: firstSkill(text) }, lang)
     if (!res.ok) return toast(res.message || t('failed'), true)
     toast(t('saved'))
     await host.sync(lang)
@@ -1648,8 +1654,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     ].join('')
   }
 
-  function snippet(key, text, { save = false, chapter = '', title = '', when = '', skill = '' } = {}) {
-    return `<div class="snippet"><pre class="code-snippet">${esc(text)}</pre><div class="snippet-actions" id="bar-${esc(key)}" lang="${HTML_LANG[lang]}" data-save="${save ? 'yes' : ''}" data-chapter="${esc(chapter)}" data-title="${esc(title)}" data-when="${esc(when)}" data-skill="${esc(skill)}"></div></div>`
+  function snippet(key, text, { save = false, chapter = '', title = '', when = '' } = {}) {
+    return `<div class="snippet"><pre class="code-snippet">${esc(text)}</pre><div class="snippet-actions" id="bar-${esc(key)}" lang="${HTML_LANG[lang]}" data-save="${save ? 'yes' : ''}" data-chapter="${esc(chapter)}" data-title="${esc(title)}" data-when="${esc(when)}"></div></div>`
   }
 
   function renderActions(root) {
@@ -1828,7 +1834,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     const needle = query.prompts.trim().toLowerCase()
     const items = promptItems().filter((p) => (category === 'all' || p.category === category)
       && `${p.title} ${p.when} ${p.template} ${p.skill || ''} ${p.id}`.toLowerCase().includes(needle))
-    byId('promptCount').textContent = `${items.length} ${t('promptCount')}`
+    byId('promptCount').textContent = countLabel(items.length, 'promptCount')
     setHtml(byId('promptGrid'), items.map((p) => `
       <article class="card prompt-card" data-prompt="${esc(p.id)}">
         <div><h3>${esc(p.title)}</h3><p class="muted">${esc(p.when)}</p></div>
@@ -1838,7 +1844,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
           ${p.skill ? `<span class="pill">${esc(p.skill)}</span>` : ''}
         </div>
         ${blankNames(p.template).length ? `<div class="blanks">${blankNames(p.template).map((name, i) => `<label>${esc(name)}<input type="text" id="blank-${esc(p.id)}-${i}" data-blank="${esc(name)}" value="${esc(blanks[p.id]?.[name] || '')}" autocomplete="off"></label>`).join('')}</div>` : ''}
-        ${snippet(`prompt-${p.id}`, fillBlanks(p.template, blanks[p.id]), { title: p.title, when: p.when, skill: p.skill })}
+        ${snippet(`prompt-${p.id}`, fillBlanks(p.template, blanks[p.id]), { title: p.title, when: p.when })}
       </article>`).join('') || `<p class="muted">${esc(t('promptNone'))}</p>`)
     renderActions(byId('promptGrid'))
   }
@@ -1847,7 +1853,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     renderTabs('catalogTabs')
     const needle = query.catalog.trim().toLowerCase()
     const rows = DATA[TABS.catalogTabs.active].filter((row) => Object.values(row).join(' ').toLowerCase().includes(needle))
-    byId('catalogCount').textContent = `${rows.length} ${t('catalogCount')}`
+    byId('catalogCount').textContent = countLabel(rows.length, 'catalogCount')
     byId('catalogList').innerHTML = rows.map((row) => `<div class="entry"><strong>${esc(row.name)}</strong>${row.group ? ` <span class="pill">${esc(row.group)}</span>` : ''}<p class="muted">${esc(row.description || row.when || row.rule)}</p></div>`).join('')
   }
 
@@ -1946,14 +1952,30 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   }
 
   let routedSection = null
+  const sectionTop = (id) => byId(id).getBoundingClientRect().top
+
+  function atRoutedSection() {
+    if (!routedSection) return false
+    const { id, y, top } = routedSection
+    return Math.abs(window.scrollY - y) < 2 || Math.abs(sectionTop(id) - top) < 2
+  }
 
   function goTo(id) {
     byId(id).scrollIntoView()
-    routedSection = { id, y: window.scrollY }
+    routedSection = { id, y: window.scrollY, top: sectionTop(id) }
+    setActiveSection(id)
   }
 
   function keepRoutedSectionInView() {
-    if (routedSection && Math.abs(window.scrollY - routedSection.y) < 2) goTo(routedSection.id)
+    if (atRoutedSection()) goTo(routedSection.id)
+  }
+
+  function measurePinnedBars() {
+    const side = byId('side')
+    const pinned = matchMedia('(max-width: 959px)').matches ? side.offsetHeight + parseFloat(getComputedStyle(side).top) : 0
+    document.documentElement.style.setProperty('--pinned', `${pinned}px`)
+    document.documentElement.style.setProperty('--host-bar', `${byId('hostBar').offsetHeight}px`)
+    keepRoutedSectionInView()
   }
 
   function switchLang(next) {
@@ -1968,15 +1990,20 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     if (route.section) goTo(route.section)
   }
 
-  function markActiveSection() {
-    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
-    const passed = SECTIONS.filter((s) => byId(s.id).getBoundingClientRect().top <= 160)
-    const active = atEnd ? SECTIONS.at(-1) : passed.at(-1) || SECTIONS[0]
-    if (byId(`nav-${active.id}`).getAttribute('aria-current')) return
+  function setActiveSection(id) {
+    if (byId(`nav-${id}`).getAttribute('aria-current')) return
     for (const s of SECTIONS) {
-      if (s === active) byId(`nav-${s.id}`).setAttribute('aria-current', 'location')
+      if (s.id === id) byId(`nav-${s.id}`).setAttribute('aria-current', 'location')
       else byId(`nav-${s.id}`).removeAttribute('aria-current')
     }
+  }
+
+  function markActiveSection() {
+    if (atRoutedSection()) return setActiveSection(routedSection.id)
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+    const landingLine = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
+    const passed = SECTIONS.filter((s) => sectionTop(s.id) <= landingLine + 24)
+    setActiveSection((atEnd ? SECTIONS.at(-1) : passed.at(-1) || SECTIONS[0]).id)
   }
 
   document.addEventListener('click', (e) => {
@@ -2072,6 +2099,9 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   // Reopening the guide at the URL it already shows fires popstate but not hashchange.
   addEventListener('popstate', applyRoute)
   addEventListener('scroll', markActiveSection, { passive: true })
+  const pinnedBars = new ResizeObserver(measurePinnedBars)
+  pinnedBars.observe(byId('side'))
+  pinnedBars.observe(byId('hostBar'))
 
   renderAll()
   applyRoute()
