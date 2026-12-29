@@ -85,7 +85,7 @@ orca orchestration worker-start --environment local --agent <cli> --worktree new
 ```
 
 - 纯只读问答未建 Item 时省略 `--item <n>`；凡有对应 Item 的所有 Worker（含调研、实现、独立审验者）均须传 `--item <n>`。
-- `--for '<msg_id>'` **仅用于**派发 Worker 回答 `question` 类跨会话消息（`orca orchestration worker-start --help`：`Link the worker to a question you are starting it to answer`，且 `The start never fails on it: the receipt says when the question could not be linked, and why.`）。收到 `handoff` 类跨会话消息时**必须省略** `--for`（对 `handoff` 误传 `--for '<msg_id>'` 时启动仍返回 `ok: true`，但回执带 `"questionNotLinked": "<msg_id> is not a question this Orca holds"`）；无论 `question` 还是 `handoff`，均按第 3.3 节执行相同的两段 `orca orchestration reply --id '<msg_id>'` 应答协议。
+- `--for '<msg_id>'` **仅用于**派发 Worker 回答 `question` 类跨会话消息（`orca orchestration worker-start --help`：`Link the worker to a question you are starting it to answer`，且 `The start never fails on it: the receipt says when the question could not be linked, and why.`）。收到 `handoff` 类跨会话消息时**必须省略** `--for`（对 `handoff` 误传 `--for '<msg_id>'` 时启动仍返回 `ok: true`，但回执带 `"questionNotLinked": "<msg_id>: <msg_id> is not a question this Orca holds"`；配对远端 `--on` 同样不挂接 `--for`，回执带 `"questionNotLinked": "<msg_id>: a worker on a paired computer can't be linked to a question"`）；无论 `question` 还是 `handoff`，均按第 3.3 节执行相同的两段 `orca orchestration reply --id '<msg_id>'` 应答协议。
 - 使用 `--worktree new-child` 派发独立审验者、首败后全新修复 Worker、以及对失败分支做 `Attack the Premise` 调查的只读 Worker 时，**必须**传 `--base-branch '<目标实际分支>'`（`new-child` 默认从仓库默认分支切出，不继承上游分支）。只要仓库具备轻量幂等引导 hook（`orca.yaml` setup hook / `--setup run`），一律优先使用 `new-child` 而非复用作者工作树。
 - **只读独立审验者复用既有工作树的严格受限例外（fail-closed）**：仅当以下 4 项前提**同时成立**时，允许只读独立审验者复用作者工作树；任一不满足即 fail-closed 退回 `new-child` 或中止升级：
   1. 仓库依赖裸 `new-child` 不会自动重建的重型 gitignored 本地依赖、二进制目录或文件系统联接/符号链接（junction/symlink），且当前不存在轻量幂等引导 hook。
@@ -117,7 +117,7 @@ Windows 上不同 CLI 的默认 Shell 不同（如 `codex` 默认走 PowerShell�
 
 当其他 Agent 或 Bot 以跨会话 `question` 或 `handoff` 消息 `<msg_id>` 提问或移交，且本 Bot 需要派 Worker 才能处理时，两种消息类型按不同规则处理 `worker-start --for`，但执行完全相同的两段同 ID `orca orchestration reply --id '<msg_id>'` 应答协议：
 
-1. **Turn 1 立即受理与按消息类型传参**：仅当来源消息为 `question` 时在 `worker-start` 中附 `--for '<msg_id>'`；来源消息为 `handoff` 时**必须省略** `--for`（对 `handoff` 误传 `--for '<msg_id>'` 虽仍返回 `ok: true`，但回执会报 `"questionNotLinked": "<msg_id> is not a question this Orca holds"`）。无论 `question` 还是 `handoff`，均在 Turn 1 同步回复同一 `<msg_id>` 发送简短受理回执：
+1. **Turn 1 立即受理与按消息类型传参**：仅当来源消息为 `question` 时在 `worker-start` 中附 `--for '<msg_id>'`；来源消息为 `handoff` 时**必须省略** `--for`（对 `handoff` 误传 `--for '<msg_id>'` 虽仍返回 `ok: true`，但回执会报 `"questionNotLinked": "<msg_id>: <msg_id> is not a question this Orca holds"`）。无论 `question` 还是 `handoff`，均在 Turn 1 同步回复同一 `<msg_id>` 发送简短受理回执：
    ```sh
    orca orchestration reply --id '<msg_id>' --body 'Accepted; dispatched <agent> worker for <scope>. Final result will follow on this message.'
    ```
