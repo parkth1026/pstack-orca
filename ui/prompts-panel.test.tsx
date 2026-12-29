@@ -96,21 +96,107 @@ test('prompts panel fills placeholders, dispatches fill-terminal without Enter, 
   await view.unmount()
 })
 
-test('prompts panel drops its old targets when Orca reports that no target source answers', async () => {
-  let down = false
+const liveTargets = (id: string) => ({
+  ok: true,
+  workspace: null,
+  terminals: [{ id, title: `Terminal ${id}`, agent: 'codex', state: 'waiting' }],
+  chats: [],
+  agents: [],
+})
+const emptyTargets = { ok: true, workspace: null, terminals: [], chats: [], agents: [] }
+const probeFailure = { ok: false, code: 'io_error', message: 'agents.list unavailable: Orca is down' }
+
+async function mountWithTargets(locale: string, first: () => unknown) {
+  let answer = first
+  const dispatches: unknown[] = []
   const host = mockHost({
-    env: { locale: 'en' },
     requests: {
-      prompts: () => ({ ok: true, items: baseItems, customCount: 0, overrideCount: 0 }),
-      targets: () => (down
-        ? { ok: false, code: 'io_error', message: 'Orca is down' }
-        : { ok: true, workspace: null, terminals: [{ id: 'term-9', title: 'Codex CLI', agent: 'codex', state: 'waiting' }], chats: [], agents: [] }),
+      prompts: () => ({ ok: true, items: [baseItems[1]], customCount: 0, overrideCount: 0 }),
+      targets: () => answer(),
+      dispatch: (payload: unknown) => {
+        dispatches.push(payload)
+        return { ok: true, mode: 'fill-terminal', detail: 'Delivered' }
+      },
     },
   })
-  const view = await mount(promptsPanel, { host })
-  assert.ok(view.find({ label: 'Delivery target' }))
-  down = true
-  await view.press(view.find({ label: 'Refresh targets', type: 'IconButton' }))
-  assert.ok(view.find({ text: 'No active terminal/chat (copy available)' }))
+  const view = await mount(promptsPanel, { host, locale })
+  const count = (query: Parameters<typeof view.findAll>[0]) => view.findAll(query).length
+  const button = (text: string) => count({ text, type: 'Button' })
+  const refreshWith = async (next: () => unknown, control: Parameters<typeof view.press>[0]) => {
+    answer = next
+    await view.press(control)
+  }
+  return { view, count, button, refreshWith, dispatches }
+}
+
+const refreshIcon = { label: 'Refresh targets', type: 'IconButton' }
+const retryButton = { text: 'Retry', type: 'Button' }
+const emptyText = { text: 'No active terminal/chat (copy available)' }
+const failureTitle = { label: 'Could not load delivery targets', type: 'Callout' }
+
+for (const [name, fail] of [
+  ['an ok: false response', () => probeFailure],
+  ['a rejected request', () => { throw new Error(probeFailure.message) }],
+] as const) {
+  test(`prompts panel reports ${name} as a failed target probe, not as an empty list`, async () => {
+    const { view, count, button, refreshWith, dispatches } = await mountWithTargets('en', () => liveTargets('old'))
+    assert.equal(button('Fill input'), 1)
+    assert.equal(button('Fill & send'), 1)
+
+    await refreshWith(fail, refreshIcon)
+    assert.equal(count(failureTitle), 1)
+    assert.ok(view.find({ text: probeFailure.message }))
+    assert.equal(count(retryButton), 1)
+    assert.equal(count(emptyText), 0)
+    assert.equal(count({ label: 'Delivery target' }), 0)
+    assert.equal(button('Fill input'), 0)
+    assert.equal(button('Fill & send'), 0)
+
+    await view.press({ text: 'Copy', type: 'Button' })
+    assert.deepEqual(dispatches, [{ mode: 'copy', text: '/poteto-mode <symptom>. repro first.' }])
+    await view.unmount()
+  })
+}
+
+test('prompts panel shows the empty-list text without a failure when the probe succeeds with no targets', async () => {
+  const { view, count, button, refreshWith } = await mountWithTargets('en', () => probeFailure)
+  assert.equal(count(failureTitle), 1)
+
+  await refreshWith(() => emptyTargets, retryButton)
+  assert.equal(count(emptyText), 1)
+  assert.equal(count(refreshIcon), 1)
+  assert.equal(count({ type: 'Callout' }), 0)
+  assert.equal(count(retryButton), 0)
+  assert.equal(button('Fill input'), 0)
+  assert.equal(button('Fill & send'), 0)
+  assert.equal(button('Copy'), 1)
+  await view.unmount()
+})
+
+test('prompts panel delivers to the new target after a retry recovers', async () => {
+  const { view, count, refreshWith, dispatches } = await mountWithTargets('en', () => liveTargets('old'))
+  await refreshWith(() => probeFailure, refreshIcon)
+  await refreshWith(() => liveTargets('fresh'), retryButton)
+  assert.equal(count({ type: 'Callout' }), 0)
+  assert.equal(count(emptyText), 0)
+  assert.equal(count({ label: 'Delivery target' }), 1)
+
+  const text = '/poteto-mode <symptom>. repro first.'
+  await view.press({ text: 'Fill input', type: 'Button' })
+  await view.press({ text: 'Fill & send', type: 'Button' })
+  assert.deepEqual(dispatches, [
+    { mode: 'fill-terminal', targetId: 'fresh', text },
+    { mode: 'send-terminal', targetId: 'fresh', text },
+  ])
+  await view.unmount()
+})
+
+test('prompts panel reports a failed target probe in Chinese', async () => {
+  const { view, count, button } = await mountWithTargets('zh-CN', () => probeFailure)
+  assert.equal(count({ label: '目标探测失败', type: 'Callout' }), 1)
+  assert.ok(view.find({ text: probeFailure.message }))
+  assert.equal(button('重试'), 1)
+  assert.equal(button('复制'), 1)
+  assert.equal(count({ text: '当前无活跃终端/对话（可复制）' }), 0)
   await view.unmount()
 })
