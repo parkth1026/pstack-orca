@@ -253,6 +253,39 @@ test('collectTargets and dispatchPrompt fill terminal without Enter, send with E
   assert.equal((await dispatchPrompt(orca, { mode: 'launch-agent', agent: 'bad & cli', text: 'hi' })).code, 'invalid_config')
 })
 
+test('collectTargets reports a failure only when no target source answers', async (t) => {
+  const savedCli = process.env.ORCA_CLI_COMMAND
+  process.env.ORCA_CLI_COMMAND = join(tmpdir(), 'pstack-missing-orca.exe')
+  t.after(() => {
+    if (savedCli === undefined) delete process.env.ORCA_CLI_COMMAND
+    else process.env.ORCA_CLI_COMMAND = savedCli
+  })
+  const orcaWith = (answers) => ({
+    log: () => {},
+    host: {
+      call: async (method) => {
+        if (!(method in answers)) throw new Error(`${method} is down`)
+        return answers[method]
+      },
+    },
+  })
+  const collect = (answers, agentsCache) => {
+    const orca = orcaWith(answers)
+    return collectTargets(orca, agentsCache ?? (() => detectAgents(orca)))
+  }
+
+  const down = await collect({})
+  assert.deepEqual([down.ok, down.code], [false, 'io_error'])
+  assert.match(down.message, /workspace\.readContext is down/)
+  assert.equal((await collect({}, async () => { throw new Error('cache is down') })).ok, false)
+  assert.equal((await collectTargets({}, async () => [])).ok, false)
+
+  const nothing = { ok: true, workspace: null, terminals: [], chats: [], agents: [] }
+  assert.deepEqual(await collect({ 'workspace.readContext': null }), nothing)
+  assert.deepEqual(await collect({ 'agents.list': { agents: [] } }), nothing)
+  assert.deepEqual(await collect({}, async () => [{ id: 'codex', name: 'Codex' }]), { ...nothing, agents: [{ id: 'codex', name: 'Codex' }] })
+})
+
 test('concurrent open-guide calls share one server and deactivate stops it', async (t) => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'pstack-worker-test-'))
   const cli = join(fakeHome, process.platform === 'win32' ? 'orca.cmd' : 'orca.sh')

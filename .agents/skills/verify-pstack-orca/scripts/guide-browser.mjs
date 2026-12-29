@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const { startGuideServer } = await import(pathToFileURL(join(ROOT, 'scripts', 'guide-server.mjs')))
+const { collectTargets, detectAgents } = await import(pathToFileURL(join(ROOT, 'main.mjs')))
 const { BUILTIN_PROMPTS } = await import(pathToFileURL(join(ROOT, 'scripts', 'prompts.mjs')))
 const FILE_URL = pathToFileURL(join(ROOT, 'guide', 'index.html')).href
 const WIDTHS = [320, 375, 600, 768, 960, 1200]
@@ -38,8 +39,8 @@ const fakeClipboard = (works) => {
   if (!works) document.execCommand = () => false
 }
 
-async function open(url, { width = 1200, height = 900, colorScheme = 'light', clipboard = true, reducedMotion = 'no-preference', init } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion })
+async function open(url, { width = 1200, height = 900, colorScheme = 'light', clipboard = true, reducedMotion = 'no-preference', hasTouch = false, init } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion, hasTouch })
   const page = await context.newPage()
   page.requests = []
   page.errors = []
@@ -346,6 +347,37 @@ const checks = {
     await page.context().close()
   },
 
+  'hosted: when every real target source fails the page shows an error with Retry, and an empty Orca stays connected': async (t) => {
+    const savedCli = process.env.ORCA_CLI_COMMAND
+    process.env.ORCA_CLI_COMMAND = join(tmpdir(), 'pstack-missing-orca.exe')
+    t.after(() => { if (savedCli === undefined) delete process.env.ORCA_CLI_COMMAND; else process.env.ORCA_CLI_COMMAND = savedCli })
+    let terminals = [{ id: 't1', title: 'Codex' }]
+    let down = false
+    const orca = {
+      log: () => {},
+      host: { call: async (method) => {
+        if (down) throw new Error(`${method} is down`)
+        return method === 'workspace.readContext' ? { displayName: 'demo', terminals } : { agents: [] }
+      } },
+    }
+    const { server } = await serve(t, { onTargets: () => collectTargets(orca, () => detectAgents(orca)) })
+    const page = await open(`${server.url}#autonomy?lang=en`)
+    await page.waitForSelector('#targetSelect')
+    down = true
+    await page.click('#refreshTargetsBtn')
+    await page.waitForSelector('#hostBar .pill.danger', { timeout: 10000 })
+    assert.equal(await page.locator('#targetSelect, [data-act=send], [data-act=fill], [data-act=save]').count(), 0)
+    assert.match(await page.innerText('#hostBar'), /workspace\.readContext is down/)
+    assert.equal((await page.innerText('#refreshTargetsBtn')).trim(), 'Retry')
+    down = false
+    terminals = []
+    await page.click('#refreshTargetsBtn')
+    await ready(page)
+    assert.match(await page.innerText('#hostBar'), /No active terminal or chat/)
+    assert.equal((await page.innerText('#refreshTargetsBtn')).trim(), 'Refresh targets')
+    await page.context().close()
+  },
+
   'hosted: a late Chinese response does not replace the English page': async (t) => {
     let release
     const held = new Promise((done) => { release = done })
@@ -381,6 +413,46 @@ const checks = {
       }
       await page.context().close()
     }
+  },
+
+  'navigation: clicking a section marks that section as current, at once and after a small scroll': async (t) => {
+    const { server } = await serve(t)
+    const wrapped = await serve(t, { onTargets: async () => ({ ok: true, workspace: { displayName: 'feature/poteto-worker-102aadc43dd5' }, terminals: [{ id: 't1', title: LONG_NAME }] }) })
+    const viewports = [
+      { width: 320, height: 800 },
+      { width: 375, height: 800 },
+      { width: 375, height: 800, hasTouch: true },
+      { width: 1200, height: 900 },
+      { width: 1200, height: 3000 },
+    ]
+    const visit = async (url, options) => {
+      const page = await open(`${url}#autonomy?lang=en`, options)
+      if (url !== FILE_URL) await ready(page)
+      const current = () => page.locator('#nav [aria-current]').evaluateAll((links) => links.map((el) => el.id))
+      const settled = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)) }))
+      for (const id of ['workflows', 'diagrams', 'prompts', 'catalog', 'chapters', 'prompts', 'autonomy']) {
+        const name = `${url === FILE_URL ? 'offline' : 'hosted'} ${JSON.stringify(options)} ${id}`
+        await page.click(`#nav-${id}`)
+        assert.deepEqual(await current(), [`nav-${id}`], name)
+        await settled()
+        assert.deepEqual(await current(), [`nav-${id}`], `${name} after the scroll`)
+        const covered = await page.evaluate((s) => {
+          const heading = document.querySelector(`#${s} h1, #${s} h2`).getBoundingClientRect()
+          return !document.elementFromPoint(heading.left + 5, heading.top + 2)?.closest('h1, h2')
+        }, id)
+        assert.equal(covered, false, `${name}: the title is covered`)
+        if (options.height > 900) continue
+        for (const by of [6, -12]) {
+          await page.evaluate((y) => scrollBy(0, y), by)
+          await settled()
+          assert.deepEqual(await current(), [`nav-${id}`], `${name} after scrolling ${by}px`)
+        }
+      }
+      await page.context().close()
+    }
+    await Promise.all([FILE_URL, server.url, wrapped.server.url].map(async (url) => {
+      for (const options of viewports) await visit(url, options)
+    }))
   },
 
   'navigation: goto lands on its section, also when the URL is unchanged': async (t) => {

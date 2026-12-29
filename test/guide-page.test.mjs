@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { startGuideServer } from '../scripts/guide-server.mjs'
+import { listPrompts, savePrompt } from '../scripts/prompts.mjs'
 import { openGuidePage } from './guide-dom.mjs'
 
 const PROMPT = { id: 'fix', category: 'daily', stage: 'L1', skill: '/poteto-mode', title: 'Fix a bug', when: 'Repro first', example: '', template: '/poteto-mode fix <bug> in <file>', builtin: true, pinned: false, placeholders: ['bug', 'file'] }
@@ -148,6 +152,57 @@ test('saving a guide snippet creates a custom prompt and shows it in the workben
   const { item } = promptRequests.find((r) => r.action === 'save')
   assert.deepEqual([item.title, item.category, item.template], [title, 'custom', text])
   assert.ok(page.byId('promptGrid').querySelectorAll('h3').some((h) => h.textContent === title))
+})
+
+test('a saved snippet is labelled with the skill it runs, and the library filters by that label', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'pstack-guide-save-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const server = await startGuideServer({
+    onTargets: async () => TARGETS,
+    onPrompts: async ({ action, item, lang }) => (action === 'save' ? savePrompt({ home, item, lang }) : listPrompts({ home, lang })),
+  })
+  t.after(() => server.close())
+  const page = await openGuidePage({ server })
+  const savedSkills = () => listPrompts({ home, lang: 'en' }).items.filter((p) => !p.builtin).map((p) => p.skill)
+  const listed = () => page.byId('promptGrid').querySelectorAll('h3').map((h) => h.textContent)
+
+  const setup = page.byId('ladderGrid').querySelector('.stage-card')
+  await page.click(button(setup, 'save'))
+  assert.deepEqual(savedSkills(), ['/create-verification-skill'])
+  await page.click(page.byId('promptTabs-custom'))
+  assert.equal(page.byId('promptCount').textContent, '1 prompt')
+  assert.deepEqual(page.byId('promptGrid').querySelectorAll('.pill').map((el) => el.textContent), ['/create-verification-skill'])
+  await page.type(page.byId('promptSearch'), '/create-verification-skill')
+  assert.deepEqual(listed(), [setup.querySelector('h3').textContent])
+  await page.type(page.byId('promptSearch'), '/poteto-mode')
+  assert.deepEqual(listed(), [])
+  assert.equal(page.byId('promptCount').textContent, '0 prompts')
+  await page.type(page.byId('promptSearch'), '')
+
+  for (const card of page.byId('ladderGrid').querySelectorAll('.stage-card').slice(1)) await page.click(button(card, 'save'))
+  assert.deepEqual(savedSkills(), ['/poteto-mode', '/arena', '/poteto-mode', '/create-verification-skill'])
+  assert.equal(page.byId('promptCount').textContent, '4 prompts')
+
+  await page.click(page.byId('chapterTabs-02-poteto-mode'))
+  const plain = page.byId('chapterContent').querySelectorAll('.snippet').find((el) => el.querySelector('pre').textContent.trim() === 'continue')
+  await page.click(button(plain, 'save'))
+  assert.equal(savedSkills()[0], '')
+})
+
+test('counts use the singular for exactly one item in English and one form in Chinese', async () => {
+  const page = await openGuidePage()
+  const count = () => page.byId('catalogCount').textContent
+  assert.equal(count(), '22 entries')
+  await page.type(page.byId('catalogSearch'), 'investigation')
+  assert.equal(count(), '1 entry')
+  await page.type(page.byId('catalogSearch'), 'no such playbook')
+  assert.equal(count(), '0 entries')
+  await page.type(page.byId('catalogSearch'), 'investigation')
+  await page.type(page.byId('promptSearch'), 'babysit-ship')
+  assert.equal(page.byId('promptCount').textContent, '1 prompt')
+  await page.click(page.byId('langBtn'))
+  assert.equal(count(), '1 条')
+  assert.equal(page.byId('promptCount').textContent, '1 条提示词')
 })
 
 test('language comes from the URL first, and switching it reloads prompts and is remembered', async (t) => {

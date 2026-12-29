@@ -95,3 +95,22 @@ test('prompts panel fills placeholders, dispatches fill-terminal without Enter, 
 
   await view.unmount()
 })
+
+test('prompts panel drops its old targets when Orca reports that no target source answers', async () => {
+  let down = false
+  const host = mockHost({
+    env: { locale: 'en' },
+    requests: {
+      prompts: () => ({ ok: true, items: baseItems, customCount: 0, overrideCount: 0 }),
+      targets: () => (down
+        ? { ok: false, code: 'io_error', message: 'Orca is down' }
+        : { ok: true, workspace: null, terminals: [{ id: 'term-9', title: 'Codex CLI', agent: 'codex', state: 'waiting' }], chats: [], agents: [] }),
+    },
+  })
+  const view = await mount(promptsPanel, { host })
+  assert.ok(view.find({ label: 'Delivery target' }))
+  down = true
+  await view.press(view.find({ label: 'Refresh targets', type: 'IconButton' }))
+  assert.ok(view.find({ text: 'No active terminal/chat (copy available)' }))
+  await view.unmount()
+})
