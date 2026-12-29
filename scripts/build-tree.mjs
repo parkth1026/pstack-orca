@@ -511,7 +511,12 @@ export function buildTree({ source, outDir = DEFAULT_OUT, guideOut, guideTemplat
     renderProblems: rendered.renderProblems,
     anchors,
   })
-  const guide = guideFile ? renderGuide({ source: resolvedSource, templatePath: guideTemplate, outFile: guideFile }) : null
+  const guide = guideFile ? renderGuide({
+    source: resolvedSource,
+    templatePath: guideTemplate,
+    outFile: guideFile,
+    treeNames: [...rendered.files.keys()].flatMap((path) => /^skills\/[^/]+\/SKILL\.md$/.test(path) ? [path.split('/')[1]] : []),
+  }) : null
   if (guide) problems.push(...guide.problems)
   if (problems.length > 0) {
     return { ok: false, code: 'validation_failed', problems, version: rendered.version, commit: rendered.commit }

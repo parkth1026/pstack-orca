@@ -42,62 +42,18 @@ const zh = {
   presetSkipped: (tier: string, names: string) => `已应用 pstack 推荐（${tier}）。没有检测到 ${names}，已跳过。`,
   presetPartial: (tier: string) => `已应用 pstack 推荐（${tier}），不可用席位已跳过。`,
   quickTitle: '快速入门',
-  quickIntro: '日常从 /poteto-mode 开始，写清目标、完成条件和想看的证据。新仓库先建验证技能，跨模块改动先做设计，提交前再审验。',
+  quickIntro: (prefix: string) => `用 ${prefix}poteto-mode 写清目标、验收条件和想看的证据。`,
+  quickSearch: '搜索技能、场景或分类',
+  quickEmpty: '没有匹配的命令或示例',
+  quickClear: '清空搜索',
+  quickCount: (skills: number, examples: number) => `共 ${skills + examples} 项 · ${skills} 个技能 · ${examples} 条示例`,
   quickPrefix: 'Claude Code 和 Antigravity 用 /name，Codex 用 $name。选择前缀后，复制的命令会同步切换。',
   copy: '复制',
   copied: '已复制',
   copyFailed: '复制失败，请选中上方命令手动复制。',
-  openGuide: '打开可视化指南',
+  openGuide: '打开完整可视化指南',
   openGuideOpening: '正在打开可视化指南…',
-  openGuideHint: '大屏查看 11 章中英双语全文、3 张流程图和 23 条可填空复制的模板。可将 guide/index.html 单文件发给同事，双击即可离线阅读。',
-  guideGroups: [
-    {
-      title: '开始任务与验证',
-      items: [
-        { code: 'poteto-mode', body: '描述任务，让 Agent 选择工作流程。' },
-        { code: 'create-verification-skill', body: '把项目的启动、操作和验收方法写成可重复执行的验证技能。' },
-        { code: 'poteto-help', body: '按任务查找适用的技能和示例。' },
-      ],
-    },
-    {
-      title: '常用起手式',
-      items: [
-        { code: 'poteto-mode <现象>。先复现再修复，给出修复前后的输出。', body: '修复缺陷时，先让 Agent 证明问题存在。' },
-        { code: 'poteto-mode 新增 <功能>，验证 <验收条件>，保留 <现有行为>。', body: '新增功能时，明确哪些行为必须保留。' },
-        { code: 'poteto-mode 重构 <模块>，用相同样例对比改动前后的输出。', body: '重构时，先记录现有行为。' },
-      ],
-    },
-    {
-      title: '理解代码',
-      items: [
-        { code: 'how', body: '追踪代码当前的执行路径。' },
-        { code: 'why', body: '查阅提交历史，解释当时的设计原因。' },
-      ],
-    },
-    {
-      title: '设计与审验',
-      items: [
-        { code: 'architect', body: '先确定数据结构、接口与模块边界。' },
-        { code: 'arena', body: '让多个模型独立提出方案，再交叉评审。' },
-        { code: 'interrogate', body: '审查当前改动，要求提供能复现问题的证据。' },
-      ],
-    },
-    {
-      title: '提交前清理',
-      items: [
-        { code: 'deslop', body: '清理冗余代码，保持仓库原有风格。' },
-        { code: 'no-comments', body: '请独立审查者删除多余注释并标出临时修补。' },
-      ],
-    },
-    {
-      title: '交接与复盘',
-      items: [
-        { code: 'ketchup', body: '汇总离开期间的改动和待决定事项。' },
-        { code: 'correct', body: '把反复出现的问题转成仓库约束或测试。' },
-        { code: 'show-me-your-work', body: '审验长任务的决策日志，查看需要关注的取舍。' },
-      ],
-    },
-  ],
+  openGuideHint: '侧栏可速查全部技能。完整指南用 11 章双语内容深入讲解原理，含 3 张流程图和 23 条可填空复制的模板。',
   loading: '正在读取状态',
   retry: '重试',
   failed: '操作失败',
@@ -202,62 +158,18 @@ const en: typeof zh = {
   presetSkipped: (tier, names) => `Applied pstack ${tier} preset. Skipped ${names}: not detected.`,
   presetPartial: (tier) => `Applied pstack ${tier} preset. Unavailable seats were skipped.`,
   quickTitle: 'Quick Start',
-  quickIntro: 'Start with /poteto-mode and state the goal, the checks that must pass and the evidence you want. Set up verification in a new repo, design changes across modules and review before committing.',
+  quickIntro: (prefix) => `Start with ${prefix}poteto-mode. State the goal, checks and evidence you want.`,
+  quickSearch: 'Search skills, scenarios or groups',
+  quickEmpty: 'No matching commands or examples',
+  quickClear: 'Clear search',
+  quickCount: (skills, examples) => `${skills + examples} total · ${skills} ${skills === 1 ? 'skill' : 'skills'} · ${examples} ${examples === 1 ? 'example' : 'examples'}`,
   quickPrefix: 'Claude Code and Antigravity use /name. Codex uses $name. Choose a prefix to update every command before copying.',
   copy: 'Copy',
   copied: 'Copied',
   copyFailed: 'Copy failed. Select the command above and copy it manually.',
-  openGuide: 'Open Visual Guide',
+  openGuide: 'Open full Visual Guide',
   openGuideOpening: 'Opening Visual Guide…',
-  openGuideHint: 'Read all 11 chapters in Chinese and English, view 3 flowcharts and fill in 23 templates to copy. Share guide/index.html as a single file that opens offline.',
-  guideGroups: [
-    {
-      title: 'Start and verify',
-      items: [
-        { code: 'poteto-mode', body: 'Describe the task and let the agent choose a workflow.' },
-        { code: 'create-verification-skill', body: 'Teach the agent how to launch, drive and verify this project.' },
-        { code: 'poteto-help', body: 'Find skills and examples for your task.' },
-      ],
-    },
-    {
-      title: 'Common starters',
-      items: [
-        { code: 'poteto-mode <symptom>. Reproduce it first, fix it and show the output before and after.', body: 'Confirm the bug before changing code.' },
-        { code: 'poteto-mode Add <feature>. Verify <checks> and preserve <behavior>.', body: 'Specify what a new feature must keep working.' },
-        { code: 'poteto-mode Refactor <module>. Compare output on the same examples before and after.', body: 'Record current behavior before refactoring.' },
-      ],
-    },
-    {
-      title: 'Understand the code',
-      items: [
-        { code: 'how', body: 'Trace the current execution path.' },
-        { code: 'why', body: 'Look up the reasoning behind a design in commit history.' },
-      ],
-    },
-    {
-      title: 'Design and review',
-      items: [
-        { code: 'architect', body: 'Define data structures, interfaces and module boundaries first.' },
-        { code: 'arena', body: 'Compare independent proposals through cross-model review.' },
-        { code: 'interrogate', body: 'Challenge a change and ask for reproducible findings.' },
-      ],
-    },
-    {
-      title: 'Clean up before committing',
-      items: [
-        { code: 'deslop', body: 'Remove redundant code and match the project style.' },
-        { code: 'no-comments', body: 'Have an independent reviewer remove redundant comments and flag workarounds.' },
-      ],
-    },
-    {
-      title: 'Handoff and follow-up',
-      items: [
-        { code: 'ketchup', body: 'Catch up on changes and pending decisions.' },
-        { code: 'correct', body: 'Turn recurring mistakes into project constraints or tests.' },
-        { code: 'show-me-your-work', body: 'Audit the decision log after a long run.' },
-      ],
-    },
-  ],
+  openGuideHint: 'Find every skill here. Explore the principles in 11 bilingual chapters, 3 flowcharts and 23 fill-and-copy templates in the guide.',
   loading: 'Loading status',
   retry: 'Retry',
   failed: 'Something went wrong',

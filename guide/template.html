@@ -995,7 +995,7 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     const jumps = elsewhere.map(({ id, count }) => `<button type="button" class="btn" data-catalog-jump="${id}">${esc(pick([`${CATALOGS[id]} 中有 ${count} 条匹配，切换查看`, `View ${count} ${count === 1 ? 'match' : 'matches'} in ${CATALOGS[id]}`]))}</button>`).join('')
     byId('catalogEmpty').innerHTML = rows.length ? '' : `<p>${esc(t(jumps ? 'catalogElsewhere' : 'catalogNone'))}</p>${jumps}`
     byId('catalogCount').textContent = countLabel(rows.length, 'catalogCount')
-    byId('catalogList').innerHTML = rows.map((row) => `<div class="entry"><strong>${esc(row.name)}</strong>${row.group ? ` <span class="pill">${esc(row.group)}</span>` : ''}<p class="muted">${esc(row.description || row.when || row.rule)}</p></div>`).join('')
+    byId('catalogList').innerHTML = rows.map((row) => `<div class="entry"><strong>${esc(row.name)}</strong>${row.group ? ` <span class="pill">${esc(row.group)}</span>` : ''}<p class="muted">${esc(row.description || pick([row.zh, row.when || row.rule]))}</p></div>`).join('')
   }
 
   const chapterTitle = (c, titleLang = lang) => (titleLang === 'zh' ? c.titleZh : c.title).replaceAll('`', '')

@@ -5,6 +5,8 @@ All notable changes to `pstack-orca` are documented in this file.
 ## Unreleased
 
 ### Added
+- Quick Start searches all 37 skills and 24 callable principles in English and Chinese. The first group includes 13 copyable workflow examples.
+- The Visual Guide includes `/deslop` and Chinese scenarios. The build checks both catalogs against the merged skill tree and reports missing, extra or duplicate commands.
 - Full Chinese translation of the upstream guide (overview and 10 chapters) in the Visual Guide. Chapters follow the page language, and a button in each chapter swaps the original and the translation. Links to a section land on the same heading in both languages. `guide/chapters-zh/` holds the translations, and the build fails when one is missing, incomplete, or older than its upstream chapter.
 
 ### Changed

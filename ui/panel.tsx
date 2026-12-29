@@ -1,7 +1,8 @@
 import {
-  atom, Badge, Box, Button, Callout, Card, Code, derived, env, Grid, Heading, IconButton, plugin, read, Row,
-  Select, Separator, set, Spinner, Stack, Text, update,
+  atom, Badge, Box, Button, Callout, Card, Code, CodeView, Collapsible, derived, EmptyState, env, Grid,
+  Heading, IconButton, Input, plugin, read, Row, Select, Separator, set, Spinner, Stack, Text, update,
 } from 'orca'
+import { quickStartIndex } from './catalog.mjs'
 import { strings } from './strings'
 import type { Lang } from './strings'
 
@@ -740,6 +741,9 @@ function RolesStep({ data }: { data: Status }) {
   )
 }
 
+const quickQuery = atom('')
+const expandedGroups = atom<Record<string, boolean>>({ start: true })
+const searchGroups = atom<Record<string, boolean>>({})
 const prefixChoice = atom<'/' | '$' | null>(null)
 const copyResult = atom<{ command: string, ok: boolean } | null>(null)
 
@@ -760,15 +764,15 @@ function Command({ code, body }: { code: string, body: string }) {
   const copied = result?.command === code && result.ok
   return (
     <Stack gap="xs">
+      <CodeView code={code} wrap />
       <Row wrap justify="between" gap="xs">
-        <Code>{code}</Code>
+        <Text size="sm" muted>{body}</Text>
         <Button size="sm" variant="outline" icon={copied ? 'check' : 'copy'} tooltip={code}
           disabled={read(busy) !== ''} onPress={() => copyCommand(code)}>
           {copied ? s.copied : s.copy}
         </Button>
       </Row>
       {result?.command === code && !result.ok && <Text size="sm" tone="danger">{s.copyFailed}</Text>}
-      <Text size="sm" muted>{body}</Text>
     </Stack>
   )
 }
@@ -792,6 +796,17 @@ function QuickStartStep({ data }: { data: Status }) {
   const s = t()
   const installed = data.firstClassHosts.filter((h) => h.installed)
   const prefix = read(prefixChoice) ?? (installed.length === 1 && installed[0].id === 'codex' ? '$' : '/')
+  const query = read(quickQuery)
+  const searching = Boolean(query.trim())
+  const expanded = searching ? searchGroups : expandedGroups
+  const isOpen = (id: string) => read(expanded)[id] ?? searching
+  const toggle = (id: string) => (open: boolean) => update(expanded, (state) => ({ ...state, [id]: open }))
+  const { groups, skills, examples } = quickStartIndex(query, read(lang), prefix)
+  const search = (value: string) => {
+    set(quickQuery, value)
+    set(searchGroups, {})
+    set(copyResult, null)
+  }
   return (
     <Stack gap="sm">
       <StepHeader title={`3. ${s.quickTitle}`} />
@@ -803,7 +818,7 @@ function QuickStartStep({ data }: { data: Status }) {
           <Text size="sm" muted>{s.openGuideHint}</Text>
         </Stack>
       </Card>
-      <Text size="sm">{s.quickIntro}</Text>
+      <Text size="sm">{s.quickIntro(prefix)}</Text>
       <Text size="sm" muted>{s.quickPrefix}</Text>
       <Row gap="xs" wrap>
         {(['/', '$'] as const).map((choice) => (
@@ -817,18 +832,39 @@ function QuickStartStep({ data }: { data: Status }) {
           </Button>
         ))}
       </Row>
-      {s.guideGroups.map((group) => (
-        <Card key={group.title} title={group.title}>
-          <Stack gap="sm">
-            {group.items.map((item) => <Command key={item.code} code={prefix + item.code} body={item.body} />)}
-          </Stack>
-        </Card>
+      <Input type="search" label={s.quickSearch} placeholder={s.quickSearch} labelHidden value={query} onChange={search} />
+      <Row wrap justify="between" gap="xs">
+        <Text size="sm" muted>{s.quickCount(skills, examples)}</Text>
+        {searching && <Button size="sm" variant="ghost" onPress={() => search('')}>{s.quickClear}</Button>}
+      </Row>
+      {!groups.length && <EmptyState title={s.quickEmpty} />}
+      {groups.map((group) => (
+        <Collapsible key={group.id} title={`${group.title} · ${group.count}`} open={isOpen(group.id)} onChange={toggle(group.id)}>
+          {isOpen(group.id) && group.sections.map((section) => {
+            const title = `${section.title} · ${section.items.length}`
+            const commands = section.items.map((item) => <Command key={item.code} code={item.code} body={item.body} />)
+            if (section.id === 'advanced') return (
+              <Collapsible key={section.id} title={title} open={isOpen(section.id)} onChange={toggle(section.id)}>
+                {isOpen(section.id) && <Stack gap="sm">{commands}</Stack>}
+              </Collapsible>
+            )
+            return (
+              <Stack key={section.id} gap="sm">
+                {section.id !== 'skills' && <Heading level={3}>{title}</Heading>}
+                {commands}
+              </Stack>
+            )
+          })}
+        </Collapsible>
       ))}
     </Stack>
   )
 }
 
 export function setup() {
+  set(quickQuery, '')
+  set(expandedGroups, { start: true })
+  set(searchGroups, {})
   set(prefixChoice, null)
   set(copyResult, null)
   mountGen += 1

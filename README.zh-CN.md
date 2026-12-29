@@ -21,9 +21,9 @@ orca plugin install parkth1026/pstack-orca
 
 1. **安装** 会检测本机 CLI（命令行工具）。选择 Codex、Antigravity 或 Claude Code 同步技能。
 2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色选择主备 Agent。设置保存在 `~/.config/pstack-orca/config.json`。
-3. **Quick Start（快速入门）** 可一键复制常用命令和起手式。Codex 选 `$name`，Claude Code 和 Antigravity 选 `/name`。日常从 `/poteto-mode` 开始，写清目标、验收条件和想看的证据。
+3. **Quick Start（快速入门）** 收录 37 个普通技能、24 条可手动调用的工程原则，另列 13 条流程示例。输入命令名、中英文场景或分类，匹配的分组会自动展开。Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再一键复制命令。
 
-点击 **打开可视化指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 23 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
+点击 **打开完整可视化指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 23 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
 
 插件的 trusted worker（受信任工作进程）使用当前用户账户运行，清单不申请额外的 Orca 权限。
 

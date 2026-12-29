@@ -50,6 +50,20 @@ test('both entries preview literal placeholder values, retain them across filter
   }
 })
 
+test('the catalog includes the bundled cleanup skill and all principle entries', async () => {
+  const page = await openGuidePage()
+  await page.click(page.byId('catalogTabs-skills'))
+  assert.equal(page.byId('catalogCount').textContent, '37 entries')
+  await page.type(page.byId('catalogSearch'), '/deslop')
+  assert.equal(page.byId('catalogCount').textContent, '1 entry')
+  assert.equal(page.byId('catalogList').querySelector('strong').textContent, '/deslop')
+  await page.click(page.byId('langBtn'))
+  assert.match(page.byId('catalogList').textContent, /清理冗余代码/)
+  await page.type(page.byId('catalogSearch'), '')
+  await page.click(page.byId('catalogTabs-principles'))
+  assert.equal(page.byId('catalogCount').textContent, '24 条')
+})
+
 test('counts use the singular for exactly one item in English and one form in Chinese', async () => {
   const page = await openGuidePage()
   const count = () => page.byId('catalogCount').textContent

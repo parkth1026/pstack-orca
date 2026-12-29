@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import childProcess from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { quickStartIndex } from '../ui/catalog.mjs'
 import activate, { deactivate, detectAgents, listAgentModels, orcaLaunch } from '../main.mjs'
 
 const manifest = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8'))
@@ -253,6 +255,29 @@ test('Quick Start passes literal UTF-8 to the clipboard utility and reports a fa
   assert.equal(readFileSync(output, 'utf8'), command)
   exitCode = 1
   assert.equal((await copy('/how')).code, 'io_error')
+
+  const writes = []
+  utility.mock.mockImplementation(() => {
+    const child = new EventEmitter()
+    child.stdin = new EventEmitter()
+    child.stdin.end = (value) => {
+      writes.push(value)
+      child.emit('close', 0)
+    }
+    return child
+  })
+  for (const lang of ['zh', 'en']) {
+    for (const prefix of ['/', '$']) {
+      const { groups } = quickStartIndex('', lang, prefix)
+      const rows = groups.flatMap((group) => group.sections.flatMap((section) => section.items))
+      assert.equal(rows.length, 74)
+      for (const { code } of rows) {
+        assert.deepEqual(await copy(code), { ok: true, copied: true }, code)
+        assert.equal(writes.at(-1), code)
+      }
+    }
+  }
+  assert.equal(writes.length, 296)
 })
 
 test('concurrent open-guide calls share one server and deactivate stops it', async (t) => {
