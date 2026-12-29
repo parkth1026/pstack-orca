@@ -15,7 +15,7 @@ function fixture(t) {
   t.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 4 }))
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true })
   const path = (file) => join(cwd, file)
-  for (const file of ['scripts', 'images', 'main.mjs', 'bundle-sources.mjs', manifestFile,
+  for (const file of ['scripts', 'ui/catalog.mjs', 'images', 'main.mjs', 'bundle-sources.mjs', manifestFile,
     'README.md', 'README.zh-CN.md', 'NOTICE.md', 'docs/release-checklist.md']) {
     cpSync(join(root, file), path(file), { recursive: true })
   }
