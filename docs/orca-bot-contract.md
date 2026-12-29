@@ -49,9 +49,9 @@
    - 明确修复/小改：建 Item 写清可观察 done-means 与硬边界，直派 1 个 Playbook-Owner。
    - 模糊/跨模块/高风险：缺仓库事实先派只读 Worker 摸底，再以 2-3 个简明问题向主人锁清目标、边界与验收，按风险判定或询问是否扩为多 Agent 审查/验收，锁清后推进。
 3. 自主默认门禁：禁用主观百分比阈值；仅当「可逆 + 授权内 + 一手实测 + 零红线」全满足时自主默认推进，否则 `needs-you` 拍板。
-4. 职责分离（作者 ≠ 审验者）：仅纯文档/文案/注释/只读可豁免；凡涉及代码、配置或行为改动，无论是否已有先红后绿证据，一律直派不同 `--agent` 的独立审验者（隐藏作者结论、继承用户目标与硬边界；默认 `--worktree new-child --base-branch '<作者实际分支>'`，有轻量幂等引导 hook 时优先 `new-child`；仅当以下 4 条件全满足时，只读审验者方可复用 `--worktree '<existing-worktree-selector>'` 且省略 `--repo`/`--base-branch` 等全部创建参数，任一不满足即 fail-closed：(a) 仓库依赖裸 `new-child` 不重建的重型 gitignored 本地依赖或目录联接/符号链接且无轻量幂等引导 hook；(b) 该工作树上的作者 dispatch 已完全落停且零并发写入者；(c) 审验者保持严格只读、使用不同 `--agent` 且隐藏作者结论；(d) Step 1 必跑 `git rev-parse HEAD` 精确匹配与 `git status --porcelain` 为空，不符即 fail-closed 为 `INCONCLUSIVE`）。同批关联改动集成后合验一次；仓库自带 `verify-*` 时双方均须执行，缺则实测真实入口并披露。
+4. 职责分离（作者 ≠ 审验者）：仅纯文档/文案/注释/只读可豁免；凡涉及代码、配置或行为改动，无论是否已有先红后绿证据，一律直派不同 `--agent` 的独立审验者（隐藏作者结论、继承用户目标与硬边界；默认 `--worktree new-child --base-branch '<作者实际分支>'`，有轻量幂等引导 hook 时优先 `new-child`；仅当以下 4 条件全满足时，只读审验者方可复用稳定选择器 `--worktree '<id:...|path:...>'`（禁易漂移的 `branch:`/`name:`）且省略 `--repo`/`--base-branch` 等全部创建参数，任一不满足即 fail-closed：(a) 仓库依赖裸 `new-child` 不重建的重型 gitignored 本地依赖或目录联接/符号链接且无轻量幂等引导 hook；(b) 该工作树上的作者 dispatch 已完全落停且全程零并发写入者（含 gitignored 资产）；(c) 审验者保持严格只读、使用不同 `--agent` 且隐藏作者结论；(d) 派工传 `Worktree mode: existing-worktree-reuse` 与 `Expected worktree root`，Step 1 必验 `git rev-parse HEAD`、`git status --porcelain`、`git rev-parse --show-toplevel` 与 `git branch --show-current` 精确匹配，且验毕收尾再复检 `HEAD` 与 `git status --porcelain`，任一不符即 fail-closed 为 `INCONCLUSIVE`）。同批关联改动集成后合验一次；仓库自带 `verify-*` 时双方均须执行，缺则实测真实入口并披露。
 5. 真实裁决与 Countersign：绝不以 Orca `outcome: succeeded` 替代 `VERDICT: PASS` / `PASS+NOTES`；审验者首步必跑 `git rev-parse HEAD` 与 `git status --porcelain`，任一不符即非 PASS；`PASS` / `PASS+NOTES` 要求全部必测退出码均为 0（零门禁放宽；必测之外观察到的既有基线问题可在全部必测退出 0 时单行记入 `PASS+NOTES`）；任一必测非零但已在独立临时隔离 worktree 或克隆中对基线 ref 同因复现（绝不改动或移动被验工作树的 `HEAD`）且证实与本次 diff 无关时，审验者须附 base+HEAD 复现证据返回 `VERDICT: INCONCLUSIVE`（禁 `PASS+NOTES` 与产品 `FAIL`，无法证实时按 `FAIL`/`INCONCLUSIVE` fail-closed）；任何 `GATE_RELAXATION` 非 `none` 时须独立验真，总管先在 Item comment 记明 40 位 SHA、放宽细则与原因（Countersign 记录）并经 `needs-you` 呈报，仅在主人显式授权后方可继续（总管记录本身不构成最终批准）。
-6. `INCONCLUSIVE` 与 `FAIL` 分流及固化：`INCONCLUSIVE`（HEAD 不符、工作树脏、`--base-branch` 错配、缺失环境/工具，或必测非零但已证实为基线老故障）绝不派修复 Worker、不计入 2 败冻结、不当作 `PASS`/`PASS+NOTES`——属已证实基线必测故障时直接带 base+HEAD 证据经 `needs-you` 升级主人（修复基线或显式批准缩窄必测范围；主人批准缩窄后同样须在 Item comment 写入 Countersign 记录并在获批范围下重派全新独立审验者全项退出 0 验真），属校验目标/环境问题时修正后重派独立审验者（同一候选 SHA 最多重验 2 次，耗尽即冻结该审验支路并带证据升级主人）；代码 `FAIL` 首败默认派全新修复 Worker（`--base-branch '<作者分支>'`；仅回执/`worker-read` 表明留有未提交状态或运行态时用 `send --to 'dispatch:<id>' --type handoff --item <n>` 续用，禁 `--type status`），重验仅查失败及受影响路径；同因第 2 次 `FAIL` 冻结该单支路（不连坐他项），先派只读 Worker 跑 `Attack the Premise` 实测证伪再升级主人；同类错复发 2 次提议派 Worker 跑 `/correct` 入仓。
+6. `INCONCLUSIVE` 与 `FAIL` 分流及固化：`INCONCLUSIVE`（HEAD 不符、工作树脏、`--base-branch` 错配、复用模式工作树根目录/分支不符或收尾复检 `HEAD`/脏树漂移、缺失环境/工具，或必测非零但已证实为基线老故障）绝不派修复 Worker、不计入 2 败冻结、不当作 `PASS`/`PASS+NOTES`——属已证实基线必测故障时直接带 base+HEAD 证据经 `needs-you` 升级主人（修复基线或显式批准缩窄必测范围；主人批准缩窄后同样须在 Item comment 写入 Countersign 记录并在获批范围下重派全新独立审验者全项退出 0 验真），属校验目标/环境问题时修正后重派独立审验者（同一候选 SHA 最多重验 2 次，耗尽即冻结该审验支路并带证据升级主人）；代码 `FAIL` 首败默认派全新修复 Worker（`--base-branch '<作者分支>'`；仅回执/`worker-read` 表明留有未提交状态或运行态时用 `send --to 'dispatch:<id>' --type handoff --item <n>` 续用，禁 `--type status`），重验仅查失败及受影响路径；同因第 2 次 `FAIL` 冻结该单支路（不连坐他项），先派只读 Worker 跑 `Attack the Premise` 实测证伪再升级主人；同类错复发 2 次提议派 Worker 跑 `/correct` 入仓。
 7. 跨会话应答与 fail-closed 边界：被跨会话问题唤醒且需派 Worker 时，Turn 1 立即 `orchestration reply --id '<msg>'` 发简短受理回执，完成后用同一 `<msg>` 回传终态；绝不混用 `--item` 与 `--on`，绝不对 `--on` 用 `--worktree current` 或假设远端技能路径存在（未核实即中止派工，禁止内联替代）；无 GitHub/`gh` 时跳过 PR 自动化，以有界重验 + 本地冻结 40 位 SHA 验真为主门禁。
 8. 并发上限与收口：全部活跃 Worker（Playbook-Owner、helper、只读 Investigator、独立审验者）合计 ≤4；含必跑 helper（如受路由覆盖的 `comment-sicko`）的 Playbook-Owner 至少预留 1 个 helper 名额（`remainingSlots >= 2` 才派工，配额 `1..2`，不足则排队；仅确认无需 Orca helper 时可给 `0`，运行中遇必跑覆盖则提交前挂起发 `ask` 申请名额，待槽位释放后以 `reply` 应答未结 `ask`，仅已落停 dispatch 才用 `handoff` 续跑）；仅 4 类节点打断主人（不可逆/外部写、澄清权衡、同因 2 连败/重验耗尽/已证实基线必测阻断、冻结 SHA 待合并）；有 Item 时完整证据先写 `bot item comment`（无 Item 只读问答直接回传），主屏/卡片严格 `/ketchup` ≤100 词；已验真冻结 SHA 等合并必须保持 `needs-you --ask`（严禁提前 `done`），仅全闭环才 `done`；绝不擅自合并、推送或开 PR/MR。
 ```
@@ -88,17 +88,17 @@ orca orchestration worker-start --environment local --agent <cli> --worktree new
 - 使用 `--worktree new-child` 派发独立审验者、首败后全新修复 Worker、以及对失败分支做 `Attack the Premise` 调查的只读 Worker 时，**必须**传 `--base-branch '<目标实际分支>'`（`new-child` 默认从仓库默认分支切出，不继承上游分支）。只要仓库具备轻量幂等引导 hook（`orca.yaml` setup hook / `--setup run`），一律优先使用 `new-child` 而非复用作者工作树。
 - **只读独立审验者复用既有工作树的严格受限例外（fail-closed）**：仅当以下 4 项前提**同时成立**时，允许只读独立审验者复用作者工作树；任一不满足即 fail-closed 退回 `new-child` 或中止升级：
   1. 仓库依赖裸 `new-child` 不会自动重建的重型 gitignored 本地依赖、二进制目录或文件系统联接/符号链接（junction/symlink），且当前不存在轻量幂等引导 hook。
-  2. 该工作树上的作者 dispatch 已完全落停（settled），当前零并发写入者。
+  2. 该工作树上的作者 dispatch 已完全落停（settled），且整个审验期间严格保持**零并发写入者**（硬前提：`git status --porcelain` 无法检测对 gitignored 资产的并发修改）。
   3. 审验者保持严格只读、使用不同 `--agent` 且隐藏作者自述结论。
-  4. 模板 C Step 1 的真实 Git 校验（`git rev-parse HEAD` 与 `<expected-40-char-sha>` 精确匹配，且 `git status --porcelain` 严格为空）仍须首步执行，任一不符立即 fail-closed 返回 `VERDICT: INCONCLUSIVE`。
+  4. 派工书声明 `Worktree mode: existing-worktree-reuse` 并传入 `Expected worktree root`、`Target branch` 与 `Expected frozen SHA`；模板 C Step 1 除验证 `git rev-parse HEAD` 与 `git status --porcelain` 外，还必须验证 `git rev-parse --show-toplevel`（Windows 上按规范化路径比较：统一斜杠方向且不区分盘符/路径大小写）与 `git branch --show-current` 精确匹配，并在全部验证结束后再次复检 `git rev-parse HEAD` 与 `git status --porcelain` 以捕获并发写入或验证副作用；任一不符或漂移立即 fail-closed 返回 `VERDICT: INCONCLUSIVE`。
 
-  复用既有工作树时使用以下经实测确认的命令：
+  复用既有工作树时必须传入**稳定工作树选择器**（`id:<repo-id>::<path>` 或规范化绝对路径 `path:<abs-path>`）：
 
   ```sh
-  orca orchestration worker-start --environment local --agent <different-cli> --worktree '<existing-worktree-selector>' [--item <n>] [--for '<msg_id>'] --task-title '<slug>' --spec-file '<abs-path>' --json
+  orca orchestration worker-start --environment local --agent <different-cli> --worktree '<id:<repo-id>::<path> | path:<abs-path>>' [--item <n>] [--for '<msg_id>'] --task-title '<slug>' --spec-file '<abs-path>' --json
   ```
 
-  实时 Orca CLI 对 `current` 及任何既有工作树**严格拒绝全部创建参数**（`--repo`、`--base-branch`、`--name`、`--display-name`、`--comment`、`--setup`），且既有工作树不会重跑 setup。可用选择器格式：`id:<repo-id>::<path>`、`path:<path>`、`branch:<branch>`、`identity:<identity>`、`name:<displayName>`、`issue:<number>`。
+  实时 Orca CLI 对 `current` 及任何既有工作树**严格拒绝全部创建参数**（`--repo`、`--base-branch`、`--name`、`--display-name`、`--comment`、`--setup`），且既有工作树不会重跑 setup。虽然 Orca CLI `--help` 同时列出了 `branch:<branch>`、`identity:<identity>`、`name:<displayName>`、`issue:<number>` 等其他选择器格式，但复用模式**严禁**使用可能被 Orca 自动改名或漂移的 `branch:`/`name:` 选择器，必须使用稳定的 `id:<repo-id>::<path>` 或规范化绝对路径 `path:<abs-path>`。
 - **全局并发账本（合计 `≤ 4`）与防死锁名额预留**：所有活跃 Worker（`Playbook-Owner`、helper、只读 Investigator、独立审验者）共用同一全局并发上限 `≤ 4`。派发含必跑 helper 步骤（如提交前 `/no-comments` / `comment-sicko` 或 `config.json` 路由覆盖禁止原生子代理替代）的 `Playbook-Owner` 时，**禁止**以 `helper quota = 0` 派工：必须预留至少 1 个 helper 名额（`remainingSlots >= 2` 才派工，配额 `1..2`，不足则排队）。仅当确认无需强制 Orca helper 时可给 `0`；若 `Playbook-Owner` 运行中因路由覆盖发现必须启动 Orca helper 而配额不足，须在提交前暂停并以 `ask` 向总管申请名额；待槽位释放后，对仍在等待未结 `ask` 消息的 Worker 通过 `orca orchestration reply --id '<msg>'` 回复授权续跑，而将 `orca orchestration send --to 'dispatch:<id>' --type handoff --item <n>` 留给已结束/已落停（settled）的 dispatch（严禁跳过 `comment-sicko`、严禁以原生子代理替代覆盖角色、严禁突破全局 `≤ 4`）。
 - 仅当原 Worker 回执或 `orca orchestration worker-read` 表明原工作树留有未提交改动或昂贵运行态时（Bot 绝不亲自跑 `git status`），才续用原 Worker，且必须用 `--type handoff`（`--type status` 永不唤醒；复杂正文改用 `--body-file '<path>'`）：
 
@@ -108,7 +108,7 @@ orca orchestration send --to 'dispatch:<id>' --type handoff --item <n> --subject
 
 **Windows 跨 Agent 默认 Shell 与 `PATH` 差异**：
 
-Windows 上不同 CLI 的默认 Shell 不同（如 `codex` 默认走 PowerShell，而 `claude` 常走 Git Bash / MSYS）。在 Git Bash / MSYS 环境下，GNU `tar`、`find`、`sort` 等 shim 常排在 `C:\Windows\System32` 之前，会遮蔽系统原生工具并导致 Windows `.ps1` 门禁或打包脚本异常报错。派工模板要求 Worker 显式通过 `pwsh` / `powershell` 执行 `.ps1` 门禁，或在执行前将 `C:\Windows\System32` 置于 Git Bash / MSYS GNU shim 之前；若检查仅因 Shell / `PATH` 工具遮蔽失败，必须在正确 Windows Shell 与 `PATH` 下重跑复核，绝不误判为产品 `FAIL`，并在 `CHECKS` 或验证输出中如实记录该 Shell / `PATH` 说明。
+Windows 上不同 CLI 的默认 Shell 不同（如 `codex` 默认走 PowerShell，而 `claude` 常走 Git Bash / MSYS）。在 Git Bash / MSYS 中启动 `pwsh` 或 `powershell` 时，子进程仍会继承 MSYS `PATH`，导致 GNU `tar`、`find`、`sort` 等 shim 在 PowerShell 内部依然遮蔽 `C:\Windows\System32` 并破坏 Windows `.ps1` 门禁或原生工具脚本。因此从 Git Bash / MSYS 或任何可能继承 MSYS `PATH` 的 Shell 执行 `.ps1` 脚本或 Windows 原生工具门禁时，必须**同时满足两项**：通过 `pwsh` / `powershell` 调用 `.ps1`，**并且**在 `PATH` 中显式将 `C:\Windows\System32` 置于 MSYS / Git Bash GNU 工具目录之前（必要时用 `where.exe tar` 或 `(Get-Command tar.exe).Source` 核验实际解析路径）。执行 Windows 验证门禁（尤其 `.ps1` 或 Windows 原生工具检查）时，**即使首次即通过**，也必须在 `CHECKS`（模板 B 为验证输出）中披露实际执行的 Shell 与生效的 `System32`-vs-MSYS `PATH` 优先级；若检查仅因 `PATH` 工具遮蔽失败，必须在同时修正 Windows Shell 与 `C:\Windows\System32` 优先 `PATH` 后重跑复核，并如实记录重跑前后的 Shell 与 `PATH` 调整，绝不误判为产品 `FAIL`。
 
 ### 3.3 跨会话问题受理与回传（防 `botRequestNotice`）
 
@@ -177,57 +177,65 @@ Execution rules:
 - Helper quota for this kickoff: <1 | 2> (or 0 ONLY when no mandatory Orca helper step applies). The supervisor budgets ALL live workers (Playbook-Owners, helpers, read-only investigators, and independent reviewers) under one global cap <= 4, reserving at least 1 helper slot (queueing kickoff until remainingSlots >= 2) whenever a mandatory step such as /no-comments (comment-sicko) or an overridden config.json role requires an Orca worker (native substitutes are disallowed). Start at most your quota of Orca helper workers without passing --item. If you hold quota 0 or hit an unexpected routing override requiring an Orca helper beyond your quota, pause before committing, ask the supervisor for a helper slot, and resume once granted via reply to your open ask (or via handoff only if the dispatch has already settled). Never skip comment-sicko, never substitute a native subagent for an overridden role, and never exceed the global cap.
 - Cap execution to a local verified frozen commit on your working branch only: even if the matched playbook includes Opening a PR, skip opening PR/MR, pushing, merging, publishing, and any other external write unless explicitly authorized in this kickoff. When a platform capability is absent (e.g. GitLab or no gh CLI), skip that step and disclose it.
 - If the repo ships project verify-* skills (.agents/skills/verify-*/ or .claude/skills/verify-*/), invoke and check them; if absent, prove the change via real CLI/UI/test entry points and disclose any unverified surface.
-- On Windows, run `.ps1` scripts or gates via `pwsh` or `powershell`, or place `C:\Windows\System32` ahead of Git Bash or MSYS GNU `tar`, `find`, and `sort` shims in `PATH`. If a check fails only due to shell `PATH` tool shadowing, rerun it in the proper Windows shell and `PATH` and note that adjustment in your verification output instead of misclassifying it as a product failure.
+- On Windows, when running `.ps1` scripts or native Windows tool gates from Git Bash, MSYS, or any shell that may inherit MSYS `PATH` (spawning `pwsh`/`powershell` from Git Bash/MSYS inherits MSYS `PATH`, so GNU `tar`/`find`/`sort` still shadow `C:\Windows\System32` inside PowerShell), invoke `.ps1` via `pwsh` or `powershell` AND explicitly prepend `C:\Windows\System32` ahead of MSYS/Git Bash GNU tool directories in `PATH` (verify resolution with `where.exe tar` or `(Get-Command tar.exe).Source` if needed). Always disclose the executed shell and effective `C:\Windows\System32`-vs-MSYS `PATH` precedence in your verification output even on first-pass success. If a check fails only due to `PATH` tool shadowing, rerun it with both the proper Windows shell and `C:\Windows\System32` first in `PATH`, and report that shell and `PATH` adjustment instead of misclassifying it as a product failure.
 - /arena is OFF unless explicitly enabled here.
 - Run /deslop and /no-comments (comment-sicko) before committing. Keep constraint comments and list them instead of deleting unattended.
 - Do not relax tests or gates silently; any gate relaxation requires explicit disclosure for independent verification, supervisor Countersign recording (40-char SHA, exact relaxation, and reason in an Item comment), and explicit owner approval via needs-you before proceeding.
 - An independent reviewer/verifier may audit your frozen SHA after you report. Do not start your own final verifier.
-- Report: actual branch name, full 40-char SHA, git status --porcelain output, touched files, risk surfaces touched, exact verification commands with exit codes, and any pre-existing baseline issues in one line.
+- Report: actual branch name, full 40-char SHA, git status --porcelain output, touched files, risk surfaces touched, exact verification commands with exit codes (plus executed shell and effective `C:\Windows\System32`-vs-MSYS `PATH` precedence for Windows verification gates even on first-pass success, and any rerun note if `PATH` shadowing occurred), and any pre-existing baseline issues in one line.
 ```
 
 ### 模板 C：独立审验者（不同 `--agent`，默认 `--worktree new-child --base-branch '<作者实际分支>'`）
 
-仅纯说明文档、文案、注释或只读调研可豁免模板 C；**所有**代码、配置或行为改动一律必须经不同 `--agent` 的独立审验者验真（不可因已有先红后绿证据而跳过）。默认以 `--worktree new-child --base-branch '<作者实际分支>'` 隔离启动，且仓库具备轻量幂等引导 hook（`orca.yaml` / `--setup run`）时优先采用 `new-child`；仅当同时满足第 3.2 节全部 4 项前提（重型 gitignored 依赖或 junction/symlink 且无轻量引导 hook、作者 dispatch 已落停且零并发写、审验者严格只读且异构并隐藏作者结论、Step 1 真实 Git 校验 fail-closed）时，方可复用既有工作树选择器（须省略 `--repo`、`--base-branch` 等全部创建参数）。
+仅纯说明文档、文案、注释或只读调研可豁免模板 C；**所有**代码、配置或行为改动一律必须经不同 `--agent` 的独立审验者验真（不可因已有先红后绿证据而跳过）。默认以 `--worktree new-child --base-branch '<作者实际分支>'` 隔离启动，且仓库具备轻量幂等引导 hook（`orca.yaml` / `--setup run`）时优先采用 `new-child`；仅当同时满足第 3.2 节全部 4 项前提（重型 gitignored 依赖或 junction/symlink 且无轻量引导 hook、作者 dispatch 已落停且全程含 gitignored 资产零并发写、审验者严格只读且异构并隐藏作者结论、Step 1 身份与 Git 校验及收尾复检 fail-closed）时，方可使用稳定选择器（`id:<repo-id>::<path>` 或规范化 `path:<abs-path>`，禁用易漂移的 `branch:`/`name:`）复用既有工作树，并省略 `--repo`、`--base-branch` 等全部创建参数，同时在派工书中将 `Worktree mode` 设为 `existing-worktree-reuse` 并传入 `Expected worktree root`。
 
 ```markdown
 Read <skillsDir>/poteto-mode/worker.md before anything else.
 Role: Independent Reviewer & Verifier (author-independent). Do not edit, create, or delete repository files.
 
+Worktree mode: <new-child | existing-worktree-reuse>
 Target branch: <作者回报的实际分支名>
 Expected frozen SHA: <作者回报的完整 40 位 SHA>
+Expected worktree root: <仅 existing-worktree-reuse 必填：被复用工作树的规范化绝对路径；new-child 填 N/A>
 Original user goal: <用户原始目标（隐藏作者自述结论）>
 Done means: <原始可观察完成判据>
 Hard boundaries: <完整继承用户硬边界，核查 diff 未越界>
 
-Step 1 (Mandatory real Git check, run first in both new-child and reused-worktree runs):
-Run both commands directly (cross-platform: bash/zsh/pwsh):
+Step 1 (Mandatory real Git check, run first):
+Run both commands directly in every run (cross-platform: bash/zsh/pwsh):
   git rev-parse HEAD
   git status --porcelain
-Confirm git rev-parse HEAD equals <expected-40-char-sha> exactly and git status --porcelain outputs nothing (strictly empty). If either check fails, or if the checked-out ref/base-branch or a required verification tool/environment is missing, immediately fail closed with VERDICT: INCONCLUSIVE, report the observed HEAD, status, or missing precondition, and stop.
+Confirm git rev-parse HEAD equals <expected-40-char-sha> exactly and git status --porcelain outputs nothing (strictly empty).
+If Worktree mode is `existing-worktree-reuse` ONLY (normal `new-child` runs create a fresh review branch name and MUST NOT fail on branch name mismatch), also run:
+  git rev-parse --show-toplevel
+  git branch --show-current
+Confirm `git rev-parse --show-toplevel` matches `Expected worktree root` exactly (on Windows, normalize slash direction and compare drive letter and path case-insensitively) and `git branch --show-current` matches `Target branch` exactly. Note that `git status --porcelain` does not detect mutations to gitignored assets, so zero concurrent writers on the reused worktree is a hard precondition.
+If any Step 1 check fails, or if the checked-out ref/base-branch or a required verification tool/environment is missing, immediately fail closed with VERDICT: INCONCLUSIVE, report the observed HEAD, status, worktree root, branch, or missing precondition, and stop.
 
 Step 2 (Independent real-surface verification):
 - If the repo ships verify-* skills (.agents/skills/verify-*/ or .claude/skills/verify-*/), execute the applicable checks (disclose any unmet external precondition; never fake pass).
-- On Windows, run `.ps1` gates via `pwsh` or `powershell`, or place `C:\Windows\System32` ahead of Git Bash or MSYS GNU `tar`, `find`, and `sort` shims in `PATH`. If a check fails solely due to shell `PATH` tool shadowing, rerun it in the proper Windows shell and `PATH` instead of misclassifying it as a product `FAIL`, and record that shell and `PATH` note in `CHECKS`.
+- On Windows, when running `.ps1` gates or native Windows tool checks from Git Bash, MSYS, or any shell that may inherit MSYS `PATH` (spawning `pwsh`/`powershell` from Git Bash/MSYS inherits MSYS `PATH`, so GNU `tar`/`find`/`sort` still shadow `C:\Windows\System32` inside PowerShell), invoke `.ps1` via `pwsh` or `powershell` AND explicitly prepend `C:\Windows\System32` ahead of MSYS/Git Bash GNU tool directories in `PATH` (verify resolution with `where.exe tar` or `(Get-Command tar.exe).Source` if needed). Always disclose the executed shell and effective `C:\Windows\System32`-vs-MSYS `PATH` precedence in `CHECKS` even on first-pass success. If a check fails solely due to `PATH` tool shadowing, rerun it with both the proper Windows shell and `C:\Windows\System32` first in `PATH` instead of misclassifying it as a product `FAIL`, and record the shell and `PATH` adjustment in `CHECKS`.
 - Independently design and run checks against the real CLI/UI/test surface from the original goal; do not rely on a single proxy check.
 - Verify no tests or gates were silently relaxed and all hard boundaries held.
 - Block for any issue newly introduced by this change (user-facing bug, newly failing required check, broken contract/doc). Never return PASS or PASS+NOTES when ANY required check exits nonzero (all required checks MUST exit 0 for PASS/PASS+NOTES; zero gate relaxation). Pre-existing issues OUTSIDE required checks (e.g. unrelated warnings or baseline tech debt observed during review) are reported in one line without blocking (PASS+NOTES when all required checks exit 0). If a required check exits nonzero solely due to a proven pre-existing baseline failure (independently reproduced identically on the base ref and proven unrelated to this diff), never mutate, checkout, or move `HEAD` in the verified target worktree: run the base-ref reproduction in a separate temporary detached `git worktree` or isolated clone and clean it up afterward so the verified worktree remains untouched with `HEAD` unchanged and `TREE_CLEAN: true`. Record the exact command, exit code, and base+HEAD reproduction evidence in CHECKS, report it in one line, and return VERDICT: INCONCLUSIVE (not PASS+NOTES and not a product FAIL); if baseline causation cannot be proven, fail-closed (FAIL or INCONCLUSIVE).
+- Reuse-only end-of-review race and cleanliness re-check: when `Worktree mode` is `existing-worktree-reuse`, after all verification checks finish, re-run `git rev-parse HEAD` and `git status --porcelain` to detect any concurrent writer or verification side-effect. Confirm `HEAD` still equals `<expected-40-char-sha>` and `git status --porcelain` is still strictly empty; if `HEAD` changed or the worktree became dirty, fail closed with `VERDICT: INCONCLUSIVE` and report the drift. Note that `git status --porcelain` cannot detect mutations to gitignored assets, so zero concurrent writers remains a hard precondition for the entire review.
 
 Required 6-line header at the top of your reply:
 VERDICT: PASS | PASS+NOTES | FAIL | INCONCLUSIVE
 CHECKED_BRANCH: <actual-branch>
 CHECKED_SHA: <actual-40-char-sha>
-TREE_CLEAN: true | false
-CHECKS: <each required check command + real exit code (plus Windows shell/PATH rerun note if applicable); all required checks MUST exit 0 for PASS and PASS+NOTES (zero gate relaxation); never mark unrun checks as exit 0; a required check exiting nonzero solely due to a proven pre-existing baseline failure (independently reproduced identically on base ref in a separate temporary detached worktree or isolated clone without mutating target worktree HEAD, and proven unrelated to the diff) MUST be recorded with base+HEAD reproduction evidence and return VERDICT: INCONCLUSIVE (unproved nonzero fails closed as FAIL or INCONCLUSIVE)>
+TREE_CLEAN: true | false (in existing-worktree-reuse mode, must be true at both Step 1 and the end-of-review re-check; git status --porcelain does not detect gitignored asset mutations)
+CHECKS: <each required check command + real exit code; on Windows verification gates always disclose executed shell and effective C:\Windows\System32-vs-MSYS PATH precedence even on first-pass success plus any rerun note after fixing PATH shadowing; in existing-worktree-reuse mode record Step 1 worktree-root/branch match and end-of-review HEAD/status re-check; all required checks MUST exit 0 for PASS and PASS+NOTES (zero gate relaxation); never mark unrun checks as exit 0; a required check exiting nonzero solely due to a proven pre-existing baseline failure (independently reproduced identically on base ref in a separate temporary detached worktree or isolated clone without mutating target worktree HEAD, and proven unrelated to the diff) MUST be recorded with base+HEAD reproduction evidence and return VERDICT: INCONCLUSIVE (unproved nonzero fails closed as FAIL or INCONCLUSIVE)>
 GATE_RELAXATION: none | <details requiring supervisor Countersign recording in an Item comment and explicit owner approval via needs-you>
 ```
 
 ### 裁决路由、重验上限与 Countersign 记录
 
 - **`PASS` / `PASS+NOTES`**：仅当**全部必测退出码均为 0**（严格零门禁放宽）时有效，可进入收口或 `needs-you` 待合并拍板；必测之外观察到的既有基线问题（如无关告警或历史技术债）可单行记入并返回 `PASS+NOTES`；若 `GATE_RELAXATION` 非 `none`，须先完成下方 Countersign 记录与主人显式授权流程。
-- **`INCONCLUSIVE`**（HEAD 不符、工作树脏、`--base-branch` 错配、缺失必用环境/工具，或必测非零但已在独立临时隔离 worktree 或克隆中对基线 ref 独立同因复现且证实与本次 diff 无关）：
+- **`INCONCLUSIVE`**（HEAD 不符、工作树脏、`--base-branch` 错配、复用模式工作树根目录或分支不符、复用模式收尾复检发现 `HEAD` 变化或工作树变脏、缺失必用环境/工具，或必测非零但已在独立临时隔离 worktree 或克隆中对基线 ref 独立同因复现且证实与本次 diff 无关）：
   - **禁止**触发代码修复 Worker，**禁止**计入作者同因 2 败冻结计数，**禁止**当作 `PASS` 或 `PASS+NOTES`。
   - 属**已证实基线故障导致的必测非零**时：基线 ref 复现必须在独立的临时 detached `git worktree` 或隔离克隆中完成并在事后清理，绝不改动或移动被验目标工作树的 `HEAD`。总管不盲目重跑，直接携带 base+HEAD 复现证据经 `needs-you` 升级主人（修复基线，或由主人显式批准缩窄必测范围）。若主人显式批准缩窄必测范围，总管须先调用 `orca bot item comment` 写入 Countersign 记录（完整 40 位冻结 SHA、缩窄后的确切必测范围与原因），再在该获批范围下重派全新独立审验者，且获批范围内全部必测均须退出 0 方可放行。
-  - 属**校验目标/环境问题**时：总管修正校验 ref/目标/环境后重派全新独立审验者，**同一候选 SHA 最多重验 2 次**；重验上限耗尽（第 2 次重验仍 `INCONCLUSIVE`）时，立即冻结该审验支路，带实测证据经 `needs-you` 升级主人。
+  - 属**校验目标/环境问题**（含复用模式选择器/工作树根目录/分支不符，或收尾复检发现并发写入/验证副作用导致 `HEAD` 或工作树漂移）时：总管先修正校验 ref/目标/稳定选择器/环境（并确认零并发写入者或改用 `new-child`）后重派全新独立审验者，**同一候选 SHA 最多重验 2 次**；重验上限耗尽（第 2 次重验仍 `INCONCLUSIVE`）时，立即冻结该审验支路，带实测证据经 `needs-you` 升级主人。
 - **`FAIL`**（新引入代码/行为/契约缺陷，或未能证实为基线老问题的必测非零）：
   - 首败默认派全新修复 Worker（`--base-branch '<作者实际分支>'`），重验仅查失败及受影响路径。
   - 同因第 2 次 `FAIL` 立即冻结该单支路（不连坐同批他项），先派只读 Worker 跑 `Attack the Premise` 写明共享前提并实测证伪，再带证据升级主人。
