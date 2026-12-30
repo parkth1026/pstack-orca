@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">Parking</title>
+  <rect width="96" height="96" fill="#262624"/>
+  <circle cx="48" cy="48" r="34" fill="none" stroke="#d97757" stroke-width="3.5"/>
+  <path d="M35 64V32h16c8 0 13 4.5 13 11.5S59 55 51 55H42v9h-7zm7-15h8.5c4.2 0 6.5-2.1 6.5-5.5S54.7 38 50.5 38H42v11z" fill="#faf9f5"/>
+</svg>

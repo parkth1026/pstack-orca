@@ -4,7 +4,7 @@
   "id": "parkth1026-pstack-orca",
   "name": "pstack for Orca",
   "version": "0.7.1",
-  "description": "Minimal Orca-native multi-CLI orchestration, offline bilingual visual guide, and pure Markdown skill sync for pstack.",
+  "description": "Community port of Lauren Tan (@poteto)'s pstack. Route work across Claude Code, Codex and Antigravity. See the cross-vendor blind review benchmark.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",
   "homepage": "https://github.com/parkth1026/pstack-orca#readme",

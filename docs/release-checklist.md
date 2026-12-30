@@ -45,9 +45,7 @@ git tag -a v0.8.0 -m 'v0.8.0'
 git push origin v0.8.0
 ```
 
-Update the GitHub repository description with this text.
-
-> Sync 62 Markdown skill entries, companion scripts and 2 native roles to Claude Code, Codex and Antigravity from one pstack setup panel in Orca. Includes an offline English and Chinese guide.
+Confirm the listing matches the product. The pstack setup panel syncs 62 Markdown skill entries, companion scripts and 2 native roles to Claude Code, Codex and Antigravity. Check the offline English and Chinese guide. Use the [release kit](discoverability-release-kit/github-and-store-release-checklist.md#2-update-github) for the GitHub description, topics, profile and community submission.
 
 ## Check the remote listing
 

@@ -1,11 +1,25 @@
-# pstack for Orca
+# parkth1026/pstack-orca · Verified Multi-Agent Engineering Edition
 
-English · [简体中文](./README.zh-CN.md)
+English · [简体中文](./README.zh-CN.md) · [Track 1 Eval V2](docs/benchmark-track1-v2.md) · [Attribution](./NOTICE.md)
+
+This independent community Orca plugin brings Lauren Tan (@poteto)'s [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack), pinned at v0.15.51, to Claude Code, Codex and Antigravity CLI. Lauren Tan, Cursor and the Orca team do not endorse this port.
+
+In **Track 1 Eval V2**, both workflows passed 57/57 Playwright checks. Single-agent Codex and Antigravity implementations both refunded the wrong revision (BG6). Claude caught BG6 in the Codex draft during browser review. After a pre-delivery fix, the reviewed workflow passed **7/7 vs 6/7** production-defect probes with 16 vs 3 workers (about 60 vs 18 minutes).
+
+| Dimension | Single-Agent pstack | Skill-Bundle Orca Ports | parkth1026/pstack-orca |
+|---|---|---|---|
+| Workflow | Single-CLI playbooks | Packaged skills or templates | `pstack-autopilot` with cross-vendor blind review |
+| Hosts | One per run | Varies by port | Three hosts, five roles in `pstack setup` |
+| Benchmark | Native baseline, 6/7 | Untested here | [Reviewed workflow, 7/7](docs/benchmark-track1-v2.md) |
+
+Use independent review for risky behavior or configuration changes.
+
+**When NOT to use heavy blind review**
+
+Skip it for copy edits, throwaway prototypes or tight budgets for time or tokens.
 
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-
-**Coordinate multiple CLIs in Orca with [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack).**
 
 Sync 62 Markdown skill entries with companion scripts and 2 native roles (`poteto-agent` and `comment-sicko`) to three first-class hosts. One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults; optional sparse overrides let you customize per-role CLI, model, and effort (`code`, `judgment`, `swarm`, `reviewers`, `judge`) and reset any role back to default.
 

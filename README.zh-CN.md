@@ -1,11 +1,23 @@
-# pstack for Orca
+# parkth1026/pstack-orca · Verified Multi-Agent Engineering Edition
 
-[English](./README.md) · 简体中文
+[English](./README.md) · 简体中文 · [Track 1 Eval V2 评测](docs/benchmark-track1-v2.zh-CN.md) · [上游署名](./NOTICE.md)
+
+这款独立社区 Orca 插件将 Lauren Tan (@poteto) 的 [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 移植到 Claude Code、Codex 和 Antigravity CLI，上游固定为 v0.15.51。此移植版未经 Lauren Tan、Cursor 或 Orca 团队背书。
+
+**Track 1 Eval V2 实测**中，两组都通过了 57/57 项 Playwright 验收。Codex 和 Antigravity 单独编写的程序都退错了订单修订版（BG6）。Claude 在浏览器中独立盲审，交付前拦截了 Codex 初稿的错误。修复后，盲审组与对照组通过的生产缺陷探针为 **7/7 对 6/7**，分别用了 16 和 3 个工作代理，耗时约 60 和 18 分钟。
+
+| 维度 | 单代理 pstack | Orca 技能打包版 | parkth1026/pstack-orca |
+| --- | --- | --- | --- |
+| 工作流 | 一个代理执行操作手册 | 分发技能或模板 | `pstack-autopilot` 配合跨厂商独立盲审 |
+| 宿主 | 每次使用一个 | 因移植版而异 | `pstack setup` 统一管理三个宿主和五项职责 |
+| 评测 | 原生单代理对照，6/7 | 本次未测 | [盲审流程，7/7](docs/benchmark-track1-v2.zh-CN.md) |
+
+涉及高风险行为或配置变更时，建议独立评审。
+
+**何时不必用重盲审？** 纯文案修改、一次性原型，或时间和词元预算紧张时，可以省去重盲审。
 
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-
-**在 Orca 中使用多个 Agent CLI（代理命令行工具）的 [pstack](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 插件。**
 
 插件向三个直装宿主同步 62 个 Markdown 技能入口、配套脚本和 2 个原生角色（`poteto-agent`、`comment-sicko`）。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。不配置时（`routing: {}`）全部职责沿用 Orca **Settings > Agents** 默认值；需要时可按职责稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge` 的 CLI、模型与 effort，并可单项恢复默认。
 
