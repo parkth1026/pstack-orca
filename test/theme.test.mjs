@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { openGuidePage } from './guide-dom.mjs'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const PAGES = ['ui/panel.html', 'guide/index.html']
@@ -51,4 +52,11 @@ test('text colors reach 4.5:1 on every surface they can sit on', () => {
       }
     }
   }
+})
+
+test('no step in the guide diagrams uses the warning color', async () => {
+  const page = await openGuidePage({ language: 'en' })
+  const steps = page.byId('diagramGrid').querySelectorAll('g')
+  assert.ok(steps.some((step) => step.textContent.includes('Log a row')))
+  assert.deepEqual(steps.filter((step) => step.classList.contains('warn')).map((step) => step.textContent), [])
 })
