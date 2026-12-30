@@ -6,20 +6,42 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
 import { checkCapabilities, checkOrca } from '../scripts/verify-store-readiness.mjs'
+import { composeCommand } from '../ui/command.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const manifestFile = 'orca-plugin.json'
 
-test('the store listing ships the approved copy, poteto portrait and dark cover', () => {
+test('the store listing ships the approved copy, portrait, cover and four dark English screenshots', () => {
   const manifest = JSON.parse(readFileSync(join(root, manifestFile)))
+  assert.equal(manifest.name, 'pstack for Orca')
   assert.equal(manifest.description,
-    "Native pstack for Claude Code, Codex and Antigravity, with blind-reviewed Bot Autopilot and a bilingual workbench. Community port of @poteto's pstack.")
+    "Coding workflows that ask agents to prove their work. For Claude Code, Codex and Antigravity, with optional review by another model provider and an English/Chinese guide. Community port of @poteto's pstack.")
   assert.equal(manifest.cover.alt,
-    'pstack for Orca shows Claude Code, Codex and Antigravity routing, Bot autopilot with blind review, and Quick Start with an offline English and Chinese guide.')
+    'pstack for Orca cover: coding workflows that end in proof, optional review by another model provider on a local branch, and optional agent choices.')
   const digest = path => createHash('sha256').update(readFileSync(join(root, path))).digest('hex')
   assert.equal(digest(manifest.icon), '957d22061d6404aeebe723e43236e745cce7d37a28a86e353b8faba237568ef4')
-  assert.equal(digest(manifest.cover.path), 'de76735c2bb67ea0ac09268a8380a0d6dde9438a1643c724c6f331d250e86cb1')
+  assert.equal(digest(manifest.cover.path), 'fc163750a81e052a894bba82aef3b5cd31fd535100dbd24d8fb9d6898fb5aca7')
+  assert.deepEqual(manifest.screenshots.map(({ path, theme }) => [path, theme, digest(path)]), [
+    ['images/quickstart-dark.png', 'dark', '6e64c2689c110c2b7180ab1c55dcc86246ead50c022c66b66a2e84fea99b7238'],
+    ['images/templates-dark.png', 'dark', '84f47b16fd0e46b58fcf3fae572eb8ff2876e96233b36841ddf6acd6ed1cf9f7'],
+    ['images/guide-dark.png', 'dark', '0b95e54938f44691f7c4d90e4ae21128c6024c02c178f7c0f99c185f8117c676'],
+    ['images/setup-dark.png', 'dark', '7e5de17d9f44db638720799bf161a3e0d32b655a8846d0267802859e7d63235b'],
+  ])
+  const handoff = BUILTIN_PROMPTS.find(prompt => prompt.id === 'pstack-autopilot')
+  const preview = composeCommand(handoff.en.template,
+    ['main', 'fix duplicate notifications', 'notification retries', 'the retry test', 'one notification per order'])
+  assert.equal(preview, '/pstack-autopilot Start from main and complete fix duplicate notifications. Limit changes to notification retries. Run the retry test and confirm one notification per order. After cross-vendor blind review, report the local branch and frozen commit. Do not push or merge.')
+  for (const { path, alt, caption } of manifest.screenshots) {
+    assert.ok(caption.trim() && caption.length <= 120, path)
+    assert.equal(alt, caption, path)
+    assert.doesNotMatch(alt, /\p{Nd}/u, path)
+    assert.doesNotMatch(`${caption} ${alt}`, /\p{Script=Han}|\b(?:Chinese|light)\b/iu, path)
+    const png = readFileSync(join(root, path))
+    assert.ok(png.length <= 1536 * 1024, path)
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1600, 1000], path)
+  }
 })
 
 function fixture(t) {
@@ -138,7 +160,8 @@ test('inspect grants and release identity must agree with the clean commit', () 
   const head = 'a'.repeat(40)
   const contentHash = 'b'.repeat(64)
   const grants = { capabilities: [] }
-  const entry = { commit: head, contentHash }
+  const { screenshots } = JSON.parse(readFileSync(join(root, manifestFile)))
+  const entry = { commit: head, contentHash, images: { screenshots: screenshots.map(({ path, alt }) => ({ path, alt })) } }
   const commands = {
     inspect: { ok: true, result: { contentHash, plugin: { grants } } },
     'release-entry': { ok: true, result: { entry } },
@@ -151,9 +174,12 @@ test('inspect grants and release identity must agree with the clean commit', () 
   delete entry.capabilities
   grants.capabilities.push('terminal:send')
   assert.equal(checkCapabilities(manifest, commands).ok, false)
-  assert.equal(checkOrca(commands, head, true, true).ok, true)
-  assert.equal(checkOrca(commands, head, false, true).ok, false)
-  assert.equal(checkOrca(commands, 'c'.repeat(40), true, true).ok, false)
+  assert.equal(checkOrca(commands, screenshots, head, true, true).ok, true)
+  assert.equal(checkOrca(commands, screenshots, head, false, true).ok, false)
+  assert.equal(checkOrca(commands, screenshots, 'c'.repeat(40), true, true).ok, false)
+  entry.images.screenshots[0].alt = 'Different public caption'
+  assert.equal(checkOrca(commands, screenshots, head, true, true).ok, false)
+  entry.images.screenshots[0].alt = screenshots[0].alt
   entry.contentHash = 'd'.repeat(64)
-  assert.equal(checkOrca(commands, head, true, true).ok, false)
+  assert.equal(checkOrca(commands, screenshots, head, true, true).ok, false)
 })

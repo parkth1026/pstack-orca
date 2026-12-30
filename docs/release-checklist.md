@@ -6,7 +6,7 @@ Use this checklist only for an approved release. The next example is `0.8.0`. Su
 
 1. On `pstack-orca-dev`, bump `orca-plugin.json` to `0.8.0`. Keep `id` as `parkth1026-pstack-orca`, omit `publisher` and retain `execution: trusted-worker` and `capabilities: []`.
 2. Update the versions in both reference documents and the plugin UI verification recipe. Move the release notes under `## [0.8.0]` in `CHANGELOG.md` and keep an Unreleased heading.
-3. Review the icon at 48 px, the 16:10 cover and the light and dark screenshots. Compare both READMEs with the panel in a live Orca window. The browser checks do not cover the real sidebar, the system clipboard or the guide tab. Check the automatic sync and local access disclosures. In an isolated profile, use **pstack setup** > **Setup** > **Remove** for each host. Check shared and modified files and `config.json` before running `orca plugin uninstall parkth1026.parkth1026-pstack-orca`. Verify a [v0.7.1 in-place upgrade](../README.md#upgrade-from-v071). The three watch-pr tests keep their installed `.test.ts` names. After removing all hosts with unmodified files, neither skills directory should contain watch-pr `.test.ts` or `.spec.ts` files.
+3. Review the icon at 48 px, the 16:10 cover and the four dark English screenshots. Compare both READMEs with the panel in a live Orca window. The browser checks do not cover the real sidebar, the system clipboard or the guide tab. Check the automatic sync and local access disclosures. In an isolated profile, use **pstack setup** > **Setup** > **Remove** for each host. Check shared and modified files and `config.json` before running `orca plugin uninstall parkth1026.parkth1026-pstack-orca`. Verify a [v0.7.1 in-place upgrade](../README.md#upgrade-from-v071). The three watch-pr tests keep their installed `.test.ts` names. After removing all hosts with unmodified files, neither skills directory should contain watch-pr `.test.ts` or `.spec.ts` files.
 4. Commit the candidate. Use a fresh checkout with no scratch files. Install the [verification prerequisites](../CONTRIBUTING.md#verify-a-change). Run the Bun check in a separate copy of this commit so dependencies stay outside the release tree.
 
 ```sh
@@ -46,6 +46,15 @@ git push origin v0.8.0
 ```
 
 Confirm the listing matches the product. The pstack setup panel syncs 64 Markdown skill entries, companion scripts and 2 native roles to Claude Code, Codex and Antigravity. Check the offline English and Chinese guide. Use the [release kit](discoverability-release-kit/github-and-store-release-checklist.md#2-update-github) for the GitHub description, topics, profile and community submission.
+
+Review the [store images](../CONTRIBUTING.md#regenerate-the-store-images) at 1600×1000 and as thumbnails on a dark background. The cover should explain starting with a goal, optional independent review and agent choices. Check that the description, cover text, frame headers, alt text and captions contain no digits. Match the committed screenshot order and alt text to `orca plugin release-entry . --json`. Each caption must equal its alt text and fit in 120 characters.
+
+Check all screenshots in dark mode and English. Look for hidden or clipped text, Chinese characters, language switches, version labels and dated model names.
+
+1. In Quick Start, search for “fix a bug”. **Fix a bug** stays selected. Read the full prompt about duplicate notifications after a retry and find **Copy**.
+2. In the prompt workbench, **Verify one change** shows the filled retry example, cross-vendor blind review, the local branch, “Do not push or merge.” and **Copy**.
+3. Follow each route from the prompt to verification in the guide diagram.
+4. Setup shows **Install detected CLIs**. Role Overrides shows Claude with Codex as backup, then Codex and Antigravity as judge choices. Each seat uses **Use Orca settings**.
 
 ## Check the remote listing
 

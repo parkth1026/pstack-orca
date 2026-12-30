@@ -123,7 +123,7 @@ function checkMetadata(files) {
   return report(hits)
 }
 
-export function checkOrca(commands, head, clean, strict) {
+export function checkOrca(commands, screenshots, head, clean, strict) {
   if (!commands) return { ok: false, status: strict ? 'failed' : 'skipped', reason: 'Orca CLI unavailable' }
   const hits = []
   const exitCodes = {}
@@ -133,6 +133,11 @@ export function checkOrca(commands, head, clean, strict) {
   }
   const entry = commands['release-entry'].result?.entry
   const contentHash = commands.inspect.result?.contentHash
+  const published = entry?.images?.screenshots
+  if (!Array.isArray(screenshots) || !Array.isArray(published) || published.length !== screenshots.length ||
+      published.some(({ path, alt }, i) => path !== screenshots[i].path || alt !== screenshots[i].alt)) {
+    hits.push('release screenshots or alt text differ from the manifest')
+  }
   if (!clean) hits.push('dirty worktree')
   if (entry?.commit !== head) hits.push('release commit differs from HEAD')
   if (!/^[a-f0-9]{64}$/.test(contentHash) || contentHash !== entry?.contentHash) hits.push('contentHash mismatch')
@@ -165,7 +170,7 @@ function verify(strict) {
     storeAssets, privacyPaths, bannedBinaries,
     metadataSync: checkMetadata(files),
     nodeTests: { ok: tests.status === 'pass', ...tests },
-    orcaCli: checkOrca(commands, git('rev-parse', 'HEAD').trim(), !git('status', '--porcelain').trim(), strict),
+    orcaCli: checkOrca(commands, manifest.screenshots, git('rev-parse', 'HEAD').trim(), !git('status', '--porcelain').trim(), strict),
   }
   return { ok: Object.values(checks).every((check) => check.ok || check.status === 'skipped'), checks }
 }

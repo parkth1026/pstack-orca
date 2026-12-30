@@ -16,8 +16,8 @@ h1,h2,p{margin:0}
 h1{font-size:124px;line-height:1.36;margin:-14px 0 0;font-weight:725;letter-spacing:-4.8px}
 h1 span{font-weight:460;color:#c0c9d6;letter-spacing:-5px}
 h1 b{font-weight:725;background:linear-gradient(160deg,#f1faff 14%,#8bcdff 86%);background-clip:text;color:transparent}
-.lead{font-size:34px;font-weight:440;letter-spacing:-.75px;color:#c8d2e1;margin-top:5px;line-height:1.4}
-.strip,.chip,.row,.icon,.head,.foot,.target,.step,.query,.legend,.stat{display:flex;align-items:center}
+.lead{font-size:40px;font-weight:500;letter-spacing:-.75px;color:#c8d2e1;margin-top:5px;line-height:1.4}
+.strip,.chip,.row,.icon,.foot,.target,.step{display:flex;align-items:center}
 .strip{justify-content:center;gap:13px;margin-top:34px;color:#dce4ef;font-size:21px}
 .chip{gap:11px;border-radius:99px;padding:0 19px;height:48px;border:1px solid #ffffff26;background:#ffffff08;font-weight:560}
 .chip svg{font-size:25px}
@@ -27,19 +27,14 @@ section{margin:0 64px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
 article{--accent:#88ccff;--rgb:116,190,255;position:relative;height:554px;border-radius:27px;padding:32px 31px 30px;border:1px solid #ffffff24;border-top-color:#ffffff4d;box-shadow:inset 0 0 0 1px #ffffff03,0 14px 30px #0003;background:radial-gradient(ellipse 74% 55% at 3% -5%,rgba(var(--rgb),.115),transparent),linear-gradient(150deg,#ffffff0f,#ffffff04),#ffffff05;display:flex;flex-direction:column}
 article:nth-child(2){--rgb:255,177,76;--accent:#ffbc61}
 article:nth-child(3){--rgb:129,206,244;--accent:#94dbff}
-.head{justify-content:space-between;margin-bottom:21px}
-.icon{width:58px;height:58px;border-radius:16px;justify-content:center;background:linear-gradient(145deg,rgba(var(--rgb),.16),rgba(var(--rgb),.04));box-shadow:inset 0 1px 0 #ffffff10;border:1px solid rgba(var(--rgb),.25);color:var(--accent);font-size:34px}
-.legend{color:var(--accent);gap:14px;font:500 21px 'Cascadia Mono',Consolas,monospace;letter-spacing:1px}
-.legend::before{content:"";width:55px;height:12px;background:repeating-linear-gradient(110deg,transparent 0 5px,currentColor 5px 6px);opacity:.42}
+.icon{margin-bottom:21px;width:58px;height:58px;border-radius:16px;justify-content:center;background:linear-gradient(145deg,rgba(var(--rgb),.16),rgba(var(--rgb),.04));box-shadow:inset 0 1px 0 #ffffff10;border:1px solid rgba(var(--rgb),.25);color:var(--accent);font-size:34px}
 h2{font-size:39px;letter-spacing:-1.3px;font-weight:650;line-height:1.42;margin:-5px 0;white-space:nowrap}
 .sub{color:#bcc7d7;font-size:23px;letter-spacing:-.25px;margin-top:9px;font-weight:440}
-code{font:460 20px 'Cascadia Mono',Consolas,monospace;letter-spacing:-.55px}
-.sub code{color:#ffca81}
 .core{margin-top:29px;height:222px;display:flex;flex-direction:column}
-.pane,.query,.stats{border:1px solid #ffffff1b;border-radius:16px;background:#070b1290;box-shadow:0 1px 0 #ffffff0b}
+.pane{border:1px solid #ffffff1b;border-radius:16px;background:#070b1290;box-shadow:0 1px 0 #ffffff0b}
 .row{flex:1;margin:0 18px;gap:9px}
 .row+.row{border-top:1px solid #ffffff1b}
-.row code{color:#b8c9dc;width:109px}
+.row>span:first-child{color:#b8c9dc;width:143px;font-size:22px;letter-spacing:-.35px}
 .row>svg{color:#8599b3;width:21px;margin-right:6px}
 .target{font-size:21px;gap:9px;letter-spacing:-.35px;font-weight:550}
 .target svg{font-size:23px;color:var(--accent)}
@@ -49,30 +44,12 @@ code{font:460 20px 'Cascadia Mono',Consolas,monospace;letter-spacing:-.55px}
 .foot svg{color:var(--accent);font-size:25px}
 .flow{margin-left:4px;justify-content:space-between;position:relative;padding:1px 0 0}
 .flow::before{content:"";position:absolute;width:2px;top:24px;bottom:29px;left:23px;background:linear-gradient(#ffbb6066,#ffbb6044)}
-.step{gap:19px;font-size:24px;letter-spacing:-.45px;font-weight:530}
+.step{gap:14px;font-size:22px;white-space:nowrap;letter-spacing:-.45px;font-weight:530}
 .step>span{position:relative;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#302b26;border:1px solid #b383484f;color:#ffbf69;font-size:25px}
 .step small{display:block;color:#bdc7d6;font-size:19px;margin-top:3px;letter-spacing:0;font-weight:420}
 .pass{background:#46d29b10;border:1px solid #46d29b40;border-radius:13px;color:#83e7b3;padding-left:18px;gap:13px}
 .pass svg{color:inherit}
-.pass code{font-weight:600;letter-spacing:.6px}
-.pass b{font-weight:520;color:#b4f3d3;padding-left:15px;border-left:1px solid #61c99c60}
-.query{height:68px;padding:0 17px;gap:13px;box-shadow:0 0 0 3px #80c9ff0a;border-color:#8fcdff66}
-.query svg{color:#a3cee8;font-size:24px}
-.query code{font-size:21px}
-kbd{margin-left:auto;display:grid;place-items:center;width:31px;height:30px;border:1px solid #ffffff2b;border-radius:7px;background:#ffffff0a}
-kbd svg{font-size:17px!important;color:#d5e0ec!important}
-.stats{flex:1;margin-top:18px;display:grid;grid-template-columns:1fr 1.28fr;align-items:center}
-.stat{flex-direction:column;gap:5px;color:#c8d4e3;font-size:20px;letter-spacing:-.25px}
-.stat b{font-size:50px;line-height:1.4;margin:-7px 0;color:#f0f6ff;letter-spacing:-1.7px;font-weight:610;font-variant-numeric:tabular-nums}
-.stat+.stat{border-left:1px solid #ffffff24}
-.guide .foot{gap:12px}
-.zh{font:500 19px 'Microsoft YaHei UI','Microsoft YaHei',sans-serif}
-.offline{margin-left:auto;display:flex;gap:7px;align-items:center;color:var(--accent);font-size:20px}
-.offline svg{font-size:22px}
-.row:nth-child(2) .target{font-size:20px;white-space:nowrap}
-.row:nth-child(2) .target svg{font-size:21px}
-.step small{letter-spacing:.1px}
-.stat+.stat{font-size:19px}
+.zh{font:500 20px "Microsoft YaHei UI","Microsoft YaHei",sans-serif}
 </style>
 <main>
 <svg class="defs" aria-hidden="true"><defs>
@@ -84,15 +61,10 @@ kbd svg{font-size:17px!important;color:#d5e0ec!important}
 <symbol id="bot" viewBox="0 0 24 24"><path d="M12 7V3H9M2 12v4m20-4v4"/><rect x="4.5" y="7" width="15" height="13" rx="3.4"/><path d="M9 12.5v2m6-2v2"/></symbol>
 <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4.5V19q6-1.5 10 1.4 4-2.9 10-1.4V4.5Q16 3 12 6v14.4"/></symbol>
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-6-6 6 6-6 6"/></symbol>
-<symbol id="rotate" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6m12-4a9.2 9.2 0 0 0-16-4M3 14a9.2 9.2 0 0 0 16 4"/></symbol>
 <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="m8 12 2.6 2.7L16 9.2"/></symbol>
 <symbol id="task" viewBox="0 0 24 24"><path d="M8 5H6a2 2 0 0 0-2 2v13q0 2 2 2h12q2 0 2-2V7a2 2 0 0 0-2-2h-2M8.5 12h7m-7 4.5h4.5"/><rect x="8" y="2" width="8" height="5" rx="1.4"/></symbol>
 <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15V3m12 6q0 8-9 9"/></symbol>
 <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2Q9 5 4 5v6q0 7 8 11 8-4 8-11V5q-5 0-8-3Z"/><path d="m8.5 11.5 2.5 2.6 4.8-5"/></symbol>
-<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 5.3 5.3"/></symbol>
-<symbol id="enter" viewBox="0 0 24 24"><path d="M20 5v10H4l5-5m-5 5 5 5"/></symbol>
-<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4.2" ry="9.6"/><path d="M2.4 12h19.2"/></symbol>
-<symbol id="copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="13" height="13" rx="2.5"/><path d="M5 15.5A2.5 2.5 0 0 1 2.5 13V5A2.5 2.5 0 0 1 5 2.5h8A2.5 2.5 0 0 1 15.5 5"/></symbol>
 </defs></svg>
 <svg class="circuit" viewBox="0 0 1600 380" aria-hidden="true">
 <defs><g id="traces">
@@ -106,41 +78,42 @@ kbd svg{font-size:17px!important;color:#d5e0ec!important}
 </svg>
 <header>
 <h1>pstack <span>for</span> <b>Orca</b></h1>
-<p class="lead">Route by role. Automate blind review. Start with a template.</p>
-<div class="strip"><span class="chip"><svg class="claude"><use href="#claude"/></svg> Claude Code</span><span class="chip"><svg class="codex"><use href="#codex"/></svg> Codex</span><span class="chip"><svg class="antigravity"><use href="#antigravity"/></svg> Antigravity</span><span class="credit">Community port of <strong>@poteto’s pstack</strong></span></div>
+<p class="lead">Give coding agents a goal. Get back work they checked.</p>
+<div class="strip"><span class="chip"><svg class="claude"><use href="#claude"/></svg> Claude Code</span><span class="chip"><svg class="codex"><use href="#codex"/></svg> Codex</span><span class="chip"><svg class="antigravity"><use href="#antigravity"/></svg> Antigravity</span><span class="credit">Community port of <strong>@poteto's pstack</strong></span></div>
 </header>
 <section>
 <article>
-<div class="head"><div class="icon"><svg class="routing"><use href="#routing"/></svg></div><span class="legend">01</span></div>
-<h2>Multi-CLI Setup</h2>
-<p class="sub">Native role routing · Auto fallback</p>
+<div class="icon"><svg class="task"><use href="#task"/></svg></div>
+<h2>Start with a goal</h2>
+<p class="sub">The agent picks the steps</p>
 <div class="core pane">
-<div class="row"><code>code</code><svg class="arrow"><use href="#arrow"/></svg><span class="target"><svg class="codex"><use href="#codex"/></svg> Codex</span></div>
-<div class="row"><code>reviewers</code><svg class="arrow"><use href="#arrow"/></svg><span class="target"><svg class="claude"><use href="#claude"/></svg> Claude + Antigravity</span></div>
-<div class="row"><code>judge</code><svg class="arrow"><use href="#arrow"/></svg><span class="target"><svg class="shield"><use href="#shield"/></svg> Cross-vendor</span></div>
+<div class="row"><span>Fix a bug</span><svg class="arrow"><use href="#arrow"/></svg><span class="target">Reproduce first</span></div>
+<div class="row"><span>Add a feature</span><svg class="arrow"><use href="#arrow"/></svg><span class="target">Design first</span></div>
+<div class="row"><span>Investigate</span><svg class="arrow"><use href="#arrow"/></svg><span class="target">Read-only</span></div>
 </div>
-<div class="foot"><svg class="rotate"><use href="#rotate"/></svg> Cross-vendor Arena &amp; Interrogate</div>
+<div class="foot"><svg class="book"><use href="#book"/></svg> Guide in English / <span class="zh" lang="zh">中文</span></div>
 </article>
 <article>
-<div class="head"><div class="icon"><svg class="bot"><use href="#bot"/></svg></div><span class="legend">02</span></div>
-<h2>Bot Autopilot</h2>
-<p class="sub"><code>/pstack-autopilot</code> · Orca Bots</p>
+<div class="icon"><svg class="shield"><use href="#shield"/></svg></div>
+<h2>Add a second opinion</h2>
+<p class="sub">Optional · Chat or project Bot</p>
 <div class="core flow">
-<div class="step"><span><svg class="task"><use href="#task"/></svg></span>Bot task · Code change</div>
-<div class="step"><span><svg class="branch"><use href="#branch"/></svg></span>Isolated child worktree</div>
-<div class="step"><span><svg class="shield"><use href="#shield"/></svg></span><div>Cross-vendor blind review<small>Required before delivery</small></div></div>
+<div class="step"><span><svg class="branch"><use href="#branch"/></svg></span>Code change in a child worktree</div>
+<div class="step"><span><svg class="bot"><use href="#bot"/></svg></span><div>Another vendor's model reviews it<small>Default for code changes</small></div></div>
+<div class="step"><span><svg class="check"><use href="#check"/></svg></span>Stops at a local branch</div>
 </div>
-<div class="foot pass"><svg class="check"><use href="#check"/></svg> <code>PASS</code><b>Verified branch</b></div>
+<div class="foot pass"><svg class="check"><use href="#check"/></svg> You decide whether to merge</div>
 </article>
-<article class="guide">
-<div class="head"><div class="icon"><svg class="book"><use href="#book"/></svg></div><span class="legend">03</span></div>
-<h2>Quick Start &amp; Guide</h2>
-<p class="sub">78 entries in the sidebar</p>
-<div class="core">
-<div class="query"><svg class="search"><use href="#search"/></svg> <code>/pstack-autopilot</code><kbd><svg class="enter"><use href="#enter"/></svg></kbd></div>
-<div class="stats"><div class="stat"><b>22</b>Playbooks</div><div class="stat"><b>25</b>Copy-ready templates</div></div>
+<article>
+<div class="icon"><svg class="routing"><use href="#routing"/></svg></div>
+<h2>Choose your agents</h2>
+<p class="sub">Optional · Defaults just work</p>
+<div class="core pane">
+<div class="row"><span>Writes code</span><svg class="arrow"><use href="#arrow"/></svg><span class="target"><svg class="codex"><use href="#codex"/></svg> Codex</span></div>
+<div class="row"><span>Backup</span><svg class="arrow"><use href="#arrow"/></svg><span class="target"><svg class="claude"><use href="#claude"/></svg> Claude Code</span></div>
+<div class="row"><span>Reviews</span><svg class="arrow"><use href="#arrow"/></svg><span class="target"><svg class="shield"><use href="#shield"/></svg> Another vendor</span></div>
 </div>
-<div class="foot"><svg class="globe"><use href="#globe"/></svg> EN / <span class="zh">中文</span><span class="offline"><svg class="check"><use href="#check"/></svg> Offline guide</span></div>
+<div class="foot"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg> Install from the sidebar</div>
 </article>
 </section>
 </main>

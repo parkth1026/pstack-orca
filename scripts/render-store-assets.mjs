@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { fakeHost, openPanel } from '../test/panel-fixture.mjs'
+import { AGENTS, fakeHost, openPanel } from '../test/panel-fixture.mjs'
 import { launchHeadlessShell } from './browser.mjs'
 import { findCore } from './browser-launch.mjs'
 import { writeFileAtomic } from './user-files.mjs'
@@ -23,14 +23,14 @@ assert(positionals.length <= 1 && (!preview || preview.endsWith('.html')), 'Expe
 const require = createRequire(import.meta.url)
 const core = findCore()
 const { PNG } = require(join(core, 'lib/utilsBundle.js'))
-const approvedCoverRGB = '3d778a223c0f245cc2d08277ae1d764d3afaac298dd0350765f12820bd85c477'
+const approvedCoverRGB = '22a09f8480464617cf560f360a9ee92449fa66797599fcebe344743b82cfd4a8'
 const viewport = { width: 1600, height: 1000 }
 const dataUrl = png => `data:image/png;base64,${png.toString('base64')}`
 const images = []
 
-const PANEL_WIDTH = { light: 420, dark: 450 }
+const CSS_WIDTH = { install: 420, roles: 602, tasks: 420, search: 470, diagrams: 1220, prompts: 1100 }
 const CLEARANCE = 6
-const CANVAS = { light: '#f8f9fb', dark: '#101014' }
+const CANVAS = '#101014'
 
 function collect(entry, limitKB, generated) {
   assert.match(entry.path, /^images\/[a-z-]+\.png$/)
@@ -63,23 +63,13 @@ function downsample(png) {
   return rgb
 }
 
-async function renderCoverUntilApprovedRGB() {
-  let digest
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const browser = await launchHeadlessShell({ args: ['--enable-gpu'] })
-    try {
-      const page = await browser.newPage({ viewport, deviceScaleFactor: 2, offline: true })
-      await page.goto(new URL('store-art.html', import.meta.url).href)
-      const rgb = downsample(await page.screenshot())
-      digest = createHash('sha256').update(rgb).digest('hex')
-      if (digest === approvedCoverRGB) {
-        return PNG.sync.write({ ...viewport, data: rgb }, { inputColorType: 2, colorType: 2, deflateStrategy: 0 })
-      }
-    } finally {
-      await browser.close()
-    }
-  }
-  throw new Error(`Cover RGB hash ${digest} differs from approval. Check Chrome, fonts and store-art.html.`)
+async function renderCover(browser) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 2, offline: true })
+  await page.goto(new URL('store-art.html', import.meta.url).href)
+  assert.doesNotMatch(await page.locator('main').innerText(), /\p{Nd}/u)
+  const rgb = downsample(await page.screenshot())
+  await page.close()
+  return PNG.sync.write({ ...viewport, data: rgb }, { inputColorType: 2, colorType: 2, deflateStrategy: 0 })
 }
 
 async function stableFrame(page) {
@@ -89,7 +79,7 @@ async function stableFrame(page) {
     if (png.equals(previous)) return png
     previous = png
   }
-  throw new Error('The panel kept changing between captures')
+  throw new Error('The page kept changing between captures')
 }
 
 const readPixels = (page, png, edgeRows) => page.evaluate(async ([src, rows]) => {
@@ -118,82 +108,146 @@ const visibleBounds = (locator) => locator.evaluate((el) => {
   return { top, bottom, clipBottom }
 })
 
-async function capturePanel(browser, theme, { width, height, scale }) {
-  const light = theme === 'light'
-  const host = fakeHost(light ? {} : {
+async function capturePanel(browser, theme, view, size) {
+  const host = fakeHost({
+    agents: AGENTS.filter(agent => agent.id !== 'opencode'),
+    installed: view === 'install' ? [] : ['claude', 'codex', 'antigravity'],
     routing: {
-      code: [{ agent: 'claude', model: 'opus', effort: 'high' }, { agent: 'codex', model: 'gpt-5.4', effort: 'high' }],
-      reviewers: [{ agent: 'claude', model: 'fable', effort: 'high' }, { agent: 'antigravity', model: 'gemini-4-neon', effort: 'high' }],
+      code: [{ agent: 'claude' }, { agent: 'codex' }],
+      judge: [{ agent: 'codex' }, { agent: 'antigravity' }],
     },
   })
-  const { ui, page, problems, close } = await openPanel(browser, { host, theme, width, height, scale })
-  if (light) await ui.getByRole('option', { name: 'Fix a bug' }).waitFor()
-  else {
+  const { ui, page, problems, close } = await openPanel(browser, {
+    host, theme, ...size, file: join(root, 'ui/panel.html'),
+  })
+  let last
+  if (view === 'tasks' || view === 'search') {
+    const bug = ui.getByRole('option', { name: 'Fix a bug', selected: true })
+    await bug.waitFor()
+    if (view === 'search') {
+      await ui.locator('#q').fill('fix a bug')
+      assert.equal(await ui.getByRole('option').first().getAttribute('id'), await bug.getAttribute('id'))
+      const request = ui.getByRole('textbox', { name: 'symptom' })
+      await request.fill('duplicate notifications after a retry')
+      await request.blur()
+      const prompt = ui.locator('.slip')
+      assert(await prompt.evaluate(el => el.scrollHeight <= el.clientHeight), 'The assembled prompt is clipped')
+      assert.equal(await prompt.textContent(),
+        '/poteto-mode Fix duplicate notifications after a retry. Reproduce it first, use /tdd if a local test fits, and show before and after output.')
+    } else {
+      const row = await visibleBounds(ui.locator('#o-prototype'))
+      assert(row.bottom <= row.clipBottom, 'The last Daily work task is cut off')
+    }
+    last = ui.locator('#copy')
+  } else {
     await ui.getByRole('tab', { name: 'Setup' }).click()
-    await ui.getByText('Primary: Claude · Opus · high').waitFor()
-    await ui.getByText('Antigravity · Gemini 4 Neon · high').waitFor()
+    await ui.locator('#install .sec small').evaluate(el => { el.style.display = 'none' })
+    if (view === 'install') {
+      last = ui.locator('#install')
+      await last.getByRole('button', { name: 'Install detected CLIs' }).waitFor()
+    } else {
+      assert.equal(await ui.locator('#install .yes').count(), 3)
+      await ui.getByText('Primary: Claude · Use Orca settings').waitFor()
+      await ui.getByText('Backup 1: Codex · Use Orca settings').waitFor()
+      last = ui.locator('#role-judge')
+      await last.getByText('Codex · Use Orca settings').waitFor()
+      await last.getByText('Antigravity · Use Orca settings').waitFor()
+      const { bottom, clipBottom } = await visibleBounds(last)
+      await ui.locator('#setup').evaluate((el, distance) => { el.scrollTop += distance }, Math.ceil(bottom - clipBottom + CLEARANCE))
+      const head = await visibleBounds(ui.locator('#roles-head'))
+      const intro = await visibleBounds(ui.locator('#roles-intro'))
+      assert(head.bottom <= intro.top, 'Role Overrides obscures the intro')
+    }
   }
-  const last = ui.locator(light ? '#copy' : '#role-judge')
-  if (!light) {
-    const { bottom, clipBottom } = await visibleBounds(last)
-    await ui.locator('#setup').evaluate((el, distance) => { el.scrollTop += distance }, Math.ceil(bottom - clipBottom + CLEARANCE))
-    const [head, first] = await ui.locator('#roles-head, #single h3').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })))
-    assert(first.top >= head.bottom, 'The dark panel hides Single roles under its header')
-  }
+  await ui.locator('#lang').evaluate(el => { el.style.display = 'none' })
+  assert.doesNotMatch(await ui.locator('body').innerText(), /\p{Script=Han}|pstack v\d|GPT-\d/iu)
   await page.mouse.move(0, 0)
   const png = await stableFrame(page)
   const { top, bottom, clipBottom } = await visibleBounds(last)
-  assert(top >= 0 && bottom <= clipBottom - CLEARANCE, `The ${theme} panel content ends at ${bottom}px, less than ${CLEARANCE}px above the visible edge at ${clipBottom}px`)
+  assert(top >= 0 && bottom <= clipBottom - CLEARANCE, `Check the bottom of the ${view} panel`)
   assert.deepEqual(problems, [])
   await close()
   return png
 }
 
-async function panelImage(browser, page, theme) {
-  const section = page.locator(`#${theme}`)
-  const img = section.locator('figure img')
-  const [width, height] = await img.evaluate((el) => [el.width, el.height])
-  const scale = width / PANEL_WIDTH[theme]
-  const capture = await capturePanel(browser, theme, { width: PANEL_WIDTH[theme], height: height / scale, scale })
-  const { corner, edge } = await readPixels(page, capture, Math.floor(CLEARANCE * scale))
-  assert.equal(corner, CANVAS[theme], `The ${theme} panel has the wrong canvas color`)
-  assert.equal(edge.length, 1, `The ${theme} panel content reaches the bottom capture edge`)
-  await img.evaluate(async (el, src) => {
-    el.src = src
-    await el.decode()
-    if (el.naturalWidth !== el.width || el.naturalHeight !== el.height) throw new Error('The panel capture does not match its frame in store-panels.html')
-  }, dataUrl(capture))
-  const png = await section.screenshot()
-  assert.equal((await readPixels(page, png, 1)).corner, CANVAS[theme], `The ${theme} store image has the wrong canvas color`)
+async function captureGuide(browser, theme, view, { width, height, scale }) {
+  const prompts = view === 'prompts'
+  const page = await browser.newPage({
+    colorScheme: theme, reducedMotion: 'reduce', offline: true,
+    viewport: { width, height }, deviceScaleFactor: scale,
+  })
+  const url = pathToFileURL(join(root, 'guide/index.html'))
+  url.hash = `${view}?lang=en`
+  await page.goto(url.href)
+  await page.locator(`#theme-${theme}`).click()
+  await page.locator('#langBtn, #versionLabel').evaluateAll(els => els.forEach(el => { el.style.display = 'none' }))
+  const cards = page.locator(prompts ? '#promptGrid > *' : '#diagramGrid > *')
+  const first = cards.first()
+  if (prompts) {
+    await page.locator('#promptSearch').fill('Verify one change')
+    assert.equal(await cards.count(), 1)
+    assert.equal(await first.getAttribute('data-prompt'), 'pstack-autopilot')
+    const inputs = first.locator('input')
+    const fields = ['main', 'fix duplicate notifications', 'notification retries', 'the retry test', 'one notification per order']
+    for (const [i, value] of fields.entries()) await inputs.nth(i).fill(value)
+    await inputs.last().blur()
+    assert(await inputs.evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth)), 'A handoff field is clipped')
+    assert.match(await first.locator('pre').innerText(), /After cross-vendor blind review, .*Do not push or merge\.$/)
+    await first.getByRole('button', { name: 'Copy' }).waitFor()
+  } else {
+    await page.getByText('How /poteto-mode picks a playbook').waitFor()
+  }
+  await page.mouse.move(0, 0)
+  if (prompts) await page.locator('#prompts').evaluate(el => el.scrollIntoView())
+  else await first.evaluate(card => window.scrollBy(0, card.getBoundingClientRect().bottom + 9 - innerHeight))
+  for (const link of await page.locator('#chapterNav a').all()) {
+    const { top, bottom, clipBottom } = await visibleBounds(link)
+    assert(top >= clipBottom || bottom <= clipBottom, 'The last visible chapter is cut off')
+  }
+  assert.doesNotMatch(await page.locator('#side').innerText(), /\p{Script=Han}/u)
+  assert.doesNotMatch(await page.locator('#' + view).innerText(), /\p{Script=Han}/u)
+  const { top, bottom } = await visibleBounds(first)
+  assert(top >= 0 && bottom <= height - CLEARANCE, `Check the ${view} viewport`)
+  if (!prompts) assert((await visibleBounds(cards.nth(1))).top >= height, 'The next diagram is visible')
+  const png = await stableFrame(page)
+  assert.equal(await page.locator('#nav [aria-current]').getAttribute('id'), 'nav-' + view)
+  await page.close()
   return png
 }
 
-async function guideImage(browser, theme) {
-  const light = theme === 'light'
-  const page = await browser.newPage({
-    colorScheme: theme, reducedMotion: 'reduce',
-    viewport: light ? { width: 1472, height: 920 } : viewport,
-    deviceScaleFactor: light ? 1600 / 1472 : 1,
-  })
-  const url = pathToFileURL(join(root, 'guide/index.html'))
-  url.hash = light ? 'autonomy?lang=zh' : 'diagrams?lang=en'
-  await page.goto(url.href)
-  await page.locator(`#theme-${theme}`).click()
-  await page.mouse.move(0, 0)
-  await page.evaluate(() => window.scrollBy(0, -8))
-  const cards = page.locator(light ? '#ladderGrid > *' : '#diagramGrid > *')
-  const [bottom, next] = await cards.evaluateAll(([, last, next]) =>
-    [last.getBoundingClientRect().bottom, next.getBoundingClientRect().top])
-  const { height } = page.viewportSize()
-  assert(bottom <= height && next >= height, `Check the ${theme} guide viewport`)
-  return page.screenshot()
+async function framedImage(browser, page, { path, theme }) {
+  assert.equal(theme, 'dark')
+  const section = page.locator('#' + basename(path, '.png'))
+  assert.doesNotMatch(await section.innerText(), /\p{Script=Han}|\p{Nd}/u)
+  const guide = await section.evaluate(el => el.classList.contains('guide'))
+  const captureView = guide ? captureGuide : capturePanel
+  for (const img of await section.locator('figure img').all()) {
+    const { id, width, height } = await img.evaluate(el => ({ id: el.id, width: el.width, height: el.height }))
+    const cssWidth = CSS_WIDTH[id]
+    const scale = width / cssWidth
+    const size = { width: cssWidth, height: Math.round(height / scale), scale }
+    const capture = await captureView(browser, theme, id, size)
+    if (!guide) {
+      const { corner, edge } = await readPixels(page, capture, Math.floor(CLEARANCE * scale))
+      assert.equal(corner, CANVAS, `The ${id} panel has the wrong canvas color`)
+      assert.equal(edge.length, 1, `The ${id} panel content reaches the bottom capture edge`)
+    }
+    await img.evaluate(async (el, src) => {
+      el.src = src
+      await el.decode()
+      if (el.naturalWidth !== el.width || el.naturalHeight !== el.height) throw new Error('Capture does not match its frame in store-panels.html')
+    }, dataUrl(capture))
+  }
+  const png = await section.screenshot()
+  assert.equal((await readPixels(page, png, 1)).corner, CANVAS, `${path} has the wrong canvas color`)
+  return png
 }
 
 function gallery([icon, cover, ...shots]) {
   const escape = s => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
   const card = image => `<figure>
     <button><img src="${dataUrl(image.png)}" alt="${escape(image.alt)}"></button>
-    <figcaption>${escape(image.caption || 'Cover')}<small>${image.path} · ${image.size}</small></figcaption>
+    <figcaption>${escape(image.alt)}<small>${image.path} · ${image.size}</small></figcaption>
   </figure>`
   const sample = (px, theme) => `<div class="${theme}"><img width="${px}" src="${dataUrl(icon.png)}" alt="pstack"><small>${px} px · ${theme}</small></div>`
   return `<!doctype html>
@@ -233,34 +287,17 @@ dialog.onclick = () => dialog.close()
 </script></html>`
 }
 
-async function captureScreenshots() {
-  const browser = await launchHeadlessShell({ args: ['--disable-gpu', '--force-color-profile=srgb'] })
-  try {
-    const page = await browser.newPage({ viewport })
-    await page.goto(new URL('store-panels.html', import.meta.url).href)
-    for (const shot of manifest.screenshots) {
-      const png = shot.path.startsWith('images/setup-')
-        ? await panelImage(browser, page, shot.theme)
-        : await guideImage(browser, shot.theme)
-      collect(shot, 1536, png)
-    }
-  } finally {
-    await browser.close()
-  }
-}
-
 collect({ path: manifest.icon }, 256)
-if (shotsOnly) {
-  const { data } = collect(manifest.cover, 1024)
+const browser = await launchHeadlessShell({ args: ['--disable-gpu', '--force-color-profile=srgb'] })
+try {
+  const { data } = collect(manifest.cover, 1024, shotsOnly ? undefined : await renderCover(browser))
   const rgb = data.filter((_, i) => i % 4 !== 3)
   assert.equal(createHash('sha256').update(rgb).digest('hex'), approvedCoverRGB, 'Unapproved cover pixels')
-} else {
-  collect(manifest.cover, 1024, await renderCoverUntilApprovedRGB())
-}
-if (values.screenshots || shotsOnly) {
-  await captureScreenshots()
-} else {
-  for (const shot of manifest.screenshots) collect(shot, 1536)
+  const page = await browser.newPage({ viewport, offline: true })
+  await page.goto(new URL('store-panels.html', import.meta.url).href)
+  for (const shot of manifest.screenshots) collect(shot, 1536, await framedImage(browser, page, shot))
+} finally {
+  await browser.close()
 }
 
 assert(images.reduce((sum, image) => sum + image.png.length, 0) <= 8 * 1024 * 1024)

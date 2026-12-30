@@ -4,38 +4,38 @@
   "id": "parkth1026-pstack-orca",
   "name": "pstack for Orca",
   "version": "0.7.1",
-  "description": "Native pstack for Claude Code, Codex and Antigravity, with blind-reviewed Bot Autopilot and a bilingual workbench. Community port of @poteto's pstack.",
+  "description": "Coding workflows that ask agents to prove their work. For Claude Code, Codex and Antigravity, with optional review by another model provider and an English/Chinese guide. Community port of @poteto's pstack.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",
   "homepage": "https://github.com/parkth1026/pstack-orca#readme",
   "icon": "images/icon.png",
   "cover": {
     "path": "images/cover.png",
-    "alt": "pstack for Orca shows Claude Code, Codex and Antigravity routing, Bot autopilot with blind review, and Quick Start with an offline English and Chinese guide."
+    "alt": "pstack for Orca cover: coding workflows that end in proof, optional review by another model provider on a local branch, and optional agent choices."
   },
   "screenshots": [
     {
-      "path": "images/setup-light.png",
-      "alt": "The light Quick Start panel lists tasks with their limits. Fix a bug is selected, with a blank for the symptom and a Copy button.",
-      "caption": "Pick a task, fill in the blanks and copy the command",
-      "theme": "light"
-    },
-    {
-      "path": "images/setup-dark.png",
-      "alt": "The dark Role Overrides section shows Claude as the primary coding agent, Codex as its backup and two reviewers.",
-      "caption": "Set a backup for coding and choose reviewers",
+      "path": "images/quickstart-dark.png",
+      "alt": "Pick a coding task in the sidebar, describe your bug and copy a prompt that asks the agent for proof.",
+      "caption": "Pick a coding task in the sidebar, describe your bug and copy a prompt that asks the agent for proof.",
       "theme": "dark"
     },
     {
-      "path": "images/guide-light.png",
-      "alt": "The Chinese Visual Guide shows four checks before an overnight run and the first two stages of agent autonomy.",
-      "caption": "Check readiness for overnight runs in Chinese",
-      "theme": "light"
+      "path": "images/templates-dark.png",
+      "alt": "Fill in a handoff template for one change. Another vendor's model reviews it by default on a local branch.",
+      "caption": "Fill in a handoff template for one change. Another vendor's model reviews it by default on a local branch.",
+      "theme": "dark"
     },
     {
       "path": "images/guide-dark.png",
-      "alt": "The English Visual Guide diagrams how poteto-mode chooses a playbook and how arena compares candidates with a cross-vendor judge.",
-      "caption": "Follow the playbook and review flows in English",
+      "alt": "The built-in guide shows how your prompt routes to a workflow like a bug fix or feature, then to verification.",
+      "caption": "The built-in guide shows how your prompt routes to a workflow like a bug fix or feature, then to verification.",
+      "theme": "dark"
+    },
+    {
+      "path": "images/setup-dark.png",
+      "alt": "Install workflows for your coding agents, and optionally pick who writes code, a backup and who reviews.",
+      "caption": "Install workflows for your coding agents, and optionally pick who writes code, a backup and who reviews.",
       "theme": "dark"
     }
   ],

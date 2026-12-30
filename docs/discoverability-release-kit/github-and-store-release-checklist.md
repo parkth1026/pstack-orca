@@ -42,7 +42,8 @@ gh repo view 'parkth1026/parkth1026' --json nameWithOwner,visibility
 
 - [ ] Use the [Orca community submission process](https://github.com/stablyai/orca-community-plugins) for the approved repository and tag. **Do not apply to or submit to `stablyai/orca-plugins`.**
 - [ ] Check that the listing credits @poteto, names Claude Code, Codex and Antigravity, and links to the README with the blind review benchmark.
-- [ ] Review the 512×512 poteto avatar at full size and 48 px. Check the 1600×1000 dark cover and its alt text for role routing, Bot Autopilot with blind review, and Quick Start with the offline bilingual guide. Check all four light and dark screenshots (at least 1280×800).
+- [ ] Review the 512×512 poteto avatar at full size and 48 px. Check the 1600×1000 cover for the goal, optional review and agent choices. Check the dark English screenshots in [listing order](../release-checklist.md) from Quick Start through Setup.
+- [ ] Check for digits in the description, cover text, frame headers, alt text and captions. Remove any you find. Compare each screenshot's alt text in `orca plugin release-entry . --json` with the identical manifest caption (120 characters maximum).
 - [ ] Record the submission date and link. Check `status.json` for `state`, `ref`, `update.ref` and `update.reasons` per the [release checklist](../release-checklist.md#check-the-remote-listing). Treat a pending update separately from a listed release.
 - [ ] When listed, search [Orca plugins](https://orca.dev/plugins) for `pstack`. Confirm the version, images, zero extra grants and **Open in Orca** installation in a fresh profile.
 

@@ -56,15 +56,25 @@ Set `PANEL_CHECK` to part of a check name to run only the matching checks, and p
 
 ## Regenerate the store images
 
-Follow [Browser setup](#browser-setup) first. The renderer uses Playwright's bundled PNG codec. The approved cover used Chrome 159 on Windows with Segoe UI Variable Display, Cascadia Mono and Microsoft YaHei.
+Follow [Browser setup](#browser-setup) first. Use Playwright's bundled Chromium headless shell and PNG codec. The approved images use Chromium 155 on Windows with Segoe UI Variable Display, Segoe UI and Microsoft YaHei.
 
 ```sh
 node scripts/render-store-assets.mjs ../store-assets-preview.html
 ```
 
-The script renders [the cover](scripts/store-art.html) offline at 2× and averages each 2×2 block into one pixel. Chrome can round text edges differently between runs. The script tries up to 20 fresh browser processes and writes `images/cover.png` only when the RGB pixels match the approved hash. It reads and validates the 512×512 avatar and four screenshots without rewriting them. Omit the HTML path to skip the preview.
+The default command renders [the cover](scripts/store-art.html) and all four screenshots offline. It averages each 2×2 block of the cover into one pixel, checks the approved RGB hash and leaves the 512×512 avatar untouched. Omit the HTML path to skip the preview.
 
-Use `--screenshots` to regenerate the cover and screenshots together. Use `--screenshots-only` to verify the existing cover against its approved RGB hash and replace just the four screenshots. The renderer captures `ui/panel.html` through the [test fixture](test/panel-fixture.mjs). Check the [panel crops](scripts/store-panels.html) and both [guide](guide/index.html) themes before committing.
+For a screenshot refresh, keep the approved icon and cover in place and run
+
+```sh
+node scripts/render-store-assets.mjs --screenshots-only ../store-assets-preview.html
+```
+
+The renderer checks the cover's RGB hash before writing any images. It opens `ui/panel.html` through the [test fixture](test/panel-fixture.mjs) with sample installs and roles, and loads [the guide](guide/index.html) offline. Each sidebar image pairs two live views. The [frames](scripts/store-panels.html) set the output sizes. The renderer sets the browser scale to match each frame without resampling.
+
+Capture Quick Start, the handoff template, the workflow diagram and Setup in that order. Use dark English views. Hide language switches and version labels during capture. Leave the product files unchanged.
+
+Keep digits out of the description, cover text, frame headers and image descriptions. Use identical English text for each screenshot's alt and caption, up to 120 characters. Compare the public alt text in `orca plugin release-entry . --json` with the committed manifest. Check each image against the [release checklist](docs/release-checklist.md).
 
 For a newly approved design, update `approvedCoverRGB` in the renderer with the SHA-256 of the approved cover's raw RGB bytes in row order. Update the PNG file hashes and copy in [the listing test](test/store-readiness.test.mjs) after approval.
 

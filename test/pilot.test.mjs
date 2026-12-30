@@ -4,8 +4,6 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { sha256Normalized } from '../scripts/upstream.mjs'
 import { buildTree, render, validate } from '../scripts/build-tree.mjs'
-import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
-import { quickStartIndex } from '../ui/catalog.mjs'
 import { createFixture } from './build-fixture.mjs'
 
 const files = new Map(readdirSync('tree', { recursive: true, withFileTypes: true })
@@ -26,22 +24,21 @@ const skills = [...files.keys()].filter(path => /^skills\/[^/]+\/SKILL\.md$/.tes
 const principles = skills.filter(path => path.startsWith('skills/principle-')).length
 const regular = skills.length - principles
 
-test('cover alt text describes routing, blind review and the offline guide', () => {
-  const { cover } = JSON.parse(readFileSync('orca-plugin.json', 'utf8'))
-  assert.match(cover.alt, /Claude Code, Codex and Antigravity routing/)
-  assert.match(cover.alt, /Bot autopilot with blind review/)
-  assert.match(cover.alt, /Quick Start with an offline English and Chinese guide/)
-  assert.doesNotMatch(cover.alt, /\d+\s+skills\b/i)
+test('the store description and cover alt stay count-free and explain review scope', () => {
+  const { description, cover } = JSON.parse(readFileSync('orca-plugin.json', 'utf8'))
+  assert.doesNotMatch(description + cover.alt, /\p{Nd}/u)
+  assert.match(description, /^Coding workflows that ask agents to prove their work\./)
+  assert.match(cover.alt, /optional review by another model provider on a local branch/)
+  assert.ok(cover.alt.length <= 160)
 })
 
-test('cover artwork counts match Quick Start, bundled playbooks and copy-ready templates', () => {
-  const artwork = readFileSync('scripts/store-art.html', 'utf8').replace(/<[^>]+>/g, ' ')
-  const counts = pattern => [...artwork.matchAll(pattern)].map(match => Number(match[1]))
-  const playbooks = [...files.keys()].filter(path => /^skills\/poteto-mode\/playbooks\/[^/]+\.md$/.test(path))
-  assert.deepEqual(counts(/(\d+)\s+entries in the sidebar/g), [quickStartIndex('', 'en', '/').counts.all])
-  assert.deepEqual(counts(/(\d+)\s+Playbooks/g), [playbooks.length])
-  assert.deepEqual(counts(/(\d+)\s+Copy-ready templates/g), [BUILTIN_PROMPTS.length])
-  assert.doesNotMatch(artwork, /\d+\s+skills\b/i)
+test('the cover and screenshot headers contain no counts or versions', () => {
+  for (const file of ['scripts/store-art.html', 'scripts/store-panels.html']) {
+    const body = readFileSync(file, 'utf8').split('</style>').at(-1)
+    const text = body.replace(/<[^>]+>/g, ' ').trim()
+    assert.ok(text, file)
+    assert.doesNotMatch(text, /\p{Nd}/u, file)
+  }
 })
 
 for (const [path, totals, groups] of [
