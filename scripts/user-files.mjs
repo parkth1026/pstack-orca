@@ -1,7 +1,14 @@
 import { randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
+
+export const CASE_INSENSITIVE = process.platform === 'win32' || process.platform === 'darwin'
+
+export function foldPath(path, caseInsensitive = CASE_INSENSITIVE) {
+  const absolute = resolve(path).replaceAll(sep, '/')
+  return caseInsensitive ? absolute.toLowerCase() : absolute
+}
 
 export function resolveHome(explicitHome) {
   if (explicitHome) return resolve(explicitHome)
@@ -19,16 +26,20 @@ export function lstatOrNull(path) {
 }
 
 export function pathConflict(targetPath, stopRoot) {
-  const target = resolve(targetPath)
-  let cur = resolve(stopRoot)
-  const rel = relative(cur, target)
-  if (rel.startsWith('..') || isAbsolute(rel)) return 'symlink_refused'
-  for (const part of ['', ...rel.split(sep)]) {
-    cur = join(cur, part)
-    const st = lstatOrNull(cur)
+  const root = foldPath(stopRoot)
+  let cur = resolve(targetPath)
+  const paths = [cur]
+  while (foldPath(cur) !== root) {
+    const parent = dirname(cur)
+    if (parent === cur) return 'symlink_refused'
+    paths.push(parent)
+    cur = parent
+  }
+  for (let i = paths.length - 1; i >= 0; i--) {
+    const st = lstatOrNull(paths[i])
     if (!st) break
     if (st.isSymbolicLink()) return 'symlink_refused'
-    if (cur !== target && !st.isDirectory()) return 'existing_unmanaged_file'
+    if (i > 0 && !st.isDirectory()) return 'existing_unmanaged_file'
   }
   return null
 }

@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openConfigFile } from './config-store.mjs'
 import { DEFAULT_ROUTING, FIRST_CLASS_HOSTS, formatRoutingSummary, validateRouting } from './routing.mjs'
-import { lstatOrNull, pathConflict, resolveHome, writeFileAtomic } from './user-files.mjs'
+import { CASE_INSENSITIVE, foldPath, lstatOrNull, pathConflict, resolveHome, writeFileAtomic } from './user-files.mjs'
 
 export { FIRST_CLASS_HOSTS }
 export const LISTED_SKILLS = ['poteto-mode', 'interrogate', 'poteto-help', 'pstack-autopilot']
@@ -14,14 +14,12 @@ const ROLE_NAMES = ['poteto-agent', 'comment-sicko']
 const KNOWN_AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
 const LEGACY_SCAN_ROOTS = ['.agents', '.codex', '.claude', '.gemini/antigravity-cli', '.gemini/config', '.omp/agent', '.zcode']
 const MAX_DESCRIPTION = 1024
-const CASE_INSENSITIVE = process.platform === 'win32' || process.platform === 'darwin'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TREE_DIR = join(REPO_ROOT, 'tree')
 const PLUGIN_VERSION = JSON.parse(readFileSync(join(REPO_ROOT, 'orca-plugin.json'), 'utf8')).version
 
 const toPosix = (p) => p.replaceAll('\\', '/')
-const foldPath = (p, ci = CASE_INSENSITIVE) => (ci ? toPosix(resolve(p)).toLowerCase() : toPosix(resolve(p)))
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 
 export function hostPaths(hostId, home) {
@@ -398,8 +396,8 @@ export function statusReport({ home: explicitHome, agents, availableAgents } = {
   }
 }
 
-function inspectDestination({ dest, stopRoot }, recordedHash, desiredHash) {
-  const reason = pathConflict(dest, stopRoot)
+function inspectDestination(home, { dest, stopRoot }, recordedHash, desiredHash) {
+  const reason = pathConflict(dest, home)
   if (reason) return { reason }
   const alias = findExistingCaseAlias(dest, { stopRoot })
   if (!alias) return {}
@@ -451,12 +449,12 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
       const nextFiles = {}
 
       for (const file of files) {
-        const { dest, stopRoot, content } = file
+        const { dest, content } = file
         const destKey = toPosix(dest)
         const folded = foldPath(dest)
         desired.add(folded)
         const desiredHash = sha256(content)
-        const { reason, diskHash } = inspectDestination(file, known.get(folded), desiredHash)
+        const { reason, diskHash } = inspectDestination(home, file, known.get(folded), desiredHash)
         if (reason) {
           recordSkip(destKey, reason)
           const previousHash = previous.get(folded)
@@ -464,7 +462,7 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
           continue
         }
         if (diskHash !== desiredHash) {
-          writeFileAtomic(dest, content, stopRoot)
+          writeFileAtomic(dest, content, home)
           writtenSet.add(folded)
         }
         nextFiles[destKey] = desiredHash
@@ -519,6 +517,7 @@ function removeUnreferencedFiles(removing, installed, home) {
 
   for (const [hostId, files] of Object.entries(removing)) {
     const { skillsDir, agentsDir } = hostPaths(hostId, home)
+    const roots = [skillsDir, agentsDir].map((dir) => foldPath(dir) + '/')
     for (const [fileKey, expectedHash] of Object.entries(files)) {
       const folded = foldPath(fileKey)
       if (handled.has(folded)) continue
@@ -528,8 +527,7 @@ function removeUnreferencedFiles(removing, installed, home) {
         continue
       }
       const absPath = resolve(fileKey)
-      const stopRoot = foldPath(absPath).startsWith(foldPath(agentsDir) + '/') ? agentsDir : skillsDir
-      if (pathConflict(absPath, stopRoot)) {
+      if (!roots.some((root) => folded.startsWith(root)) || pathConflict(absPath, home)) {
         keptModified.push(toPosix(absPath))
         continue
       }
@@ -662,7 +660,7 @@ export function autoResyncIfNeeded({ home: explicitHome } = {}) {
         const desiredHash = sha256(file.content)
         const folded = foldPath(file.dest)
         if (recorded.get(folded) === desiredHash) return false
-        return !inspectDestination(file, known.get(folded), desiredHash).reason
+        return !inspectDestination(home, file, known.get(folded), desiredHash).reason
       })
     })
     if (!drifted) return { ok: true, synced: false, reason: 'up_to_date' }
