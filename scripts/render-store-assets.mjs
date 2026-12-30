@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
-import { execFileSync, execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { loadPlaywright } from './browser-launch.mjs'
 import { writeFileAtomic } from './user-files.mjs'
 
 const root = resolve(import.meta.dirname, '..')
@@ -15,20 +16,12 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: { s
 const [preview] = positionals
 assert(positionals.length <= 1 && (!preview || preview.endsWith('.html')), 'Expected an optional HTML preview file')
 const require = createRequire(import.meta.url)
-const core = process.env.PLAYWRIGHT_CORE || globalPlaywright()
-const { chromium } = require(core)
+const { core, launchBrowser } = loadPlaywright()
 const { PNG } = require(join(core, 'lib/utilsBundle.js'))
-const channel = process.env.GUIDE_BROWSER_CHANNEL || 'chrome'
 const approvedCoverRGB = '3d778a223c0f245cc2d08277ae1d764d3afaac298dd0350765f12820bd85c477'
 const viewport = { width: 1600, height: 1000 }
 const dataUrl = png => `data:image/png;base64,${png.toString('base64')}`
 const images = []
-
-function globalPlaywright() {
-  const modules = execSync('npm root -g', { encoding: 'utf8' }).trim()
-  const core = join(modules, 'playwright-core')
-  return existsSync(core) ? core : join(modules, '@playwright', 'cli', 'node_modules', 'playwright-core')
-}
 
 function collect(entry, limitKB, generated) {
   assert.match(entry.path, /^images\/[a-z-]+\.png$/)
@@ -62,7 +55,7 @@ function downsample(png) {
 async function renderCoverUntilApprovedRGB() {
   let digest
   for (let attempt = 0; attempt < 20; attempt++) {
-    const browser = await chromium.launch({ channel })
+    const browser = await launchBrowser()
     try {
       const page = await browser.newPage({ viewport, deviceScaleFactor: 2, offline: true })
       await page.goto(new URL('store-art.html', import.meta.url).href)
@@ -184,7 +177,7 @@ dialog.onclick = () => dialog.close()
 }
 
 async function captureScreenshots() {
-  const browser = await chromium.launch({ channel, args: ['--disable-gpu', '--force-color-profile=srgb'] })
+  const browser = await launchBrowser(['--disable-gpu', '--force-color-profile=srgb'])
   const dir = mkdtempSync(join(tmpdir(), 'pstack-store-'))
   try {
     const page = await browser.newPage({ viewport })

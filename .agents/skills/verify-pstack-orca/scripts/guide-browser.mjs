@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict'
-import { execSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { loadPlaywright } from '../../../../scripts/browser-launch.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const { startGuideServer } = await import(pathToFileURL(join(ROOT, 'scripts', 'guide-server.mjs')))
@@ -17,20 +16,8 @@ const outIndex = process.argv.indexOf('--out')
 const outDir = outIndex === -1 ? null : resolve(process.argv[outIndex + 1])
 if (outDir) mkdirSync(outDir, { recursive: true })
 
-function loadPlaywright() {
-  const globalRoot = execSync('npm root -g', { encoding: 'utf8' }).trim()
-  const candidates = [process.env.PLAYWRIGHT_CORE, join(globalRoot, 'playwright-core'), join(globalRoot, '@playwright', 'cli', 'node_modules', 'playwright-core')].filter(Boolean)
-  for (const dir of candidates) {
-    try {
-      return createRequire(join(dir, 'package.json'))(dir)
-    } catch {}
-  }
-  console.error('playwright-core not found. Set PLAYWRIGHT_CORE to its package folder. Browser checks were NOT run.')
-  process.exit(2)
-}
-
-const { chromium } = loadPlaywright()
-const browser = await chromium.launch({ channel: process.env.GUIDE_BROWSER_CHANNEL || 'chrome' })
+const { launchBrowser } = loadPlaywright()
+const browser = await launchBrowser()
 
 const fakeClipboard = (works) => {
   window.copied = []

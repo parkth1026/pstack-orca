@@ -33,9 +33,17 @@ bun run typecheck
 bun test watch-pr
 ```
 
+## Browser setup
+
+The guide check and store renderer use Playwright's Chromium headless shell. Set `PLAYWRIGHT_CORE` to the absolute path of a `playwright-core` package directory, or use a local or global installation. The launcher also looks inside a global `@playwright/cli` installation. Run `npx playwright install chromium` with the matching Playwright version. Keep `PLAYWRIGHT_BROWSERS_PATH` the same for installation and verification.
+
+Run `node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs` to check the guide. Both scripts stop if the shell is missing. Neither falls back to a system browser.
+
+On Windows, full Chromium 153 and later can trigger a failed sign-in on each new profile. Use [the shared launcher](scripts/browser-launch.mjs) for all browser scripts. If you need a specific browser, set `GUIDE_BROWSER_CHANNEL` to `chrome`, `msedge`, or `chromium` for that command only. The launcher adds both Autofill protections to Playwright's disabled features and stops if it cannot read the defaults.
+
 ## Regenerate the store images
 
-Use Chrome and a global `playwright-core` or `@playwright/cli` installation. You can also set `PLAYWRIGHT_CORE` to the absolute path of the package directory. The renderer uses Playwright's bundled PNG codec. The approved cover used Chrome 159 on Windows with Segoe UI Variable Display, Cascadia Mono and Microsoft YaHei.
+Follow [Browser setup](#browser-setup) first. The renderer uses Playwright's bundled PNG codec. The approved cover used Chrome 159 on Windows with Segoe UI Variable Display, Cascadia Mono and Microsoft YaHei.
 
 ```sh
 node scripts/render-store-assets.mjs ../store-assets-preview.html
