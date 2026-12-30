@@ -226,7 +226,7 @@ export const exampleGroups = [
       'PR, 盯PR, 看PR, 检查失败, CI挂了, 评审意见, 不合并, babysit, fix ci, failing checks, review comments, check on pr, no merge'),
     example('land-stack',
       { zh: '合并队列（独立验真后合并）', en: 'Merge a stack (verified only)' },
-      { zh: '从底部连续合并已验真的 PR，遇到不合格就停。', en: 'Merge verified PRs from the bottom and stop at the first gap.' },
+      { zh: '从底部连续合并已验真的 PR，遇到不合格就停。', en: 'Independent verifier runs each PR. Merge from the bottom, stop at the first gap.' },
       {
         zh: 'land the stack. 每个 PR 先由未参与编写的独立验证者实跑通过。只从底部连续合并已验真的 PR，遇到第一个不合格的就停止。',
         en: 'land the stack. An independent verifier who did not write the code must run each PR and pass it first. Merge only the contiguous verified run from the bottom, and stop at the first PR that has not passed.',

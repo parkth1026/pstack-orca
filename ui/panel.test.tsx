@@ -449,10 +449,11 @@ test('overlapping copies leave the latest command on the clipboard and late rece
 test('a prefix that flips with the installed hosts drops earlier and pending copy receipts', async () => {
   const receipts = (view: View) => view.findAll({ type: 'IconButton', label: /^Copied/ }).map((node) => node.label)
   const installAntigravity = async (view: View) => {
-    await view.press({ type: 'Button', text: 'Setup' })
-    await view.press({ type: 'Button', text: 'Manage' })
-    await view.press(view.findAll({ type: 'Button', text: 'Install' })[0])
-    await view.press({ type: 'Button', text: 'Quick Start' })
+    const press = (node: Parameters<View['press']>[0]) => Promise.race([view.press(node), new Promise((done) => setTimeout(done, 50))])
+    await press({ type: 'Button', text: 'Setup' })
+    await press({ type: 'Button', text: 'Manage' })
+    await press(view.findAll({ type: 'Button', text: 'Install' })[0])
+    await press({ type: 'Button', text: 'Quick Start' })
   }
 
   const done = await mountPanel({ installed: { codex: true } })
@@ -470,10 +471,10 @@ test('a prefix that flips with the installed hosts drops earlier and pending cop
   const pending = await mountPanel({ installed: { codex: true }, copyWorks: false, onCopy: () => gate.promise })
   const copying = pending.view.press({ type: 'IconButton', label: 'Copy: $how' })
   await installAntigravity(pending.view)
+  assert.ok(pending.view.find({ type: 'IconButton', label: 'Copy: /how' }), 'the prefix flips while the copy is pending')
   gate.resolve()
   await copying
   assert.deepEqual(pending.calls, ['copy:$how', 'sync:antigravity'])
-  assert.ok(pending.view.find({ type: 'IconButton', label: 'Copy: /how' }))
   assert.equal(pending.view.findAll({ type: 'CodeView' }).length, 0, 'a late failure must not open a command that was never tried')
   await pending.cleanup()
 })

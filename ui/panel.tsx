@@ -107,6 +107,8 @@ const view = atom<View | null>(null)
 const installChoice = atom<boolean | null>(null)
 const rolesOpen = atom(false)
 const status = atom<Status | null>(null)
+const statusLoading = atom(false)
+const statusError = atom('')
 const routing = atom<Routing>({})
 const editing = atom<Role | ''>('')
 const catalogs = atom<Record<string, Catalog>>({})
@@ -120,6 +122,7 @@ const skipped = atom<Skip[]>([])
 
 const lang = derived<Lang>(() => read(langChoice) || (env.locale.toLowerCase().startsWith('zh') ? 'zh' : 'en'))
 const t = () => strings[read(lang)]
+const failures = () => [...new Set([read(statusError), read(error)])].filter(Boolean)
 const changedCount = derived(() => Object.keys(read(routing)).length)
 
 const needsSetup = (data: Status) => data.legacy.detected || Boolean(data.routingError) || !data.firstClassHosts.some((h) => h.installed)
@@ -141,7 +144,7 @@ let saveEpoch = 0
 let saves: Promise<void> = Promise.resolve()
 let statusInFlight: Promise<void> | null = null
 
-async function loadStatus(clearError = true) {
+async function loadStatus() {
   if (statusInFlight) return statusInFlight
   const gen = mountGen
   const seq = saveSeq
@@ -150,9 +153,9 @@ async function loadStatus(clearError = true) {
     try {
       const res = await plugin.request('status')
       if (gen !== mountGen) return
-      if (!res.ok) return set(error, res.message)
-      if (clearError) set(error, '')
-      set(status, res)
+      if (!res.ok) return set(statusError, res.message)
+      set(statusError, '')
+      dropReceiptsOnPrefixChange(() => set(status, res))
       if (saveSeq === seq || saveEpoch !== epoch) {
         confirmedRouting = res.routing
         set(routing, res.routing)
@@ -164,15 +167,24 @@ async function loadStatus(clearError = true) {
       }
       for (const role of ALL_ROLES) for (const seat of seatsOf(role, res.routing)) if (seat.model) void loadModels(seat.agent)
     } catch (err) {
-      if (gen === mountGen) set(error, (err as Error).message)
+      if (gen === mountGen) set(statusError, (err as Error).message)
     }
   })()
   statusInFlight = job
+  set(statusLoading, true)
   try {
     await job
   } finally {
-    if (statusInFlight === job) statusInFlight = null
+    if (statusInFlight === job) {
+      statusInFlight = null
+      set(statusLoading, false)
+    }
   }
+}
+
+function retryStatus() {
+  set(error, '')
+  return loadStatus()
 }
 
 async function loadModels(agent: string) {
@@ -223,7 +235,7 @@ function save(mutate: (base: Routing) => Routing) {
       set(error, (err as Error).message)
       set(saveState, '')
       set(routing, confirmedRouting)
-      await loadStatus(false)
+      await loadStatus()
     }
   })
   return saves
@@ -747,7 +759,7 @@ const quickQuery = atom('')
 const quickFilter = atom<Filter>('all')
 const prefixChoice = atom<Prefix | null>(null)
 const detailId = atom('')
-const copyResult = atom<{ id: string, ok: boolean } | null>(null)
+const copyResult = atom<{ id: string, code: string, ok: boolean } | null>(null)
 
 const prefix = derived<Prefix>(() => {
   const installed = read(status)?.firstClassHosts.filter((h) => h.installed) ?? []
@@ -763,6 +775,12 @@ function clearCopyFeedback() {
   set(copyResult, null)
 }
 
+function dropReceiptsOnPrefixChange(change: () => void) {
+  const before = read(prefix)
+  change()
+  if (read(prefix) !== before) clearCopyFeedback()
+}
+
 function copyItem({ id, code }: QuickItem) {
   clearCopyFeedback()
   const seq = ++copySeq
@@ -772,7 +790,7 @@ function copyItem({ id, code }: QuickItem) {
     const res = await plugin.request('open-guide', { action: 'copy-command', command: code }).catch(() => null)
     if (epoch !== feedbackEpoch) return
     const ok = Boolean(res?.ok && 'copied' in res && res.copied)
-    set(copyResult, { id, ok })
+    set(copyResult, { id, code, ok })
     if (!ok) set(detailId, id)
   })
   return copies
@@ -781,7 +799,7 @@ function copyItem({ id, code }: QuickItem) {
 function QuickRow({ item }: { item: QuickItem }) {
   const s = t()
   const result = read(copyResult)
-  const outcome = result?.id === item.id ? (result.ok ? 'copied' : 'failed') : ''
+  const outcome = result?.id === item.id && result.code === item.code ? (result.ok ? 'copied' : 'failed') : ''
   const open = read(detailId) === item.id
   return (
     <Stack gap="xs">
@@ -846,10 +864,7 @@ function QuickStart() {
         <Box direction="row" shrink={false} gap="xs" wrap={false}>
           {(['/', '$'] as const).map((choice) => (
             <Button key={choice} variant={read(prefix) === choice ? 'solid' : 'ghost'} tooltip={s.quickPrefix[choice]}
-              onPress={() => {
-                set(prefixChoice, choice)
-                clearCopyFeedback()
-              }}
+              onPress={() => dropReceiptsOnPrefixChange(() => set(prefixChoice, choice))}
             >
               {choice}
             </Button>
@@ -884,13 +899,14 @@ function SetupView({ data }: { data: Status | null }) {
   const s = t()
   const message = read(notice)
   const kept = read(skipped)
+  const failed = failures()
   return (
     <Stack gap="md">
-      {read(error) && (
+      {failed.length > 0 && (
         <Callout tone="danger" title={s.failed}>
           <Stack gap="sm">
-            <Text size="sm">{read(error)}</Text>
-            <Row><Button size="sm" variant="outline" icon="refresh" onPress={() => loadStatus()}>{s.retry}</Button></Row>
+            {failed.map((failure) => <Text key={failure} size="sm">{failure}</Text>)}
+            <Row><Button size="sm" variant="outline" icon="refresh" onPress={retryStatus}>{s.retry}</Button></Row>
           </Stack>
         </Callout>
       )}
@@ -929,17 +945,17 @@ function SetupView({ data }: { data: Status | null }) {
 
 function Alerts({ data }: { data: Status | null }) {
   const s = t()
-  const failure = read(error)
+  const failed = failures()
   const kept = read(skipped).length
   const issues = [
-    failure && `${s.failed}: ${failure}`,
+    ...failed.map((failure) => `${s.failed}: ${failure}`),
     data?.legacy.detected && s.legacyTitle,
     data?.routingError && s.routingErrorTitle,
     kept > 0 && s.skipped(kept),
   ].filter((issue) => typeof issue === 'string' && issue !== '')
   if (!issues.length) return null
   return (
-    <Callout tone={failure ? 'danger' : 'warning'}>
+    <Callout tone={failed.length ? 'danger' : 'warning'}>
       <Box direction="row" align="center" gap="xs" wrap={false}>
         <Box grow minWidth={0}>{issues.map((issue) => <Text key={issue} size="xs">{issue}</Text>)}</Box>
         <Box shrink={false}>
@@ -1007,6 +1023,7 @@ export function setup() {
   statusInFlight = null
   saves = Promise.resolve()
   set(status, null)
+  set(statusError, '')
   set(routing, {})
   set(rolesOpen, false)
   set(installChoice, null)
@@ -1027,7 +1044,7 @@ export default function Panel() {
   return (
     <Stack gap="sm">
       <Header data={data} current={current} />
-      {!data && !read(error) && <Spinner label={t().loading} />}
+      {!data && read(statusLoading) && <Spinner label={t().loading} />}
       {current === 'quick' && <Alerts data={data} />}
       {current === 'quick' ? <QuickStart /> : <SetupView data={data} />}
     </Stack>
