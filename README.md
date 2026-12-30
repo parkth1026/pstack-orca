@@ -4,13 +4,13 @@ English · [简体中文](./README.zh-CN.md) · [Track 1 Eval V2](docs/benchmark
 
 This independent community Orca plugin brings Lauren Tan (@poteto)'s [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack), pinned at v0.15.51, to Claude Code, Codex and Antigravity CLI. Lauren Tan, Cursor and the Orca team do not endorse this port.
 
-In **Track 1 Eval V2**, both workflows passed 57/57 Playwright checks. Single-agent Codex and Antigravity implementations both refunded the wrong revision (BG6). Claude caught BG6 in the Codex draft during browser review. After a pre-delivery fix, the reviewed workflow passed **7/7 vs 6/7** production-defect probes with 16 vs 3 workers (about 60 vs 18 minutes).
+**Track 1 Eval V2** is a single run (N=1, 3 tasks). It compared the unbundled Bot-side [`pstack-supervisor` contract at `143a8ed7`](https://github.com/parkth1026/pstack-orca/blob/143a8ed77e98d76363615b4bc451c5f7e27f1f0c/docs/orca-bot-contract.md) (Codex authors, Claude blind reviewers) with a native single-agent Antigravity baseline without the contract. Both passed 57/57 official checks. Claude caught a wrong-revision refund (BG6) before delivery. The contract arm passed **7/7 vs 6/7** production-defect probes, with 16 vs 3 workers and about 60 vs 18 minutes. Different author models confound the result. Single-agent pstack and `pstack-autopilot` were not tested.
 
-| Dimension | Single-Agent pstack | Skill-Bundle Orca Ports | parkth1026/pstack-orca |
+| Dimension | Single-Agent pstack | Minimal Orca Skill-Bundle Ports | parkth1026/pstack-orca |
 |---|---|---|---|
 | Workflow | Single-CLI playbooks | Packaged skills or templates | `pstack-autopilot` with cross-vendor blind review |
 | Hosts | One per run | Varies by port | Three hosts, five roles in `pstack setup` |
-| Benchmark | Native baseline, 6/7 | Untested here | [Reviewed workflow, 7/7](docs/benchmark-track1-v2.md) |
+| Published benchmark | None | Not tested here | [`pstack-supervisor` contract 7/7 vs native Antigravity baseline 6/7](docs/benchmark-track1-v2.md) |
 
 Use independent review for risky behavior or configuration changes.
 

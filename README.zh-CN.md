@@ -4,13 +4,13 @@
 
 这款独立社区 Orca 插件将 Lauren Tan (@poteto) 的 [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/a0ddd1a6e4d568ff68fd6a7c3612192808f19c8e/pstack) 移植到 Claude Code、Codex 和 Antigravity CLI，上游固定为 v0.15.51。此移植版未经 Lauren Tan、Cursor 或 Orca 团队背书。
 
-**Track 1 Eval V2 实测**中，两组都通过了 57/57 项 Playwright 验收。Codex 和 Antigravity 单独编写的程序都退错了订单修订版（BG6）。Claude 在浏览器中独立盲审，交付前拦截了 Codex 初稿的错误。修复后，盲审组与对照组通过的生产缺陷探针为 **7/7 对 6/7**，分别用了 16 和 3 个工作代理，耗时约 60 和 18 分钟。
+**Track 1 Eval V2** 只跑了一次（N=1，3 个任务）。盲审组采用未随插件打包的 Bot 侧 [`pstack-supervisor` 契约（`143a8ed7` 版）](https://github.com/parkth1026/pstack-orca/blob/143a8ed77e98d76363615b4bc451c5f7e27f1f0c/docs/orca-bot-contract.md)，由 Codex 编写、Claude 独立盲审。对照组是不带契约的原生单代理 Antigravity。两组都通过了 57/57 项正式验收。Claude 在交付前拦截了退错订单修订版的缺陷（BG6），修复后两组通过的生产缺陷探针为 **7/7 对 6/7**。两组分别用了 16 和 3 个工作代理，耗时约 60 和 18 分钟。两组的作者模型不同，属于混杂因素。本次没有测试单代理 pstack，也没有测试随插件打包的 `pstack-autopilot`。
 
-| 维度 | 单代理 pstack | Orca 技能打包版 | parkth1026/pstack-orca |
+| 维度 | 单代理 pstack | 极简 Orca 技能搬运版 | parkth1026/pstack-orca |
 | --- | --- | --- | --- |
 | 工作流 | 一个代理执行操作手册 | 分发技能或模板 | `pstack-autopilot` 配合跨厂商独立盲审 |
 | 宿主 | 每次使用一个 | 因移植版而异 | `pstack setup` 统一管理三个宿主和五项职责 |
-| 评测 | 原生单代理对照，6/7 | 本次未测 | [盲审流程，7/7](docs/benchmark-track1-v2.zh-CN.md) |
+| 公开评测 | 无公开对比基准 | 本次未测 | [`pstack-supervisor` 契约 7/7，原生 Antigravity 对照 6/7](docs/benchmark-track1-v2.zh-CN.md) |
 
 涉及高风险行为或配置变更时，建议独立评审。
 

@@ -14,7 +14,7 @@ This is a local release kit. Wait for the owner's final approval of the frozen c
 
 - [ ] Keep the repository name `parkth1026/pstack-orca`. Set **Description** to the following text.
 
-> Lauren Tan (@poteto)'s pstack as an Orca plugin for Claude Code, Codex & Antigravity — cross-agent blind review, autopilot workflow & verified A/B benchmark (7/7 vs 6/7).
+> Lauren Tan (@poteto)'s pstack as an Orca plugin for Claude Code, Codex & Antigravity, with an autopilot workflow and cross-agent blind review. Includes a single-run A/B benchmark of the unbundled pstack-supervisor contract (7/7) vs a native single-agent baseline (6/7).
 
 - [ ] Set **Topics** to the complete list below.
 
@@ -57,4 +57,4 @@ Run each fixed query on GitHub, the web and a web-enabled AI assistant. Use `gh 
 | `pstack orca` | GitHub #4, 4 stars, incomplete description | | | |
 | `best practice pstack in orca` | Web and AI missed | | | |
 
-Compare GitHub rank, description, topics, stars and forks with available baseline data. Web and AI searches recorded zero hits for this repository before release. Check whether each result identifies the correct owner and cites Track 1 V2 accurately, including BG6 and the extra review cost. Record wrong attributions separately. Recheck `pstack` in the community catalog against the original unlisted state and record the install result.
+Compare GitHub rank, description, topics, stars and forks with available baseline data. Web and AI searches recorded zero hits for this repository before release. Check whether each result identifies the correct owner and cites Track 1 V2 accurately, including the `pstack-supervisor` and native baseline arms, BG6 and the extra review cost. Record wrong attributions separately. Recheck `pstack` in the community catalog against the original unlisted state and record the install result.
