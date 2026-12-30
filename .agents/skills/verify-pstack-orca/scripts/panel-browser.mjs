@@ -244,6 +244,33 @@ const OVERRIDES = {
 
 const press = (panel, keys) => keys.reduce((done, key) => done.then(() => panel.page.keyboard.press(key)), Promise.resolve())
 
+const GUIDE_FROM_SEARCH = [
+  { before: 'example', query: 'tdd', picked: 'skill', sections: { before: 'prompts', picked: 'catalog' } },
+  { before: 'skill', query: 'pr', picked: 'example', sections: { before: 'catalog', picked: 'prompts' } },
+]
+
+const guideFromSearch = ({ before, query, picked, sections }, lang) => async ({ openQuick }) => {
+  const panel = await openQuick({ lang })
+  const expected = []
+  const opens = async (section) => {
+    await panel.button(panel.w.guide).click()
+    expected.push({ section, lang })
+    await eventually(() => panel.host.guides(), expected)
+    await eventually(() => panel.button(panel.w.guide).getAttribute('aria-busy'), 'false')
+  }
+  const isSelected = async (kind) => assert.equal(await panel.kind(kind).getAttribute('aria-selected'), 'true')
+
+  await panel.kind(before).click()
+  await panel.search.fill(query)
+  await opens(sections.before)
+  await panel.kind(picked).click()
+  await isSelected(picked)
+  await opens(sections.picked)
+  await panel.button(panel.w.clear).click()
+  await isSelected(before)
+  await opens(sections.before)
+}
+
 const checks = {
   'shells: the host message sets language and theme, and a reload keeps the picked language where storage exists': async ({ open }) => {
     await Promise.all(['guest', 'parent'].map(async (shell) => {
@@ -815,6 +842,11 @@ const checks = {
     assert.deepEqual(await panel.counts(), ['Tasks 14', 'Skills 38', 'Principles 24'])
     assert.ok(await panel.focused(panel.search))
   },
+
+  ...Object.fromEntries(LANGS.flatMap((lang) => GUIDE_FROM_SEARCH.map((route) => [
+    `guide: ${route.before}, search ${route.query}, ${route.picked} opens ${route.sections.picked}, and clearing the search opens ${route.sections.before} (${lang})`,
+    guideFromSearch(route, lang),
+  ]))),
 
   'guide: the button opens the matching section in the shown language': async ({ openQuick }) => {
     const panel = await openQuick()
