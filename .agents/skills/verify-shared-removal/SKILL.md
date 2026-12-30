@@ -13,7 +13,7 @@ An early deletion loses a user's edit or breaks a skill that another host still 
 1. From the repository root, compare the checkout with the last confirmed sync commit. Include staged and unstaged edits.
 
    ```sh
-   git diff 57677d3a49f9f6ba7fac254e2a1474b33b1321bb -- scripts/install.mjs scripts/user-files.mjs scripts/config-store.mjs
+   git diff 0860faa34a7202942994d54b9255f6240586a9ab -- scripts/install.mjs scripts/user-files.mjs scripts/config-store.mjs
    ```
 
    Review changes against the coverage below, including moved helpers. If Git cannot resolve the commit, report unknown alignment and inspect the code before claiming coverage.
@@ -29,10 +29,10 @@ An early deletion loses a user's edit or breaks a skill that another host still 
 
 | File | What the check exercises |
 | --- | --- |
-| `scripts/install.mjs` | `removeHosts` drops selected hosts. `syncHosts` retires paths absent from `buildDesiredFiles`. Both pass the released files to `removeUnreferencedFiles`. |
-| `scripts/install.mjs` | `hostPaths` locates the shared root. `buildKnownManifest` and `indexFiles` collect surviving owners. `sha256` checks the disk bytes before deletion. `readConfig` and `writeConfig` persist ownership. |
-| `scripts/user-files.mjs` | `foldPath` identifies equivalent keys. `pathConflict` and `lstatOrNull` see ordinary directories and regular or missing files. |
-| `scripts/config-store.mjs` | `locate` and `openConfigFile` use the explicit home's `.config/pstack-orca/config.json`. |
+| `scripts/install.mjs` | `removeHosts` (L733) drops selected hosts. `syncHosts` (L596) retires paths absent from `buildDesiredFiles` (L479). Both pass the released files to `removeUnreferencedFiles` (L695). |
+| `scripts/install.mjs` | `hostPaths` (L68) locates the shared root. `buildKnownManifest` (L541) and `indexFiles` (L536) collect surviving owners. `sha256` (L65) checks the disk bytes before deletion. `readStore` (L172), `validateInstallState` (L137), `validateInstalledMap` (L116), and `persistStore` (L240) validate and persist ownership in `install-state.json`. |
+| `scripts/user-files.mjs` | `foldPath` (L8) identifies equivalent keys. `pathConflict` (L28) and `lstatOrNull` (L19) see ordinary directories and regular or missing files. |
+| `scripts/config-store.mjs` | `locate` (L8) and `openConfigFile` (L25) use the explicit home's `.config/pstack-orca/install-state.json` and `config.json`. |
 
 Both Codex and Antigravity start installed. The check seeds 27 retired paths from `.agents/skills/retired-0/SKILL.md` through `.agents/skills/retired-26/SKILL.md`. Each host can have no entry, the absolute path, or the same path with `/./` before the filename.
 All claims record the same original hash. Each file starts missing, unchanged, or edited. The check packs all 3 × 3 × 3 combinations into separate paths in each home.
