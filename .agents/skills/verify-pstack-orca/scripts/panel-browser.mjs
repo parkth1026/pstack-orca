@@ -32,8 +32,8 @@ const WORDS = {
   },
 }
 const LANGS = ['zh', 'en']
-const LIGHT = 'rgb(250, 249, 245)'
-const DARK = 'rgb(38, 38, 36)'
+const LIGHT = 'rgb(248, 249, 251)'
+const DARK = 'rgb(16, 16, 20)'
 const LANG_SWITCH = { en: 'Switch to Chinese', zh: '切换到英文' }
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -1200,6 +1200,20 @@ const checks = {
     await partial.lacks('Loading models')
     await partial.button('Apply large').click()
     await partial.shows('Applied pstack large preset. Skipped Antigravity: not detected.')
+  },
+
+  'contrast: hovering a filled button changes its color and keeps its text readable': async ({ open, openQuick }) => {
+    for (const theme of ['light', 'dark']) {
+      const fresh = await open({ installed: [], theme })
+      const quick = await openQuick({ theme })
+      for (const [panel, button] of [[quick, quick.copyButton], [fresh, fresh.ui.locator('.btn.fill:enabled').first()]]) {
+        const fill = () => button.evaluate((el) => getComputedStyle(el).backgroundColor)
+        const resting = await fill()
+        await button.hover()
+        assert.notEqual(await fill(), resting, theme)
+        assert.deepEqual(await panel.ui.evaluate(layoutFaults), [], theme)
+      }
+    }
   },
 
   'layout: Quick Start keeps its width and contrast in every state': async ({ openQuick }) => {

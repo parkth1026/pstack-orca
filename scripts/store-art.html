@@ -4,25 +4,25 @@
 <title>pstack for Orca artwork</title>
 <style>
   * { box-sizing: border-box }
-  body { margin: 0; font: 34px/1.45 "Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei", sans-serif }
+  body { margin: 0; font: 34px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif }
   svg { display: block }
   section {
-    --bg: #faf9f5; --ink: #141413; --muted: #5e5d59; --rule: #d6d2c4; --accent: #af5131;
-    --border: #e6e3d8; --surface: #fff; --shadow: rgb(31 30 29 / .04);
+    --bg: #f8f9fb; --ink: #101014; --muted: #464a57; --rule: #cbd1dc; --accent: #0369a1;
+    --border: #e2e5ec; --surface: #fff;
     width: 1600px; height: 1000px; padding: 88px 104px; position: relative;
     color: var(--ink); background: var(--bg);
     display: flex; flex-direction: column; justify-content: center; align-items: start;
   }
   #dark {
-    --bg: #262624; --ink: #f5f4ee; --muted: #c3c1b8; --rule: #55534e; --accent: #d97757;
-    --border: #42413d; --surface: #30302e; --shadow: rgb(0 0 0 / .24);
+    --bg: #101014; --ink: #f2f2f2; --muted: #c2c2cb; --rule: rgb(255 255 255 / .14); --accent: #7dd3fc;
+    --border: rgb(255 255 255 / .08); --surface: #17171c;
   }
   header, footer { display: flex; align-items: center; gap: 22px }
   header { position: absolute; top: 82px; font-weight: 600; letter-spacing: -.025em }
   header svg { width: 65px; height: 65px }
-  h1, h2 { margin: 0; font: 118px/1.06 Georgia, SimSun, "Noto Serif CJK SC", serif; letter-spacing: -.024em }
-  h1 { font-size: 188px; line-height: .99; margin: -100px 0 64px -8px }
-  em { color: var(--accent) }
+  h1, h2 { margin: 0; font-size: 108px; font-weight: 600; line-height: 1.08; letter-spacing: -.03em }
+  h1 { font-size: 172px; line-height: .99; margin: -100px 0 64px -8px }
+  em { color: var(--accent); font-style: normal }
   h1 em { font-size: .76em }
   p { margin: 34px 0 0; color: var(--muted); max-width: 668px; text-wrap: balance }
   #cover p { margin: 0; max-width: none; font-size: 36px }
@@ -35,10 +35,10 @@
   #cover footer { width: 1392px; font-size: 32px }
   footer svg { color: var(--accent) }
   footer span:last-child { margin-left: auto }
-  b { font: 26px "Cascadia Mono", "SF Mono", Consolas, monospace; color: var(--accent) }
+  b { font: 26px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: var(--accent) }
   figure {
     margin: 0; position: absolute; right: 104px; top: 50%; transform: translateY(-50%);
-    border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 1px 2px var(--shadow);
+    border: 1px solid var(--border); border-radius: 16px;
     background: var(--surface); padding: 12px;
   }
   img { display: block; border-radius: 9px }
@@ -46,12 +46,12 @@
 
 <svg width="512" height="512" id="icon" viewBox="0 0 48 48">
   <symbol id="mark" viewBox="0 0 48 48">
-    <rect width="48" height="48" rx="11" fill="#af5131"/>
+    <rect width="48" height="48" rx="11" fill="#0369a1"/>
     <g stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
       <path d="M9 16 24 8.5 39 16 24 23.5Z" fill="#fff" stroke-width="3"/>
       <path d="M9 24 24 31.5 39 24M9 32 24 39.5 39 32" fill="none" stroke-width="3.6"/>
     </g>
-    <path d="m19 13.5 4 2.5-4 2.5m6 0h4" stroke="#af5131" stroke-width="2.2" stroke-linejoin="round" fill="none"/>
+    <path d="m19 13.5 4 2.5-4 2.5m6 0h4" stroke="#0369a1" stroke-width="2.2" stroke-linejoin="round" fill="none"/>
   </symbol>
   <use href="#mark"/>
 </svg>
@@ -63,35 +63,35 @@
     <defs>
       <path id="sheet" d="M68 163Q52 155 68 147L334 14Q350 6 366 14L632 147Q648 155 632 163L366 296Q350 304 334 296Z"/>
       <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse">
-        <path d="M0 8 8 0" stroke="#5e5d59" stroke-width="1.6"/>
+        <path d="M0 8 8 0" stroke="#464a57" stroke-width="1.6"/>
       </pattern>
-      <g id="page" stroke="#141413" stroke-width="3">
-        <use href="#sheet" y="19" fill="#141413"/>
-        <use href="#sheet" y="12" fill="#faf9f5"/>
-        <use href="#sheet" y="6" fill="#faf9f5"/>
+      <g id="page" stroke="#101014" stroke-width="3">
+        <use href="#sheet" y="19" fill="#101014"/>
+        <use href="#sheet" y="12" fill="#f8f9fb"/>
+        <use href="#sheet" y="6" fill="#f8f9fb"/>
         <use href="#sheet" fill="#fff"/>
-        <path d="M120 155 350 270 580 155 350 40Z" stroke="#d6d2c4" stroke-width="2"/>
+        <path d="M120 155 350 270 580 155 350 40Z" stroke="#cbd1dc" stroke-width="2"/>
       </g>
     </defs>
     <g transform="translate(0 18)">
       <use href="#sheet" y="365" fill="url(#hatch)"/>
       <use href="#page" y="308"/>
-      <g stroke="#af5131" stroke-width="5">
+      <g stroke="#0369a1" stroke-width="5">
         <path d="m168 467 182 91 182-91M350 558v-58"/>
-        <circle cx="350" cy="558" r="10" fill="#af5131"/>
+        <circle cx="350" cy="558" r="10" fill="#0369a1"/>
       </g>
       <use href="#page" y="162"/>
-      <path d="m160 310 190 95 190-95m-380 30 190 95 190-95" stroke="#af5131" stroke-width="5"/>
+      <path d="m160 310 190 95 190-95m-380 30 190 95 190-95" stroke="#0369a1" stroke-width="5"/>
       <use href="#page" y="16"/>
-      <use href="#sheet" y="16" fill="#af5131" stroke="#141413" stroke-width="3"/>
-      <g stroke="#faf9f5">
+      <use href="#sheet" y="16" fill="#0369a1" stroke="#101014" stroke-width="3"/>
+      <g stroke="#f8f9fb">
         <path d="M108 171 350 292 592 171 350 50Z" stroke-width="2"/>
         <path d="m274 131 72 40-72 40m104 0h65" stroke-width="23"/>
       </g>
-      <g stroke="#141413" stroke-width="3">
+      <g stroke="#101014" stroke-width="3">
         <path d="M60 171v292m580-292v292" stroke-dasharray="3 10"/>
         <path d="M60 171h-30m610 146h30M60 463h-30"/>
-        <g fill="#af5131">
+        <g fill="#0369a1">
           <circle cx="23" cy="171" r="8"/><circle cx="677" cy="317" r="8"/><circle cx="23" cy="463" r="8"/>
         </g>
       </g>

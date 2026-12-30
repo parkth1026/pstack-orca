@@ -13,7 +13,7 @@ const dataUrl = png => `data:image/png;base64,${png.toString('base64')}`
 const images = []
 const PANEL_WIDTH = { light: 420, dark: 450 }
 const CLEARANCE = 6
-const CANVAS = { light: '#faf9f5', dark: '#262624' }
+const CANVAS = { light: '#f8f9fb', dark: '#101014' }
 
 function collect(entry, png, limitKB) {
   assert.match(entry.path, /^images\/[a-z-]+\.png$/)
@@ -115,8 +115,8 @@ async function guideImage(browser, theme) {
   const light = theme === 'light'
   const page = await browser.newPage({
     colorScheme: theme, reducedMotion: 'reduce',
-    viewport: light ? { width: 1424, height: 890 } : viewport,
-    deviceScaleFactor: light ? 1600 / 1424 : 1,
+    viewport: light ? { width: 1472, height: 920 } : viewport,
+    deviceScaleFactor: light ? 1600 / 1472 : 1,
   })
   const url = pathToFileURL(join(root, 'guide/index.html'))
   url.hash = light ? 'autonomy?lang=zh' : 'diagrams?lang=en'
@@ -143,21 +143,21 @@ function gallery([icon, cover, ...shots]) {
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>pstack for Orca · Store images</title>
 <style>
-body{max-width:1760px;margin:auto;padding:24px;color:#141413;background:#faf9f5;font:16px/1.5 "Segoe UI Variable Text","PingFang SC","Microsoft YaHei",sans-serif}
-h1{font:40px Georgia,SimSun,"Noto Serif CJK SC",serif}
+body{max-width:1760px;margin:auto;padding:24px;color:#101014;background:#f8f9fb;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+h1{font-size:40px;font-weight:600;letter-spacing:-.03em}
 main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
-figure{margin:0;overflow:hidden;background:#fff;border:1px solid #e6e3d8;border-radius:16px;box-shadow:0 1px 2px #1f1e1d0a}
+figure{margin:0;overflow:hidden;background:#fff;border:1px solid #e2e5ec;border-radius:16px}
 figure:first-child{display:grid;grid-template-rows:1fr auto}
 button{display:block;width:100%;padding:0;border:0;cursor:zoom-in}
-button:focus-visible{outline:3px solid #af5131;outline-offset:-4px}
+button:focus-visible{outline:3px solid #0369a1;outline-offset:-4px}
 button img{display:block;width:100%}
 figcaption{padding:16px 20px;font-weight:600}
-small{display:block;margin-top:6px;font:14px "Cascadia Mono","SF Mono",Consolas,monospace;color:#5e5d59}
-article{display:grid;grid-template-columns:1fr 2fr;min-height:360px;background:#f3f1ea}
+small{display:block;margin-top:6px;font:14px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color:#464a57}
+article{display:grid;grid-template-columns:1fr 2fr;min-height:360px;background:#f0f2f6}
 div{display:grid;justify-items:center;align-content:center}
-div:last-child{grid-area:1/2/3/3;background:#faf9f5}
-.dark{background:#262624}.dark small{color:#c3c1b8}
-dialog{padding:0;border:0;cursor:zoom-out}dialog::backdrop{background:#141413d9}dialog img{display:block}
+div:last-child{grid-area:1/2/3/3;background:#f8f9fb}
+.dark{background:#101014}.dark small{color:#c2c2cb}
+dialog{padding:0;border:0;cursor:zoom-out}dialog::backdrop{background:#101014d9}dialog img{display:block}
 @media(max-width:900px){main{grid-template-columns:100%}}
 @media(max-width:460px){article{display:flex;flex-wrap:wrap}div{flex:auto;padding:12px}}
 </style>
