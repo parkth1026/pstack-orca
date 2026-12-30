@@ -25,17 +25,18 @@ node scripts/sync-upstream.mjs
 
 When `scripts/build-tree.mjs` aborts, inspect the upstream change before updating any gate:
 
-- **Anchor drift** (`UPSTREAM_ANCHORS` mismatch for `setup-pstack/SKILL.md`, `poteto-help/SKILL.md`, or `agents/poteto-agent.md`):
+- **Anchor drift** (`UPSTREAM_ANCHORS` mismatch for any compiled or replaced source):
   1. Read the upstream diff with `git -C <source> diff <old>..HEAD -- <file>` (`<old>` is the commit in `tree/VERSION`).
-  2. Port any meaningful upstream behavior change into the matching patcher in `scripts/build-tree.mjs`.
-  3. Update the file's SHA-256 in `UPSTREAM_ANCHORS` inside `scripts/build-tree.mjs` and rerun `node scripts/sync-upstream.mjs`.
+  2. Preserve responsibilities, triggers, order, authorization and verification per [ADR-0002](../../../docs/adr/0002-build-time-orca-compilation.md). Port changes to `scripts/orca-transforms.mjs`, `adapter/replacements/` or the existing renderer in `scripts/build-tree.mjs`. Review every span, section and `dropBlocks` paragraph against the upstream source. Each must match exactly once.
+  3. Update the file's SHA-256 in `UPSTREAM_ANCHORS` inside `scripts/build-tree.mjs` after review. Re-run the dry run before writing outputs.
 - **New or removed upstream role** (`EXPECTED_AGENTS` mismatch under `pstack/agents/`):
   1. Inspect the added or removed role in `<source>/pstack/agents/`.
   2. Update `EXPECTED_AGENTS` and role rendering in `scripts/build-tree.mjs`, update `ROLE_NAMES` in `scripts/install.mjs` when shipping or dropping the role, and add or update tests in `test/`.
 - **Unmapped Cursor mechanism** (`ADAPTER_COVERAGE_RULES` failure):
   1. Inspect the unmapped Cursor tool, path, or rule reported in upstream skills.
-  2. Add the minimal Orca mapping in `adapter/orca.md`, keeping `adapter/orca.md` at `<= 120` lines with zero control-plane scripts.
+  2. Compile pilot host bindings at build time. Keep `adapter/orca.md` readable and limited to runtime behavior. For a changed `Task` line, inspect every field and its Orca equivalent before updating the normalized line digest in `scripts/orca-gates.mjs`. Never accept an unmapped tool or convert a mandatory gate to an optional step.
   3. Rerun `node scripts/sync-upstream.mjs`.
+- **Post-compile gate**: Inspect `validate()` errors for full-tree links, skill names, missing targets, exact adapter pointers, forbidden host behavior and independent shipping verification. Fix the source, regenerate and run `node --test test/pilot.test.mjs`. A missing mandatory check, independent reviewer or permission means `BLOCKED`.
 - **Guide structure** (missing, duplicate, or unexpected chapter, invalid link, or unmapped Mermaid diagram):
   1. Compare `<source>/pstack/docs/guide/` with `CHAPTER_NUMBERS` and `DIAGRAM_RULES` in `scripts/build-guide.mjs`.
   2. Update those rules, and the matching diagram or chapter count text in `guide/template.html`, then rerun.
@@ -64,7 +65,7 @@ orca plugin test . --json
 
 ## 4. Sync local hosts (only after green checks)
 
-Apply the updated tree to installed local hosts only when the user asked to install/sync hosts or after Step 3 passes:
+Apply the updated tree to installed local hosts only when the user asked to install/sync hosts and Step 3 passes:
 
 ```sh
 node scripts/sync-upstream.mjs --no-fetch --install

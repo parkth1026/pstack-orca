@@ -1,12 +1,16 @@
 # pstack in Orca
 
-Minimal adapter for running pstack inside Orca. Keep upstream workflows and principles intact; apply the mappings below wherever a skill names Cursor-only tools, paths, or model rules.
+Use these runtime rules for all bundled workflows. They override conflicting host instructions in older playbooks and upstream examples.
 
 ## Orca CLI and Role Routing
 
 Resolve the Orca executable once per session: `$ORCA_CLI_COMMAND` when set, `orca-dev` in a dev checkout, `orca-ide` on Linux outside an Orca terminal, or `orca` otherwise.
 
-Read `$XDG_CONFIG_HOME/pstack-orca/config.json` when `XDG_CONFIG_HOME` is nonempty, otherwise `~/.config/pstack-orca/config.json` (read only the top-level JSON key `routing`, regardless of key order or where `installed` appears). `routing` stores sparse overrides only (`{}` or missing/invalid `routing` means Orca **Settings > Agents** defaults, omitting `--model` and `--effort`). Seat shape: `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`effort` requires `model`). Single roles (`code`, `judgment`, `swarm`) accept one seat or an ordered `[primary, backup, ...]` list. Never edit `config.json` or Orca settings.
+Read `$XDG_CONFIG_HOME/pstack-orca/config.json` when `XDG_CONFIG_HOME` is nonempty, otherwise `~/.config/pstack-orca/config.json` (read only the top-level JSON key `routing`, regardless of key order or where `installed` appears).
+
+`routing` stores sparse overrides only (`{}` or missing/invalid `routing` means Orca **Settings > Agents** defaults, omitting `--model` and `--effort`).
+
+Seat shape: `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`effort` requires `model`). Single roles (`code`, `judgment`, `swarm`) accept one seat or an ordered `[primary, backup, ...]` list. Never edit `config.json` or Orca settings.
 
 ```json
 { "routing": { "code": { "agent": "codex", "model": "gpt-5.4", "effort": "high" } } }
@@ -18,7 +22,10 @@ Read `$XDG_CONFIG_HOME/pstack-orca/config.json` when `XDG_CONFIG_HOME` is nonemp
 - `reviewers`: replaces `arena runners` and `interrogate reviewers`. Omitted -> other installed first-class CLIs (`claude`, `codex`, `antigravity`). Configured list -> start one worker per entry (same-CLI multiple models allowed; never subset; max 4 concurrent, queue extras). Skip unavailable entries and say why; if all fail, fall back to auto selection and say why. `/arena` needs >= 2 candidates (add on lead CLI if fewer and say so).
 - `judge`: ordered list of seats for cross-vendor judging; omitted -> auto cross-vendor selection below.
 
-**Precedence and dispatch:** A model or effort requested by the user in the current turn overrides `config.json` and supersedes upstream `SKILL.md` dynamic effort and multi-step retry rules. Any overridden role MUST dispatch via `orca orchestration worker-start` (never native CLI subagents, even on the lead CLI), passing `--model` / `--effort` only when set. Unoverridden single roles run on the current CLI with Orca defaults (fresh Orca worker or native `poteto-agent` subagent; never substitute lead-session edits).
+**Precedence and dispatch:** Current user choices override configured seats. Ignore deprecated `.mdc` files, `# defaults: 3`, Fable exceptions, dynamic effort and upstream model retry rules.
+
+Any overridden role MUST dispatch via `orca orchestration worker-start` (never native CLI subagents, even on the lead CLI), passing `--model` / `--effort` only when set.
+Unoverridden single roles run on the current CLI with Orca defaults (fresh Orca worker or native `poteto-agent` subagent, never substitute lead-session edits).
 
 ## Dispatching Work, Fallbacks, and Receipts
 
@@ -42,12 +49,22 @@ Goal: <goal and concrete acceptance check>
 Scope: <absolute paths to files or directory>
 ```
 
-- `Playbook-Owner` (dispatched by a coordinator/Bot to own a full task): `Role: Playbook-Owner (not a poteto-agent delegate). Read <skillsDir>/poteto-mode/orca.md and <skillsDir>/poteto-mode/SKILL.md in full, match one playbook (or figure-it-out), and run it end-to-end within the kickoff boundaries up to a local verified frozen commit, skipping PR/MR creation, push, merge, publish, and other external writes even if the matched playbook includes them unless the kickoff explicitly authorizes them. You are authorized to start Orca helper workers (e.g. for overridden roles) within the kickoff's helper quota without passing --item. Keep constraint comments and list them instead of deleting unattended; /arena is OFF unless enabled in the kickoff. Do not start your own final verifier; an independent reviewer may audit your frozen SHA after you report. Report: actual branch, full 40-char SHA, touched files, risk surfaces, and real-surface evidence.`
+- `Playbook-Owner` for a full task dispatched by a coordinator or Bot. Include all these instructions in the role block.
+  - `Role: Playbook-Owner (not a poteto-agent delegate).` Read `<skillsDir>/poteto-mode/orca.md` and `<skillsDir>/poteto-mode/SKILL.md` in full. Match one playbook or figure-it-out.
+  - Run it end-to-end within the kickoff boundaries up to a local verified frozen commit. Skip PR/MR creation, push, merge, publish and other external writes unless the kickoff explicitly authorizes them.
+  - Start Orca helpers for required roles within the kickoff quota without passing `--item`. Keep and list constraint comments. `/arena` is off unless enabled in the kickoff.
+  - Do not start a final verifier. An independent reviewer may audit the frozen SHA later. Report the actual branch, full 40-char SHA, touched files, risk surfaces and real-surface evidence.
 - `poteto-agent` (coding, fixes, refactors, prose): `Role: poteto-agent. Read <skillsDir>/poteto-mode/poteto-agent.md, <skillsDir>/poteto-mode/orca.md, and <skillsDir>/poteto-mode/SKILL.md in full (including its Principles index) before editing. Read leaf principle-* skills only when applied.`
 - `comment-sicko` (`no-comments`): inline the body of `<skillsDir>/poteto-mode/comment-sicko.md` (frontmatter stripped) once, plus the explicit file scope. Never edit application code.
 - `generalPurpose` (`swarm`, `interrogate`, `arena`): goal, absolute grounding paths, and read-only rules when applicable.
 
-**Unavailable model/CLI fallback:** For single roles (`code`, `judgment`, `swarm`), try configured seats in order (primary, then backups). If a seat's CLI is missing, `worker-start` fails (`providerRejected` / `start-failed`), or turn 1 before any edits fails with `modelUnavailable` or quota/rate-limit exhaustion, clean up first (`orca orchestration worker-stop` if still open; `orca orchestration worker-release` if failed with a residual terminal) and try the next configured backup seat via a fresh `worker-start` without `--retry-of` (never pass `--retry-of` on fallback because Orca carries over the failing model/effort), stating why in the reply. If every configured seat hits one of those pre-edit failures (including a single configured seat), start ONE fresh `worker-start` without `--retry-of`, `--model`, or `--effort` (keeping `--agent <cli>` when installed and not quota-exhausted, else current CLI) and state why. If state is unknown or writes may have run, inspect (`worker-show` / `worker-read` / `git status`) and stop instead of double-dispatching. List roles do not use this default fallback: `reviewers` follows the list skip/fallback rule above, and `judge` follows Arena Phase C (never falling back to a same-vendor default).
+**Unavailable model/CLI fallback:** For single roles (`code`, `judgment`, `swarm`), try configured seats in order.
+
+1. Fall back only for a missing CLI, `worker-start` failure (`providerRejected` / `start-failed`), or first-turn `modelUnavailable` or quota/rate-limit exhaustion before edits. If state is unknown or writes may have run, inspect `worker-show`, `worker-read` and `git status` and stop.
+2. Clean up with `orca orchestration worker-stop` if still open or `orca orchestration worker-release` if failed with a residual terminal. Start the next configured backup via a fresh `worker-start`. Never pass `--retry-of` because it carries over the failed model and effort.
+3. If every configured seat fails this way, including a single seat, start ONE fresh `worker-start` without `--retry-of`, `--model` or `--effort`. Keep `--agent <cli>` when installed and quota is available, otherwise use the current CLI. Explain each fallback.
+
+List roles do not use this default fallback. `reviewers` follows the list rule above and `judge` follows Arena Phase C (never falling back to a same-vendor default).
 
 **Receipts and verification:** Check `launch.effective` from `worker-start` (and `worker-show` runtime settings when inspecting) and report in the reply whenever the actual model or effort differs from the requested override. Verify edits with `git diff` and tests yourself. Outside Orca, run native Markdown skills and roles directly and note that routing overrides and cross-CLI steps did not apply.
 
@@ -69,8 +86,16 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` -> Anthropic; 
 1. **Manual skills in Claude Code**: Never call Claude Code's built-in `Skill` tool for manual (`disable-model-invocation: true`) pstack skills; read `<skillsDir>/<name>/SKILL.md` directly. In user replies, write `$name` for Codex and `/name` elsewhere.
 2. **Read-only reviewers and judges**: Orca workers are not sandboxed read-only. State `Do not edit, create, or delete files.` in `--spec-file` and run `git status` after `worker_done`. Report unexpected edits. `/arena` candidates and `/interrogate` adversaries write in their own `new-child` worktree.
 3. **Multi-worker fan-out**: Call `orca orchestration run-create --environment local --objective '<goal>'` first, launch up to 4 independent workers, and end your turn (never poll or sleep). Queue extras and start the next as one finishes. Inspect output with `orca orchestration worker-read --dispatch '<dispatchId>' --source auto`.
-4. **Worktree cleanup**: Remove child worktrees with `orca worktree rm --worktree 'id:<repoId>::<path>' --delete-branch`.
+4. **Worktree cleanup**: Preserve branches by default. Follow the cleanup rules below even if an upstream playbook says otherwise.
 5. **Pre-commit and reply gates**: Before `git commit` or final review, run `deslop` and spawn `comment-sicko` on the diff. Name each leaf `principle-*` skill you read that changed a decision.
+
+## Required steps and cleanup
+
+Mandatory verification, independent review and authorization must all be satisfied. If any prerequisite is unavailable, report `BLOCKED` with attempted commands, evidence and the unmet condition. Stop dependent steps. Never skip a required check, count an author's own verdict or treat missing evidence as a pass.
+
+- Prefer only child worktrees from this run. Match `orca orchestration worker-list --run <run> --json` against `orca worktree list --json` and `orca worktree ps --json`. Check active and pinned sessions, ownership, merge state and local changes. Hold ambiguous, active or dirty trees.
+- Remove confirmed children before parents using `orca worktree rm --worktree 'id:<repoId>::<path>'`. Never use `git worktree remove --force`, `worktree-audit.sh` or recursive filesystem deletion.
+- Pass `--delete-branch` only with explicit authorization for that branch and proof it is merged into the agreed base. Re-list to verify removal.
 
 ## Tool and Non-Dispatch Mappings
 
@@ -79,18 +104,22 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` -> Anthropic; 
 | `Task` (edit, review, judge) | `orca orchestration worker-start` with `--spec-file` above |
 | `Task` (read-only search) | Native subagent tool, or search directly in this turn |
 | `AskQuestion` / todolist | Host native question or todo tool; otherwise plain text |
-| `control-ui` / `control-cli` | Project `verify-*` skill (`.agents/skills/` or `.claude/skills/`) first; else `orca-cli` or `orca-computer-use` |
+| `control-ui` / `control-cli` | Follow the matching project `verify-*` skill first, then use bundled [control-ui](../control-ui/SKILL.md) or [control-cli](../control-cli/SKILL.md) |
 | Project skills (`.cursor/skills/`) | Write canonical skills to `.agents/skills/<name>/SKILL.md`; add `.claude/skills/<name>/SKILL.md` pointer/mirror for Claude Code |
 | Transcripts (`agent-transcripts/`) | Current workspace only: `orca orchestration worker-read --source auto`, `orca worktree ps --json` + `orca agent read`, or local logs. Never scan other projects |
 | `environment: "cloud"` / `cloud_base_branch` | `--worktree new-child --name '<slug>' --base-branch '<ref>'` (Git worktrees only; omit for folder workspaces) |
 | `resume` / `file_attachments` | Settled dispatches: `orca orchestration send --to 'dispatch:<id>' --type handoff --subject '<topic>' --body '<msg>'` (`--type status` never wakes). Open `ask` waits: `orca orchestration reply --id '<msg>' --body '<answer>'`. Use `--body-file '<abs-path>'` for complex or multi-line bodies, list absolute paths in `--spec-file`, and single-quote all path, ID, and free-text arguments |
-| `worktree-cleanup` | `orca worktree list --json`, `orca worktree ps --json`, `orca worktree rm`. Never `git worktree remove --force` or `worktree-audit.sh` |
-| `create-skill` / `/deslop` | Draft `SKILL.md` directly per `authoring-a-skill.md`; read `<skillsDir>/deslop/SKILL.md` |
+| `worktree-cleanup` | Follow Required steps and cleanup above |
+| `create-skill` / `/deslop` | Follow the self-contained [authoring playbook](playbooks/authoring-a-skill.md) or read [deslop](../deslop/SKILL.md) |
 | `/loop` | Host native loop (Claude `/loop`, Antigravity `schedule`); otherwise finish one turn with continuation prompt |
-| Cursor Automations / Bugbot / cloud agent | Write `Skipped in Orca: <step>. <reason>.` and continue. Treat existing GitHub PR Bugbot threads as normal review comments |
+| Cursor Automations / Bugbot / cloud agent | Use an equivalent Orca worker for required work. Treat existing Bugbot threads as review comments. Report unavailable optional integrations separately. Mandatory steps remain `BLOCKED` until satisfied |
 
 ## Windows Bundled Script Hints
 
 Invoke bundled scripts explicitly on Windows: `bun` for `watch-pr`, `bash` for `log.sh`, and `node --disable-warning=ExperimentalWarning` for `statechart.ts`.
 
-Windows agents may start in different default shells, such as `codex` in PowerShell and `claude` in Git Bash or MSYS. Spawning `pwsh` or `powershell` from Git Bash or MSYS inherits the MSYS `PATH`, so GNU `tar`, `find`, and `sort` still shadow `C:\Windows\System32` inside PowerShell and break `.ps1` or native Windows tool checks. When running `.ps1` scripts or native Windows tool checks from Git Bash, MSYS, or any shell that may inherit MSYS `PATH`, invoke `.ps1` through `pwsh` or `powershell` and prepend `C:\Windows\System32` ahead of MSYS and Git Bash GNU tool directories in `PATH` (verify resolution with `where.exe tar` or `(Get-Command tar.exe).Source` if needed). Report the executed shell and effective `C:\Windows\System32`-vs-MSYS `PATH` precedence in verification output even on first-pass success. If a check fails only because `PATH` shadowing ran the wrong tool, rerun it with both the proper Windows shell and `C:\Windows\System32` first in `PATH`, and report that shell and `PATH` adjustment instead of reporting a product failure.
+Windows agents may start in different default shells, such as `codex` in PowerShell and `claude` in Git Bash or MSYS. Spawning `pwsh` or `powershell` from Git Bash or MSYS inherits the MSYS `PATH`, so GNU `tar`, `find`, and `sort` still shadow `C:\Windows\System32` inside PowerShell and break `.ps1` or native Windows tool checks.
+
+When running `.ps1` scripts or native Windows tool checks from Git Bash, MSYS, or any shell that may inherit MSYS `PATH`, invoke `.ps1` through `pwsh` or `powershell` and prepend `C:\Windows\System32` ahead of MSYS and Git Bash GNU tool directories in `PATH` (verify resolution with `where.exe tar` or `(Get-Command tar.exe).Source` if needed).
+
+Report the executed shell and effective `C:\Windows\System32`-vs-MSYS `PATH` precedence in verification output even on first-pass success. If a check fails only because `PATH` shadowing ran the wrong tool, rerun it with both the proper Windows shell and `C:\Windows\System32` first in `PATH`, and report that shell and `PATH` adjustment instead of reporting a product failure.

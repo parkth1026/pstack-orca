@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, join, posix, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildGuide, DEFAULT_GUIDE_OUT, renderGuide, sha256Normalized } from './build-guide.mjs'
+import { compile } from './orca-transforms.mjs'
+import { checkPilot } from './orca-gates.mjs'
 import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -18,6 +20,13 @@ const LINK_RE = /\]\(([^)\s]+)\)/g
 const ORCA_POINTER = 'In Orca, read [orca.md](../poteto-mode/orca.md) first; its tool, path, and dispatch mappings take precedence.'
 
 export const UPSTREAM_ANCHORS = {
+  'cursor-team-kit/skills/deslop/SKILL.md': '2f7b7def74af7ed11f5b44b4d32f0f91fca8c5d1f92bf2171e8d12fd33a0f810',
+  'pstack/skills/poteto-mode/SKILL.md': '7aa026dc1fad7db0ea1ff39171e6b768ee99d03a7f46d0b9cd38973511251d81',
+  'pstack/skills/poteto-mode/playbooks/authoring-a-skill.md': 'f6a13a445c360b48d6cd72780ac01955f45b82826476efe0e67c7559329407aa',
+  'pstack/skills/poteto-mode/playbooks/feature.md': 'beb7b527049eab12052deac8a32e6ee7f6cf26e7ebffb3c3f5d6cead1ec7df7e',
+  'pstack/skills/poteto-mode/playbooks/bug-fix.md': 'eef68686ea0128d36979c39ce88f5cd5c248eb4e58f1ca3229692b9902961170',
+  'pstack/skills/poteto-mode/playbooks/opening-a-pr.md': 'a14cf04833cd6a3eb899fb8814759c937294d0faa3da1ef09d568f45002026b4',
+  'pstack/skills/poteto-mode/playbooks/shipping.md': '486a6211859eeacfc9a85c7a9d2632b7dddecad189a6b2551212ef274ef1d85c',
   'pstack/skills/setup-pstack/SKILL.md': '9347e6a17d41c92fd9d57e689c63d81defbd63df18dbcd5e9858ab03de5994ea',
   'pstack/skills/poteto-help/SKILL.md': '6fe8944414549949da1f4ae23935c7b238a24c54a35b77314ce30d1a40614412',
   'pstack/agents/poteto-agent.md': '369065b46c217a5898cb1a400652c3399449252f4d5dbf8937eb8d4922d3cf6b',
@@ -232,49 +241,19 @@ function rewriteGuideLinks(text) {
   })
 }
 
-function rewritePotetoHelp(text, renderProblems) {
-  let out = text.replace(/\r\n/g, '\n')
-  out = out.replace(
-    /https:\/\/github\.com\/cursor\/plugins\/blob\/main\/pstack\//g,
-    `${GITHUB_REPO}/tree/`
-  )
-  out = out.replace(
-    /No `~\/\.cursor\/rules\/pstack-models\.mdc` means `\/setup-pstack` hasn't run for this user, so every role uses its default model\./,
-    'If the active `config.json` is missing, each CLI uses Orca **Settings > Agents** defaults.'
-  )
-  const setupRe = /^## Get set up\n[\s\S]*?(?=^## Start a task with )/m
-  if (!setupRe.test(out)) {
-    renderProblems.push('Could not locate "## Get set up" section in upstream poteto-help/SKILL.md')
-    return out
-  }
-  out = out.replace(
-    setupRe,
-    [
-      '## Get set up',
-      '',
-      '1. Open **pstack setup** in the Orca sidebar (**1. Install**) and sync `codex`, `antigravity`, and/or `claude` (or run `node scripts/install.mjs sync --hosts codex,antigravity`).',
-      '2. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults. Optionally override `code`, `judgment`, `swarm` (single seat or ordered primary + backup list), `reviewers`, or `judge` in **2. Role Overrides** or in the active config file (`$XDG_CONFIG_HOME/pstack-orca/config.json` when set, otherwise `~/.config/pstack-orca/config.json`).',
-      '3. Start a new Orca chat with `$poteto-mode` in Codex or `/poteto-mode` in Claude Code and Antigravity CLI, or copy a prompt recipe from **3. Quick Start**.',
-      '',
-      'For end-to-end autopilot on one task, use `/pstack-autopilot` (`$pstack-autopilot` in Codex). It stops at a verified local branch. Find the task prompt and four-line project Bot SOUL.md in the Visual Guide workbench.',
-      '',
-      'See the [README](' + GITHUB_REPO + '/README.md), [Orca adapter](../poteto-mode/orca.md), [setup skill](../setup-pstack/SKILL.md), and [guide page 1](references/guide/01-setup.md).',
-      '',
-    ].join('\n')
-  )
-  out = out.replace(LINK_RE, (full, href) => {
+function rewriteHelpLinks(text) {
+  return text.replace(LINK_RE, (full, href) => {
     if (href === '../../README.md') return `](${GITHUB_REPO}/README.md)`
     if (href === '../../docs/harness/claude-code.md') return '](../poteto-mode/orca.md)'
     const guideMatch = href.match(/^\.\.\/\.\.\/docs\/guide\/([^#?]+)(.*)$/)
     if (guideMatch) return `](references/guide/${guideMatch[1]}${guideMatch[2]})`
     return full
   })
-  return out
 }
 
 function injectOrcaPointer(text) {
   const normalized = text.replace(/\r\n/g, '\n')
-  if (normalized.includes('../poteto-mode/orca.md')) return normalized
+  if (normalized.split('\n').includes(ORCA_POINTER)) return normalized
   return normalized.replace(/^(# .*\n)(?:\n*)/m, `$1\n${ORCA_POINTER}\n\n`)
 }
 
@@ -286,7 +265,7 @@ function usesCursorMechanisms(skillDir) {
   return false
 }
 
-export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
+export function render({ source, adapterPath = DEFAULT_ADAPTER, anchors = UPSTREAM_ANCHORS }) {
   const resolvedSource = resolvePath(source)
   const pstackDir = join(resolvedSource, 'pstack')
   const skillsDir = join(pstackDir, 'skills')
@@ -322,13 +301,6 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
         ].join('\n')))
     } else if (relPath === 'skills/setup-pstack/SKILL.md') {
       bytes = Buffer.from(buildSetupPstackSkill())
-    } else if (relPath === 'skills/poteto-help/SKILL.md') {
-      bytes = Buffer.from(injectOrcaPointer(rewritePotetoHelp(bytes.toString('utf8'), renderProblems)))
-    } else if (relPath.endsWith('/SKILL.md')) {
-      const skillName = relPath.split('/')[1]
-      if (cursorSkills.has(skillName)) {
-        bytes = Buffer.from(injectOrcaPointer(bytes.toString('utf8')))
-      }
     }
     const target = relPath.replace(/^(skills\/poteto-mode\/scripts\/watch-pr\/[^/]+)\.test\.ts$/, '$1.spec.ts')
     if (files.has(target)) renderProblems.push(`Duplicate skill file: ${target}`)
@@ -347,6 +319,14 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
         files.set(target, readNormalizedBytes(full))
       }
     }
+  }
+
+  compile(files, renderProblems, anchors)
+  const help = 'skills/poteto-help/SKILL.md'
+  if (files.has(help)) files.set(help, Buffer.from(rewriteHelpLinks(files.get(help).toString())))
+  for (const name of cursorSkills) {
+    const path = `skills/${name}/SKILL.md`
+    files.set(path, Buffer.from(injectOrcaPointer(files.get(path).toString())))
   }
 
   if (existsSync(guideDir)) {
@@ -413,10 +393,6 @@ function validatePotetoAgentOutput(files, relPath, problems) {
 export function validate(files, { source, adapterText, oldCommit, upstreamSkillMarkdown, renderProblems = [], anchors = UPSTREAM_ANCHORS } = {}) {
   const problems = [...renderProblems]
   const resolvedAdapter = (adapterText ?? files.get('skills/poteto-mode/orca.md')?.toString('utf8') ?? '').replace(/\r\n/g, '\n')
-  const adapterLines = resolvedAdapter.split('\n').length
-  if (adapterLines > 120) {
-    problems.push(`adapter/orca.md exceeds 120 lines (${adapterLines})`)
-  }
   if (FORBIDDEN_RE.test(resolvedAdapter)) {
     problems.push('adapter/orca.md contains forbidden legacy control-plane reference')
   }
@@ -478,6 +454,8 @@ export function validate(files, { source, adapterText, oldCommit, upstreamSkillM
     }
   }
 
+  checkPilot(files, skillCorpus, resolvedAdapter, problems)
+
   for (const rule of ADAPTER_COVERAGE_RULES) {
     if (!rule.detect.test(skillCorpus)) continue
     for (const pattern of rule.require) {
@@ -488,8 +466,22 @@ export function validate(files, { source, adapterText, oldCommit, upstreamSkillM
   }
 
   for (const [relPath, bytes] of files) {
-    if (!relPath.startsWith('skills/') || !relPath.endsWith('.md')) continue
+    if (!relPath.endsWith('.md')) continue
     const text = bytes.toString('utf8')
+    const skill = relPath.match(/^skills\/([^/]+)\/SKILL\.md$/)?.[1]
+    if (skill) {
+      const header = text.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? ''
+      const names = [...header.matchAll(/^name:[ \t]*(.+)$/gm)]
+      if (names.length !== 1 || names[0][1].trim() !== skill) problems.push(relPath + ': frontmatter name must match folder')
+      const upstream = !LOCAL_SKILLS.includes(skill) && !TEAM_KIT_SKILLS.includes(skill)
+      if (text.includes(ORCA_POINTER) || (upstream && CURSOR_TERMS.some(re => re.test(text)))) {
+        const lines = text.split('\n')
+        const title = lines.findIndex(line => line.startsWith('# '))
+        if (title < 0 || lines[title + 2] !== ORCA_POINTER || lines.lastIndexOf(ORCA_POINTER) !== title + 2) {
+          problems.push(relPath + ': missing or misplaced ORCA_POINTER')
+        }
+      }
+    }
     if (FORBIDDEN_RE.test(text)) problems.push(`Forbidden legacy ref in tree/${relPath}`)
     if (relPath === 'skills/poteto-help/SKILL.md' && /\]\(\.\.\/\.\.\//.test(text)) {
       problems.push('poteto-help/SKILL.md contains escaping ../../ link')
@@ -498,18 +490,16 @@ export function validate(files, { source, adapterText, oldCommit, upstreamSkillM
       if (!/disable-model-invocation:\s*true/.test(text)) problems.push('setup-pstack missing disable-model-invocation: true')
       if (/~\/\.cursor\/rules\/pstack-models\.mdc/.test(text)) problems.push('setup-pstack references ~/.cursor/rules/pstack-models.mdc')
     }
-    if (!relPath.startsWith('skills/poteto-mode/playbooks/') && relPath !== 'skills/poteto-mode/orca.md') {
-      for (const [, href] of text.matchAll(LINK_RE)) {
-        if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) continue
-        const target = posix.normalize(posix.join(posix.dirname(relPath), href.replace(/[#?].*/, ''))).replace(/\/$/, '')
-        if (target.startsWith('..')) {
-          problems.push(`Escaping relative link in tree/${relPath}: ${href}`)
-          continue
-        }
-        const exists = files.has(target) || [...files.keys()].some((k) => k.startsWith(`${target}/`))
-        if (!exists && relPath.startsWith('skills/poteto-help/')) {
-          problems.push(`Dangling relative link in tree/${relPath}: ${href} -> ${target}`)
-        }
+    for (const [, href] of text.matchAll(LINK_RE)) {
+      if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) continue
+      const target = posix.normalize(posix.join(posix.dirname(relPath), href.replace(/[#?].*/, ''))).replace(/\/$/, '')
+      if (target.startsWith('..')) {
+        problems.push(`Escaping relative link in tree/${relPath}: ${href}`)
+        continue
+      }
+      const exists = files.has(target) || [...files.keys()].some((k) => k.startsWith(`${target}/`))
+      if (!exists) {
+        problems.push(`Dangling relative link in tree/${relPath}: ${href} -> ${target}`)
       }
     }
   }
@@ -528,7 +518,7 @@ export function buildTree({ source, outDir = DEFAULT_OUT, guideOut, guideTemplat
   }
 
   const pinned = readPinnedVersion(outDir)
-  const rendered = render({ source: resolvedSource, adapterPath })
+  const rendered = render({ source: resolvedSource, adapterPath, anchors })
   const problems = validate(rendered.files, {
     source: resolvedSource,
     adapterText: rendered.adapterText,

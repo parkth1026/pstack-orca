@@ -46,6 +46,10 @@ export const skillGroups = [
       '状态机, 状态图, 流程图, state machine, state diagram, visualize states'),
   ]),
   group('verify', '开发、验证与性能核验', 'Development, Verification & Performance', [
+    skill('control-ui', '操作网页、桌面窗口或移动设备，验证真实界面。', 'Verify a real web, desktop or mobile interaction.',
+      '界面验证, 浏览器, 模拟器, browser, desktop, mobile'),
+    skill('control-cli', '运行命令或操作终端，核对退出码和实际结果。', 'Verify batch commands and interactive terminal flows.',
+      '命令行, 终端, terminal, cli, tui'),
     skill('tdd', '缺陷能用本地测试复现时，先写失败用例再修复。', 'Write a failing local test before fixing a reproducible bug.',
       '写测试, 单元测试, 测试先行, 先写测试, unit test, test first, red green'),
     skill('typescript-best-practices', '读写 TypeScript 时，检查类型设计和收窄方式。', 'Review type design and narrowing when editing TypeScript.',

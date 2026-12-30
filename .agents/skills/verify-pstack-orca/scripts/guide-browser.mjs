@@ -346,7 +346,7 @@ const checks = {
       await page.fill('#catalogSearch', '')
       assert.equal(await page.locator('#catalogList .entry').count(), 22)
       await page.click('#catalogTabs-skills')
-      assert.equal(await page.locator('#catalogList .entry').count(), 38)
+      assert.equal(await page.locator('#catalogList .entry').count(), 40)
       await page.fill('#catalogSearch', '/pstack-autopilot')
       assert.deepEqual(await page.locator('#catalogList strong').allTextContents(), ['/pstack-autopilot'])
       await page.fill('#catalogSearch', '/deslop')

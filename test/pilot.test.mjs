@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import test from 'node:test'
+import { validate } from '../scripts/build-tree.mjs'
+
+const files = new Map(readdirSync('tree', { recursive: true, withFileTypes: true })
+  .filter(entry => entry.isFile())
+  .map(entry => {
+    const path = join(entry.parentPath, entry.name)
+    return [path.slice('tree/'.length).replaceAll('\\', '/'), readFileSync(path)]
+  }))
+
+const shipping = 'skills/poteto-mode/playbooks/shipping.md'
+const change = (path, edit) => new Map(files).set(path, Buffer.from(edit(files.get(path).toString())))
+
+test('the committed tree clears all post-compile checks', () => {
+  assert.deepEqual(validate(files), [])
+})
+
+for (const [name, addition, expected] of [
+  ['unmapped tool', 'Call `Canvas` and `update_state`.', /unmapped/i],
+  ['new Task field', 'Pass `new_field: true` to `Task`.', /Task/],
+  ['mandatory Bugbot', 'Require Bugbot approval before merge.', /Bugbot/],
+  ['unbundled control', 'Verify with `control-mobile`.', /control-mobile/],
+]) {
+  test('reject upstream mutation: ' + name, () => {
+    assert.match(validate(files, { upstreamSkillMarkdown: addition }).join('\n'), expected)
+  })
+}
+
+test('reject shipping author self-signoff', () => {
+  const changed = change(shipping, text => text.replace(
+    'Only a verdict from an agent that did not write the code counts', 'The author can sign off their own code'))
+  assert.notDeepEqual(changed.get(shipping), files.get(shipping))
+  assert.match(validate(changed).join('\n'), /shipping.*independent/i)
+})
+
+test('reject a broken relative link inside any playbook', () => {
+  const changed = change('skills/poteto-mode/playbooks/babysit.md', text => text + '\n[see](./missing.md#x)')
+  assert.match(validate(changed).join('\n'), /Dangling relative link.*babysit.*missing/)
+})
+
+test('help must lead with the exact adapter pointer even with ordinary links', () => {
+  const path = 'skills/poteto-help/SKILL.md'
+  const changed = change(path, text => text.replace(/^In Orca, read .*$/m, '[Orca adapter](../poteto-mode/orca.md)'))
+  assert.match(validate(changed).join('\n'), /poteto-help.*ORCA_POINTER/)
+})
+
+test('validate folder names, required bundled targets and forbidden output independently', () => {
+  const changed = change('skills/how/SKILL.md', text => text.replace('name: how', 'name: other'))
+  assert.match(validate(changed).join('\n'), /how.*frontmatter/)
+  for (const name of ['deslop', 'control-ui', 'control-cli']) {
+    const missing = new Map(files)
+    missing.delete('skills/' + name + '/SKILL.md')
+    assert.ok(validate(missing).includes('Missing bundled target: ' + name))
+  }
+  for (const leak of ['git worktree remove --force', 'when installed', '~/.cursor/projects', '`Task`', 'claude-opus-5-5-high-fast']) {
+    const bad = change('skills/poteto-mode/playbooks/feature.md', text => text + '\n' + leak)
+    assert.match(validate(bad).join('\n'), /feature.md.*banned/, leak)
+  }
+})

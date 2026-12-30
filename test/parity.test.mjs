@@ -87,11 +87,11 @@ test('autopilot selects one judge and requires the same gates for both passing v
   assert.doesNotMatch(review, /only `?PASS`? (?:for|clears)/i)
 })
 
-test('adapter/orca.md matches tree copy byte-for-byte, stays <= 120 lines, and isolates Phase C judge fallback', () => {
+test('adapter/orca.md matches tree copy byte-for-byte, blocks missing prerequisites, and isolates Phase C judge fallback', () => {
   const srcBytes = readFileSync(join(ROOT, 'adapter/orca.md'))
   assert.equal(srcBytes.equals(readFileSync(join(ROOT, 'tree/skills/poteto-mode/orca.md'))), true)
   const text = normalize(srcBytes.toString('utf8'))
-  assert.ok(lineCount(text) <= 120, 'adapter/orca.md exceeds 120 lines')
+  assert.match(text, /Mandatory verification, independent review and authorization.*BLOCKED/)
   assert.match(text, /selected `code` author, implement directly/)
   assert.match(text, /Unavailable model\/CLI fallback:[\s\S]*For single roles \(`code`, `judgment`, `swarm`\)/)
   assert.match(text, /List roles do not use this default fallback[\s\S]*`judge` follows Arena Phase C \(never falling back to a same-vendor default\)/)

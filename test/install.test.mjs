@@ -70,7 +70,7 @@ test('status is strictly read-only on an empty home and normalizes agents', (t) 
   ])
 })
 
-test('clean sync writes 57 openai.yaml files, listed entry frontmatter, poteto-help index, and sanitized roles', (t) => {
+test('clean sync writes 59 openai.yaml files, listed entry frontmatter, poteto-help index, and sanitized roles', (t) => {
   const home = makeTempHome(t)
   const res = syncHosts({ home, hosts: ['codex', 'antigravity', 'claude'] })
   assert.equal(res.ok, true)
@@ -78,7 +78,7 @@ test('clean sync writes 57 openai.yaml files, listed entry frontmatter, poteto-h
 
   const shared = join(home, '.agents', 'skills')
   const yamls = walkFiles(shared).filter((p) => p.replaceAll('\\', '/').endsWith('/agents/openai.yaml'))
-  assert.equal(yamls.length, 57)
+  assert.equal(yamls.length, 59)
 
   const helpFm = readFileSync(join(shared, 'poteto-help', 'SKILL.md'), 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
   assert.equal(/^disable-model-invocation:\s*true$/m.test(helpFm), false)
@@ -143,7 +143,7 @@ test('watch-pr keeps v0.7.1 test paths across sync and removes them with the las
   }
 })
 
-test('symlink/junction refusal keeps external target untouched and counts 56 remaining openai.yaml files', (t) => {
+test('symlink/junction refusal keeps external target untouched and counts 58 remaining openai.yaml files', (t) => {
   const home = makeTempHome(t)
   const extDir = join(home, 'external-why')
   const linkDir = join(home, '.agents', 'skills', 'why')
@@ -159,7 +159,7 @@ test('symlink/junction refusal keeps external target untouched and counts 56 rem
   assert.equal(readFileSync(join(extDir, 'SKILL.md'), 'utf8'), '# external\n')
 
   const yamls = walkFiles(join(home, '.agents', 'skills')).filter((p) => p.replaceAll('\\', '/').endsWith('/agents/openai.yaml'))
-  assert.equal(yamls.length, 56)
+  assert.equal(yamls.length, 58)
 
   const rmRes = removeHosts({ home, hosts: ['codex', 'antigravity'] })
   assert.equal(rmRes.ok, true)
@@ -778,7 +778,7 @@ test('byte-identical case-alias file is not adopted and stays skipped as existin
   assert.deepEqual(readFileSync(upperFile), desiredBytes)
 })
 
-test('synced orca.md enforces lead-delegation redline and pre-commit gates within 120 lines', (t) => {
+test('synced orca.md enforces lead-delegation redline and pre-commit gates and mandatory blockers', (t) => {
   const home = makeTempHome(t)
   assert.equal(syncHosts({ home, hosts: ['codex', 'antigravity', 'claude'] }).ok, true)
 
@@ -787,9 +787,39 @@ test('synced orca.md enforces lead-delegation redline and pre-commit gates withi
     join(home, '.claude', 'skills', 'poteto-mode', 'orca.md'),
   ]) {
     const text = readFileSync(rel, 'utf8')
-    assert.ok(text.split(/\r?\n/).length <= 120)
+    assert.match(text, /Mandatory verification, independent review and authorization.*BLOCKED/)
     assert.match(text, /never substitute lead-session edits/i)
     assert.match(text, /Delegate implementation edits[\s\S]*poteto-agent/i)
     assert.match(text, /Before `git commit` or final review, run `deslop` and spawn `comment-sicko`/i)
   }
+})
+
+test('pilot workflows survive shared removal and leave no managed files after final remove', t => {
+  const home = makeTempHome(t)
+  const run = (command, hosts) => {
+    const result = runInstallCli(home, command, '--hosts', hosts, '--json')
+    assert.equal(result.status, 0, result.stderr)
+    const output = JSON.parse(result.stdout)
+    assert.equal(output.ok, true)
+    return output
+  }
+  const paths = [
+    ...['deslop', 'control-ui', 'control-cli', 'poteto-mode', 'poteto-help'].map(name => name + '/SKILL.md'),
+    ...['authoring-a-skill', 'feature', 'bug-fix', 'opening-a-pr', 'shipping'].map(name => 'poteto-mode/playbooks/' + name + '.md'),
+    'poteto-mode/orca.md',
+  ]
+  assert.deepEqual(run('sync', 'codex,antigravity,claude').skipped, [])
+  for (const root of ['.agents', '.claude']) {
+    for (const path of paths) {
+      const body = file => readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '')
+      assert.equal(body(join(home, root, 'skills', path)), body(join('tree/skills', path)))
+    }
+  }
+  for (const name of ['control-ui', 'control-cli']) {
+    assert.match(readFileSync(join(home, '.agents/skills', name, 'agents/openai.yaml'), 'utf8'), /allow_implicit_invocation: false/)
+  }
+  assert.equal(run('remove', 'codex').keptSharedFiles, 180)
+  for (const path of paths) assert.ok(existsSync(join(home, '.agents/skills', path)))
+  assert.deepEqual(run('remove', 'antigravity,claude').keptModified, [])
+  for (const root of ['.agents', '.claude']) assert.deepEqual(walkFiles(join(home, root, 'skills')), [])
 })

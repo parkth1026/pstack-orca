@@ -9,6 +9,7 @@ import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 import { skillGroups, principleGroups } from '../ui/catalog.mjs'
 import { catalogProblems, DEFAULT_GUIDE_OUT, DATA_SLOT, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
 import { buildTree, readPinnedVersion, render, sha256Normalized, UPSTREAM_ANCHORS, validate } from '../scripts/build-tree.mjs'
+import { transforms } from '../scripts/orca-transforms.mjs'
 import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -103,46 +104,30 @@ function createFixture() {
     table('all twenty-four principles', principleGroups.flatMap(({ id, items }) =>
       items.map(({ name }) => '| ' + name.slice('principle-'.length) + ' | ' + id + ' | Rule |')).join('\n')),
   ].join('\n'))
-  writeFileSync(
-    join(source, 'pstack', 'skills', 'poteto-mode', 'SKILL.md'),
-    [
-      '---',
-      'name: poteto-mode',
-      'description: synthetic',
-      '---',
+  for (const [path, rules] of Object.entries(transforms)) {
+    const target = join(source, 'pstack', path)
+    mkdirSync(dirname(target), { recursive: true })
+    const name = path.split('/')[1]
+    const heading = path.endsWith('/SKILL.md') ? '---\nname: ' + name + '\ndescription: synthetic\n---\n\n# ' + name : '### Playbook'
+    writeFileSync(target, [
+      heading,
+      ...rules.spans.map(([from]) => from),
+      ...(rules.dropBlocks ?? []),
+      ...(rules.sections ?? []).flatMap(([from, until]) => [from, 'Upstream section.', until]),
       '',
-      '# Poteto mode',
-      '',
-      'Uses `Task`, AskQuestion, todolist, poteto-agent, comment-sicko, generalPurpose,',
-      'environment: "cloud", cloud_base_branch, `resume`, file_attachments, pstack-models.mdc,',
-      'inherit-parent, .cursor/skills, agent-transcripts, create-skill, /deslop, control-ui,',
-      'control-cli, `/loop`, and Bugbot.',
-      '',
-    ].join('\n')
-  )
+    ].join('\n'))
+  }
+  writeFileSync(join(source, 'pstack/skills/poteto-mode/playbooks/authoring-a-skill.md'), '### Authoring\n')
+  writeFileSync(join(source, 'pstack/skills/how/SKILL.md'), [
+    '---', 'name: how', '---', '', '# How', '',
+    'Uses AskQuestion, todolist, poteto-agent, comment-sicko, generalPurpose,',
+    'environment: "cloud", cloud_base_branch, `resume`, file_attachments, pstack-models.mdc,',
+    'inherit-parent, .cursor/skills, agent-transcripts, create-skill, /deslop, control-ui,',
+    'control-cli, `/loop`, and Bugbot.',
+  ].join('\n'))
   writeFileSync(
     join(source, 'pstack', 'skills', 'setup-pstack', 'SKILL.md'),
     '---\nname: setup-pstack\ndescription: upstream setup\n---\n\n# Setup pstack\n'
-  )
-  writeFileSync(
-    join(source, 'pstack', 'skills', 'poteto-help', 'SKILL.md'),
-    [
-      '---',
-      'name: poteto-help',
-      'description: help',
-      '---',
-      '',
-      '# Poteto help',
-      '',
-      '## Get set up',
-      '',
-      'Upstream setup text.',
-      '',
-      '## Start a task with poteto-mode',
-      '',
-      'Run `/poteto-mode`.',
-      '',
-    ].join('\n')
   )
   writeFileSync(
     join(source, 'pstack', 'agents', 'poteto-agent.md'),
@@ -318,9 +303,9 @@ test('mutating pstack/agents/poteto-agent.md catches anchor drift and leaked Cur
   }
 })
 
-test('incomplete adapter fails closed on missing Cursor-term coverage and real adapter stays <= 120 lines with worktree rules', () => {
+test('incomplete adapter fails closed on missing Cursor-term coverage and real adapter blocks missing prerequisites with worktree rules', () => {
   const realAdapter = readFileSync(ADAPTER_PATH, 'utf8').replace(/\r\n/g, '\n')
-  assert.ok(realAdapter.split('\n').length <= 120, 'adapter/orca.md must stay <= 120 lines')
+  assert.match(realAdapter, /Mandatory verification, independent review and authorization.*BLOCKED/)
   assert.match(realAdapter, /--worktree current/)
   assert.match(realAdapter, /--worktree new-child/)
   assert.match(realAdapter, /--worktree new-top-level/)
@@ -622,7 +607,7 @@ test('the committed guide matches its template, its translations, the built-in p
   for (const { file, markdownZh } of data.chapters) assert.ok(readFileSync(join(translations, file), 'utf8') === markdownZh, `${file} is stale in guide/index.html, run scripts/build-tree.mjs`)
   assert.deepEqual(JSON.parse(readFileSync(join(translations, SOURCE_HASHES), 'utf8')), Object.fromEntries(data.chapters.map(({ file, markdown }) => [file, sha256Normalized(markdown)])))
   assert.deepEqual(data.builtinPrompts, BUILTIN_PROMPTS)
-  assert.deepEqual([data.skills.length, data.playbooks.length, data.principles.length], [38, 22, 24])
+  assert.deepEqual([data.skills.length, data.playbooks.length, data.principles.length], [40, 22, 24])
   assert.deepEqual(catalogProblems(data), [])
   const pinned = readPinnedVersion()
   assert.deepEqual([data.version, data.commit], [pinned.version, pinned.commit])
@@ -671,4 +656,29 @@ test('the build and sync commands regenerate the guide, and --check names a stal
   assert.equal(failed.status, 1)
   assert.match(JSON.parse(failed.stdout).error, /Missing guide template/)
   assert.ok(readFileSync(index).equals(good))
+})
+
+test('REPLACE drift and stale or duplicate transform matches block writes', (t) => {
+  const { base, source, anchors } = createFixture()
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const outDir = join(base, 'blocked')
+  const build = () => buildTree({ source, outDir, anchors })
+  for (const rel of ['cursor-team-kit/skills/deslop/SKILL.md', 'pstack/skills/poteto-mode/playbooks/authoring-a-skill.md']) {
+    const path = join(source, rel)
+    const original = readFileSync(path)
+    writeFileSync(path, original + '\nChanged upstream requirements\n')
+    assert.ok(build().problems.some(p => p.includes('Upstream anchor drifted: ' + rel)))
+    writeFileSync(path, original)
+  }
+  const rel = 'pstack/skills/poteto-mode/playbooks/bug-fix.md'
+  const path = join(source, rel)
+  const original = readFileSync(path, 'utf8')
+  for (const text of [original.replace("with Cursor's `/loop` command", ''), original + "\nwith Cursor's `/loop` command"]) {
+    writeFileSync(path, text)
+    const result = buildTree({ source, outDir, anchors: { ...anchors, [rel]: sha256Normalized(text) } })
+    assert.ok(result.problems.some(p => p.includes('bug-fix.md: expected exactly one hit')))
+  }
+  rmSync(path)
+  assert.ok(build().problems.some(p => p.includes('Missing transform source')))
+  assert.equal(existsSync(outDir), false)
 })

@@ -66,7 +66,9 @@ Edit [adapter/orca.md](./adapter/orca.md) or [scripts/build-tree.mjs](./scripts/
 
 ## Scope guidelines
 
-- Keep upstream pstack workflows unmodified.
-- Keep `adapter/orca.md` concise (`<= 120` lines) with zero runtime control-plane scripts.
+- Preserve workflow responsibilities, triggers, order, authorization boundaries and verification requirements. See [ADR-0002](docs/adr/0002-build-time-orca-compilation.md).
+- Compile host bindings via [exact transforms](scripts/orca-transforms.mjs) or reviewed replacement files. Pin normalized source SHA-256 in `UPSTREAM_ANCHORS`. Inspect the upstream diff before changing any hash. Never edit generated files by hand.
+- Check the generated tree for valid names, local links, bundled targets and adapter pointers. Run `node --test test/pilot.test.mjs` for negative cases, then the full suite. Missing mandatory verification, independent review or authorization means `BLOCKED`.
+- Keep `adapter/orca.md` readable and limited to runtime instructions. Use pure Node.js at build time. Add no Deno, new runtime dependencies or runtime control-plane scripts.
 - Never modify user global settings (`~/.claude/settings.json`, `~/.codex/config.toml`, or Orca **Settings > Agents**).
 - Keep all automated tests inside isolated temp `HOME` directories.

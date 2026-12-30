@@ -53,7 +53,7 @@ test('both entries preview literal placeholder values, retain them across filter
 test('the catalog includes the bundled cleanup skill and all principle entries', async () => {
   const page = await openGuidePage()
   await page.click(page.byId('catalogTabs-skills'))
-  assert.equal(page.byId('catalogCount').textContent, '38 entries')
+  assert.equal(page.byId('catalogCount').textContent, '40 entries')
   await page.type(page.byId('catalogSearch'), '/pstack-autopilot')
   assert.equal(page.byId('catalogCount').textContent, '1 entry')
   assert.equal(page.byId('catalogList').querySelector('strong').textContent, '/pstack-autopilot')

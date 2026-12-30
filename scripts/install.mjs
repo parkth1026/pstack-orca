@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, unlinkSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 import { openConfigFile } from './config-store.mjs'
 import { DEFAULT_ROUTING, FIRST_CLASS_HOSTS, formatRoutingSummary, validateRouting } from './routing.mjs'
 import { CASE_INSENSITIVE, foldPath, lstatOrNull, pathConflict, resolveHome, writeFileAtomic } from './user-files.mjs'
@@ -298,6 +299,9 @@ function renderRole(hostId, roleName, skillsDir) {
 function buildDesiredFiles(hostId, home) {
   const { skillsDir, agentsDir } = hostPaths(hostId, home)
   const srcSkills = join(TREE_DIR, 'skills')
+  for (const name of [...LOCAL_SKILLS, ...TEAM_KIT_SKILLS]) {
+    if (!existsSync(join(srcSkills, name, 'SKILL.md'))) throw new Error('Missing bundled skill: ' + name)
+  }
   const manualSkills = collectManualSkills()
   const files = []
 

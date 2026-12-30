@@ -2,11 +2,11 @@
 
 **You own the skill's voice.**
 
-1. Use the **create-skill** skill (Cursor's built-in for authoring SKILL.md files).
-2. Validate the skill: frontmatter has `name` and `description`, referenced files exist, cross-skill links resolve.
-3. Test cases if structural. Skip if subjective.
-4. Run **Opening a PR**.
+1. Write the canonical project skill at `.agents/skills/<name>/SKILL.md`. Start with YAML frontmatter between `---` lines. Set `name` to the folder name and `description` to the action and when to invoke it. For Claude Code, add a pointer at `.claude/skills/<name>/SKILL.md` with matching frontmatter and direct it to read `../../../.agents/skills/<name>/SKILL.md` relative to the pointer.
+2. State the inputs, ordered actions, authorization boundaries, stop conditions and proof of completion. Keep only instructions that change decisions. Link to source definitions and other skills by path. An existing user-installed `writing-for-agents` can help edit prose. It is optional.
+3. Validate both entry points, frontmatter, referenced files and cross-skill links. Run test cases for structural changes, including a failure path. Subjective wording alone needs no structural test.
+4. Run **Opening a PR** within the task's authorization.
 
-When in doubt, delete. Keep only prose that changes a decision. Tell it to do the thing and skip the reason. Explain only when the rule is confusing without one. Match tone to scope. Point at structural sources (types, READMEs, config) per the **encode-lessons-in-structure** principle skill. Delegate to other skills by path. Don't restate. A workflow you keep hitting but isn't captured → propose a new skill.
+Propose a new skill when the same uncaptured workflow recurs.
 
-**Reply:** summary of the skill, key design decisions, validation notes.
+**Reply:** summary of the skill, key design decisions and validation notes.

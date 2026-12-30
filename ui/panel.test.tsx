@@ -26,9 +26,9 @@ const catalogs: Record<string, { id: string, label: string, isDefault: boolean, 
 }
 
 const hostsState = (installed: Partial<Record<HostId, boolean>>) => [
-  { id: 'codex' as const, installed: Boolean(installed.codex), skillsDir: '~/.agents/skills', agentsDir: '~/.codex/agents', fileCount: installed.codex ? 237 : 0 },
-  { id: 'antigravity' as const, installed: Boolean(installed.antigravity), skillsDir: '~/.agents/skills', agentsDir: '~/.gemini/config/agents', fileCount: installed.antigravity ? 180 : 0 },
-  { id: 'claude' as const, installed: Boolean(installed.claude), skillsDir: '~/.claude/skills', agentsDir: '~/.claude/agents', fileCount: installed.claude ? 180 : 0, grokNotice: true },
+  { id: 'codex' as const, installed: Boolean(installed.codex), skillsDir: '~/.agents/skills', agentsDir: '~/.codex/agents', fileCount: installed.codex ? 241 : 0 },
+  { id: 'antigravity' as const, installed: Boolean(installed.antigravity), skillsDir: '~/.agents/skills', agentsDir: '~/.gemini/config/agents', fileCount: installed.antigravity ? 182 : 0 },
+  { id: 'claude' as const, installed: Boolean(installed.claude), skillsDir: '~/.claude/skills', agentsDir: '~/.claude/agents', fileCount: installed.claude ? 182 : 0, grokNotice: true },
 ]
 
 const ROLE_NAMES = [
@@ -175,7 +175,7 @@ const chips = (view: View) => view.findAll({ type: 'Button', text: /^(All|Tasks|
 test('a healthy install lands on Quick Start, and anything that needs attention lands on Setup', async () => {
   const healthy = await mountPanel()
   assert.equal(onSetup(healthy.view), false)
-  assert.equal(copyButtons(healthy.view).length, 76)
+  assert.equal(copyButtons(healthy.view).length, 78)
   assert.ok(healthy.view.find({ type: 'Badge', text: 'Codex · Antigravity' }))
   await healthy.cleanup()
 
@@ -256,7 +256,7 @@ test('a failed status read stays visible and retryable after the Visual Guide op
 test('Quick Start lists and copies every skill in the tree and every example in both languages and prefixes', async () => {
   const { view, calls, cleanup } = await mountPanel()
   const names = treeSkills()
-  assert.equal(names.length, 62)
+  assert.equal(names.length, 64)
   assert.equal(names.filter((name) => name.startsWith('principle-')).length, 24)
   assert.equal(view.findAll({ type: 'Collapsible' }).length, 0)
   for (const lang of ['en', 'zh'] as const) {
@@ -300,7 +300,7 @@ test('every row keeps its actions in a fixed column that cannot wrap', async () 
     kids.forEach(walk)
   }
   walk(view.tree() as Node)
-  assert.equal(rows.length, 76)
+  assert.equal(rows.length, 78)
   for (const { props, children } of rows) {
     const [text, actions] = children as Node[]
     assert.equal(props?.direction, 'row')
@@ -315,7 +315,7 @@ test('every row keeps its actions in a fixed column that cannot wrap', async () 
 
 test('category chips filter the flat list and count search hits', async () => {
   const { view, cleanup } = await mountPanel()
-  assert.deepEqual(chips(view), ['All 76', 'Tasks 14', 'Skills 38', 'Principles 24'])
+  assert.deepEqual(chips(view), ['All 78', 'Tasks 14', 'Skills 40', 'Principles 24'])
   await view.press({ type: 'Button', text: 'Principles 24' })
   assert.equal(titles(view).length, 24)
   assert.ok(titles(view).every((title) => title.startsWith('/principle-')))
@@ -328,7 +328,7 @@ test('category chips filter the flat list and count search hits', async () => {
   assert.ok(view.find({ type: 'EmptyState' }))
   assert.ok(view.find({ type: 'Button', text: 'Open full Visual Guide' }))
   await view.press({ type: 'Button', text: 'Clear search' })
-  assert.equal(titles(view).length, 76)
+  assert.equal(titles(view).length, 78)
   await cleanup()
 })
 
