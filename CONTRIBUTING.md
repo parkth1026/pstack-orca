@@ -11,7 +11,7 @@ node scripts/verify.mjs --json
 node scripts/verify-store-readiness.mjs --strict-orca --json
 ```
 
-Run the strict store check on a clean commit. It checks the tracked files, store images, docs, Node tests and all five Orca commands. Without `--strict-orca`, an absent CLI is reported as skipped. `verify.mjs` also runs the panel in Chrome and reports `panel-browser` as skipped when `playwright-core` is missing. See the [release checklist](docs/release-checklist.md).
+Run the strict store check on a clean commit. It checks the tracked files, store images, docs, Node tests and all five Orca commands. Without `--strict-orca`, an absent CLI is reported as skipped. `verify.mjs` also runs the panel in Playwright's Chromium headless shell and reports `panel-browser` as skipped when `playwright-core` is missing. See the [release checklist](docs/release-checklist.md).
 
 Run individual checks directly to diagnose failures.
 
@@ -38,7 +38,9 @@ bun test watch-pr
 
 ## Change the setup panel
 
-`ui/panel.html` is generated. Edit `ui/template.html` or the `ui/*.mjs` modules, then rebuild it and run the browser checks. They need Chrome and a global `playwright-core` or `@playwright/cli` installation, but no Orca window. You can also set `PLAYWRIGHT_CORE` to the absolute path of the package directory.
+`ui/panel.html` is generated. Edit `ui/template.html` or the `ui/*.mjs` modules, then rebuild it and run the browser checks. They need a global `playwright-core` or `@playwright/cli` installation and its matching Chromium headless shell, but no Orca window. If the shell is missing, run `node <playwright-core folder>/cli.js install chromium --only-shell`. You can also set `PLAYWRIGHT_CORE` to the absolute path of the package directory.
+
+Launch browsers only through `scripts/browser.mjs`. It never starts the installed Chrome or Edge, because Chromium 153 and later test an empty Windows password on each new profile and can [lock the account](https://issues.chromium.org/issues/541310282).
 
 ```sh
 node scripts/build-panel.mjs
@@ -49,13 +51,13 @@ Set `PANEL_CHECK` to part of a check name to run only the matching checks, and p
 
 ## Regenerate the store images
 
-The images need the same Chrome and `playwright-core` setup as the browser checks. No Orca window is needed.
+The images need the same headless shell and `playwright-core` setup as the browser checks. No Orca window is needed.
 
 ```sh
 node scripts/render-store-assets.mjs ../store-assets-preview.html
 ```
 
-The script renders [the artwork](scripts/store-art.html), captures `ui/panel.html` through the [test fixture](test/panel-fixture.mjs), and opens [the guide](guide/index.html) in Chrome. It writes the PNGs to `images/` and embeds them in the optional preview file. Check the panel crops and guide text before committing. Commit only the images whose content changed. Fonts and the Chrome version can affect rendering.
+The script renders [the artwork](scripts/store-art.html), captures `ui/panel.html` through the [test fixture](test/panel-fixture.mjs), and opens [the guide](guide/index.html) in the headless shell. It writes the PNGs to `images/` and embeds them in the optional preview file. Check the panel crops and guide text before committing. Commit only the images whose content changed. Fonts and the Chromium version can affect rendering.
 
 ## Rebuild the upstream tree
 

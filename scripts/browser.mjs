@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
-export function launchChrome(options) {
+export function launchHeadlessShell({ args = [] } = {}) {
   const globalRoot = execSync('npm root -g', { encoding: 'utf8' }).trim()
   const candidates = [process.env.PLAYWRIGHT_CORE, join(globalRoot, 'playwright-core'), join(globalRoot, '@playwright', 'cli', 'node_modules', 'playwright-core')].filter(Boolean)
   for (const dir of candidates) {
@@ -12,7 +12,7 @@ export function launchChrome(options) {
     } catch {
       continue
     }
-    return playwright.chromium.launch({ channel: process.env.GUIDE_BROWSER_CHANNEL || 'chrome', ...options })
+    return playwright.chromium.launch({ headless: true, args })
   }
   console.error('playwright-core not found. Set PLAYWRIGHT_CORE to its package folder. Browser checks were NOT run.')
   process.exit(2)

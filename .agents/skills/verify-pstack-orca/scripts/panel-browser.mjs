@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const load = (...path) => import(pathToFileURL(join(ROOT, ...path)))
-const { launchChrome, runChecks } = await load('scripts', 'browser.mjs')
+const { launchHeadlessShell, runChecks } = await load('scripts', 'browser.mjs')
 const { AGENTS, EFFORTS, MODELS, fakeHost, openPanel } = await load('test', 'panel-fixture.mjs')
 const { quickStartIndex } = await load('ui', 'catalog.mjs')
 
@@ -15,7 +15,7 @@ const outIndex = process.argv.indexOf('--out')
 const outDir = outIndex === -1 ? null : resolve(process.argv[outIndex + 1])
 if (outDir) mkdirSync(outDir, { recursive: true })
 
-const browser = await launchChrome()
+const browser = await launchHeadlessShell()
 
 const WORDS = {
   en: {

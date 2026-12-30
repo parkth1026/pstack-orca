@@ -5,7 +5,7 @@ description: Verify pstack-orca v1 CLI and Orca plugin behavior in this repo. Us
 
 # Verify pstack-orca
 
-Verify the CLI in `scripts/install.mjs` and the only sidebar panel, **pstack setup**. The worker in `main.mjs` exposes seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`), the commands `parkth1026-pstack.status` and `parkth1026-pstack.guide`, and the `parkth1026-pstack` status bar item. The manifest requests no additional capabilities. Test the panel in `ui/panel.html` with `panel-browser.mjs`, which covers Quick Start, copying, Setup and layout in Chrome with a fake worker. Check both catalogs against `tree/skills/*/SKILL.md` with `node --test test/build-sync.test.mjs`. A live Orca window is still a manual check.
+Verify the CLI in `scripts/install.mjs` and the only sidebar panel, **pstack setup**. The worker in `main.mjs` exposes seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`), the commands `parkth1026-pstack.status` and `parkth1026-pstack.guide`, and the `parkth1026-pstack` status bar item. The manifest requests no additional capabilities. Test the panel in `ui/panel.html` with `panel-browser.mjs`, which covers Quick Start, copying, Setup and layout in the Chromium headless shell with a fake worker. Check both catalogs against `tree/skills/*/SKILL.md` with `node --test test/build-sync.test.mjs`. A live Orca window is still a manual check.
 
 ## Launch
 
@@ -42,7 +42,7 @@ node --test test/*.test.mjs
 
 The scratch home is healthy when `status --json` exits `0` with `ok: true`, `legacy.detected: false`, and each synced host reports `installed: true` with expected file counts (`claude`: 180, `codex`: 237, `antigravity`: 180). On a fresh uninstalled scratch home, `status --json` exits `0` with all three hosts reporting `installed: false` and `fileCount: 0`.
 
-Run the browser checks when Chrome and `playwright-core` are available:
+Run the browser checks when `playwright-core` and its Chromium headless shell are available:
 
 ```bash
 node .agents/skills/verify-pstack-orca/scripts/panel-browser.mjs

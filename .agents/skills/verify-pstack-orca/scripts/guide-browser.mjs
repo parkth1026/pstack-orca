@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-const { launchChrome, runChecks } = await import(pathToFileURL(join(ROOT, 'scripts', 'browser.mjs')))
+const { launchHeadlessShell, runChecks } = await import(pathToFileURL(join(ROOT, 'scripts', 'browser.mjs')))
 const { startGuideServer } = await import(pathToFileURL(join(ROOT, 'scripts', 'guide-server.mjs')))
 const { BUILTIN_PROMPTS } = await import(pathToFileURL(join(ROOT, 'scripts', 'prompts.mjs')))
 const FILE_URL = pathToFileURL(join(ROOT, 'guide', 'index.html')).href
@@ -16,7 +16,7 @@ const outIndex = process.argv.indexOf('--out')
 const outDir = outIndex === -1 ? null : resolve(process.argv[outIndex + 1])
 if (outDir) mkdirSync(outDir, { recursive: true })
 
-const browser = await launchChrome()
+const browser = await launchHeadlessShell()
 
 const fakeClipboard = (works) => {
   window.copied = []

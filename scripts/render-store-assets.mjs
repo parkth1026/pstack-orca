@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { fakeHost, openPanel } from '../test/panel-fixture.mjs'
-import { launchChrome } from './browser.mjs'
+import { launchHeadlessShell } from './browser.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const manifest = JSON.parse(readFileSync(join(root, 'orca-plugin.json'), 'utf8'))
@@ -176,7 +176,7 @@ dialog.onclick = () => dialog.close()
 </script></html>`
 }
 
-const browser = await launchChrome({ args: ['--disable-gpu', '--force-color-profile=srgb'] })
+const browser = await launchHeadlessShell({ args: ['--disable-gpu', '--force-color-profile=srgb'] })
 try {
   const page = await browser.newPage({ viewport })
   await page.goto(new URL('store-art.html', import.meta.url).href)
