@@ -51,6 +51,16 @@ const readPixels = (page, png, edgeRows) => page.evaluate(async ([src, rows]) =>
   return { corner: colors(0, 0, 1, 1)[0], edge: colors(0, img.height - rows, img.width, rows) }
 }, [dataUrl(png), edgeRows])
 
+const visibleBounds = (locator) => locator.evaluate((el) => {
+  const { top, bottom } = el.getBoundingClientRect()
+  let clipBottom = innerHeight
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    if (getComputedStyle(box).overflowY === 'visible') continue
+    clipBottom = Math.min(clipBottom, box.getBoundingClientRect().top + box.clientTop + box.clientHeight)
+  }
+  return { top, bottom, clipBottom }
+})
+
 async function capturePanel(browser, theme, { width, height, scale }) {
   const light = theme === 'light'
   const host = fakeHost(light ? {} : {
@@ -68,16 +78,15 @@ async function capturePanel(browser, theme, { width, height, scale }) {
   }
   const last = ui.locator(light ? '#copy' : '#role-judge')
   if (!light) {
-    await last.evaluate((el, clearance) => {
-      el.closest('#setup').scrollTop += Math.ceil(el.getBoundingClientRect().bottom - innerHeight + clearance)
-    }, CLEARANCE)
+    const { bottom, clipBottom } = await visibleBounds(last)
+    await ui.locator('#setup').evaluate((el, distance) => { el.scrollTop += distance }, Math.ceil(bottom - clipBottom + CLEARANCE))
     const [head, first] = await ui.locator('#roles-head, #single h3').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })))
     assert(first.top >= head.bottom, 'The dark panel hides Single roles under its header')
   }
   await page.mouse.move(0, 0)
   const png = await stableFrame(page)
-  const { top, bottom } = await last.evaluate((el) => el.getBoundingClientRect().toJSON())
-  assert(top >= 0 && bottom <= height - CLEARANCE, `The ${theme} panel content ends at ${bottom}px, less than ${CLEARANCE}px above the ${height}px capture edge`)
+  const { top, bottom, clipBottom } = await visibleBounds(last)
+  assert(top >= 0 && bottom <= clipBottom - CLEARANCE, `The ${theme} panel content ends at ${bottom}px, less than ${CLEARANCE}px above the visible edge at ${clipBottom}px`)
   assert.deepEqual(problems, [])
   await close()
   return png
