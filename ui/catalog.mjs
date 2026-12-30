@@ -154,12 +154,14 @@ export const principleGroups = [
   ]),
 ]
 
-const example = (id, title, body, prompt, keywords) => ({ id, title, body, prompt, keywords: aliases(keywords) })
+const example = (id, title, { merges = false, ...boundary }, body, prompt, keywords) =>
+  ({ id, title, boundary, merges, body, prompt, keywords: aliases(keywords) })
 
 export const exampleGroups = [
   group('daily', '日常任务', 'Daily work', [
     example('bug-fix',
-      { zh: '修复缺陷（先复现）', en: 'Fix a bug (repro first)' },
+      { zh: '修复缺陷', en: 'Fix a bug' },
+      { zh: '先复现', en: 'repro first' },
       { zh: '先拿到失败复现，再修复并给出前后输出。', en: 'Get a failing repro, then fix it and show before and after output.' },
       {
         zh: '修复 <现象>。先复现，有本地单测就用 /tdd，给出修复前后的输出。',
@@ -167,7 +169,8 @@ export const exampleGroups = [
       },
       '修bug, 改bug, 报错, 出错了, 故障, 排错, 崩溃, bug fix, debug, error, crash, broken, regression'),
     example('feature',
-      { zh: '新增功能（保留现有行为）', en: 'Add a feature' },
+      { zh: '新增功能', en: 'Add a feature' },
+      { zh: '保留现有行为', en: 'preserves behavior' },
       { zh: '写清验收条件和不能变的行为。', en: 'State the acceptance criteria and what must not change.' },
       {
         zh: '新增 <功能>，验证 <验收条件>，保留 <现有行为>。',
@@ -175,7 +178,8 @@ export const exampleGroups = [
       },
       '加功能, 做功能, 开发, 新需求, new feature, build, implement'),
     example('refactor',
-      { zh: '重构模块（外部行为零变化）', en: 'Refactor (same behavior)' },
+      { zh: '重构模块', en: 'Refactor' },
+      { zh: '外部行为零变化', en: 'same behavior' },
       { zh: '先记录基线输出，改完用相同样例证明一致。', en: 'Record a baseline, then prove identical output on the same inputs.' },
       {
         zh: '重构 <模块>，外部行为零变化。先记录基线输出，改完用相同样例证明一致。',
@@ -183,7 +187,8 @@ export const exampleGroups = [
       },
       '重构, 整理代码结构, 拆模块, 代码太乱, refactoring, restructure, clean architecture'),
     example('perf',
-      { zh: '性能优化（先采样定位）', en: 'Speed up a slow operation' },
+      { zh: '性能优化', en: 'Speed up a slow operation' },
+      { zh: '先采样定位', en: 'profile first' },
       { zh: '先采样找到瓶颈，优化后用同一样例复测。', en: 'Profile first, fix the bottleneck and measure again.' },
       {
         zh: '<操作> 在 <样例> 上耗时 <时间>。先采样定位瓶颈，优化后用同一样例复测。',
@@ -191,7 +196,8 @@ export const exampleGroups = [
       },
       '慢, 太慢了, 卡, 卡顿, 耗时, 性能, 提速, slow, performance, perf issue, latency, optimize'),
     example('investigate',
-      { zh: '只读调查 / 换题（先不改代码）', en: 'Investigate (read-only)' },
+      { zh: '只读调查 / 换题', en: 'Investigate' },
+      { zh: '先不改代码', en: 'read-only' },
       { zh: '长会话换题时重新匹配流程，只给结论和依据。', en: 'Re-match the playbook for a new topic and report findings only.' },
       {
         zh: 'new task. 查清 <问题>，先不改代码。给出结论和代码依据。',
@@ -199,7 +205,8 @@ export const exampleGroups = [
       },
       '新任务, 换个任务, 换话题, 调查, 排查, 查原因, 只读, new task, investigation, read only, switch task, find out'),
     example('prototype',
-      { zh: '原型对比（不写生产代码）', en: 'Compare prototypes' },
+      { zh: '原型对比', en: 'Compare prototypes' },
+      { zh: '不写生产代码', en: 'no production code' },
       { zh: '做两种可丢弃的方案，截图对比交互。', en: 'Build two throwaway versions and compare screenshots.' },
       {
         zh: 'prototype 两种 <功能> 方案，截图对比交互，先不写生产代码。',
@@ -209,7 +216,8 @@ export const exampleGroups = [
   ]),
   group('pr', 'PR 与合并', 'Pull requests', [
     example('open-pr',
-      { zh: '开 PR（附验证证据）', en: 'Open a PR with evidence' },
+      { zh: '开 PR', en: 'Open a PR' },
+      { zh: '附验证证据', en: 'with evidence' },
       { zh: '在说明里附上真实验证输出。', en: 'Put real verification output in the description.' },
       {
         zh: 'open the PR. 在说明里附上验证输出。',
@@ -217,7 +225,8 @@ export const exampleGroups = [
       },
       'PR, 提PR, 发PR, 创建PR, 提交代码, 拉取请求, pull request, create pr, submit pr'),
     example('babysit-pr',
-      { zh: '跟进 PR（不合并）', en: 'Follow up on a PR (no merge)' },
+      { zh: '跟进 PR', en: 'Follow up on a PR' },
+      { zh: '不合并', en: 'no merge' },
       { zh: '处理检查失败和评审意见，到可合并为止。', en: 'Fix failing checks and review feedback until it is merge-ready.' },
       {
         zh: 'babysit this PR. 处理检查失败和评审意见，不要合并。',
@@ -225,7 +234,8 @@ export const exampleGroups = [
       },
       'PR, 盯PR, 看PR, 检查失败, CI挂了, 评审意见, 不合并, babysit, fix ci, failing checks, review comments, check on pr, no merge'),
     example('land-stack',
-      { zh: '合并队列（独立验真后合并）', en: 'Merge a stack (verified only)' },
+      { zh: '合并队列', en: 'Merge a stack' },
+      { zh: '独立验真后合并', en: 'merges verified only', merges: true },
       { zh: '从底部连续合并已验真的 PR，遇到不合格就停。', en: 'Independent verifier runs each PR. Merge from the bottom, stop at the first gap.' },
       {
         zh: 'land the stack. 每个 PR 先由未参与编写的独立验证者实跑通过。只从底部连续合并已验真的 PR，遇到第一个不合格的就停止。',
@@ -235,7 +245,8 @@ export const exampleGroups = [
   ]),
   group('hands-off', '自治、交接与维护', 'Hands-off & upkeep', [
     example('overnight',
-      { zh: '过夜运行（写清退出条件）', en: 'Run overnight (with exit rules)' },
+      { zh: '过夜运行', en: 'Run overnight' },
+      { zh: '写清退出条件', en: 'with exit rules' },
       { zh: '由 figure-it-out 先规划再执行，记录决策，卡住就停。', en: 'Runs through figure-it-out, logs decisions and stops when stuck.' },
       {
         zh: 'I’m going to bed. 在新工作树完成 <目标>。done means <可判红绿的检查>。记录决策日志并保留验证输出。卡住 <N> 次就停下，写明原因。',
@@ -243,7 +254,8 @@ export const exampleGroups = [
       },
       '睡觉, 我要去睡了, 晚上跑, 挂机, 无人值守, 下班了, 长任务, going to bed, sleep, unattended, long run, autonomous run'),
     example('autopilot-stack',
-      { zh: '自动推进队列（不合并）', en: 'Autopilot a queue (no merge)' },
+      { zh: '自动推进队列', en: 'Autopilot a queue' },
+      { zh: '不合并', en: 'no merge' },
       { zh: '批量执行任务队列，逐项独立验证，全部通过后由你合并。', en: 'Runs a batch of tasks, verifies each change independently and leaves merging to you.' },
       {
         zh: 'autopilot these changes, but do not merge. 逐项独立验证，无依赖的并行，有依赖的再堆叠。全部通过后交给我合并：<任务列表>',
@@ -251,7 +263,8 @@ export const exampleGroups = [
       },
       '不合并, 任务队列, 批量任务, 多个任务, 自动推进, autopilot, queue, batch, multiple tasks, no merge'),
     example('pause',
-      { zh: '安全暂停（留恢复步骤）', en: 'Pause safely' },
+      { zh: '安全暂停', en: 'Pause safely' },
+      { zh: '留恢复步骤', en: 'keeps resume notes' },
       { zh: '写下当前进度和恢复步骤，方便之后接手。', en: 'Record progress so a new session can resume.' },
       {
         zh: 'pause safely. 写下当前进度和恢复步骤。',
@@ -259,7 +272,8 @@ export const exampleGroups = [
       },
       '暂停, 先停一下, 关机, 重启, 保存进度, pause, stop, checkpoint, save progress'),
     example('pickup',
-      { zh: '接手分支（续未完成工作）', en: 'Take over a branch' },
+      { zh: '接手分支', en: 'Take over a branch' },
+      { zh: '续未完成工作', en: 'unfinished work' },
       { zh: '先读决策日志，从断点继续。', en: 'Read the decision log and continue from there.' },
       {
         zh: 'take over this branch. 先读决策日志，继续未完成的工作。',
@@ -267,7 +281,8 @@ export const exampleGroups = [
       },
       '换会话, 新会话, 接着做, 继续上次, 续接, 接手, 交接, resume, continue, new session, handoff, session pickup'),
     example('worktree-preview',
-      { zh: '清理工作树（仅预览，不删除）', en: 'Preview worktree cleanup' },
+      { zh: '清理工作树', en: 'Preview worktree cleanup' },
+      { zh: '仅预览，不删除', en: 'deletes nothing' },
       { zh: '只列出可清理的工作树和证据。', en: 'Lists removable worktrees with evidence and deletes nothing.' },
       {
         zh: 'Use the Worktree cleanup playbook. 仅列出已合并、干净、未占用的工作树与证据，不删除任何工作树或分支。',
@@ -288,16 +303,17 @@ const RANK = { exact: 0, alias: 1, title: 2, body: 3, group: 4, partial: 5 }
 
 const entry = (kind, { id, zh, en }, item) => {
   const name = item.name ?? 'poteto-mode'
-  const { title, body = { zh: item.zh, en: item.en }, prompt } = item
+  const { title, boundary, merges = false, body = { zh: item.zh, en: item.en }, prompt } = item
   const names = [...(item.name ? [name] : []), ...item.keywords].map(normalize)
   const texts = (value) => value ? [normalize(value.zh), normalize(value.en)] : []
+  const heading = title && { zh: title.zh + ' ' + boundary.zh, en: title.en + ' ' + boundary.en }
   return {
-    id: item.id ?? name, kind, name, title, body, prompt,
+    id: item.id ?? name, kind, name, title, boundary, merges, body, prompt,
     group: { id: kind + '-' + id, zh, en },
     names,
     fields: [
       [RANK.alias, names],
-      [RANK.title, texts(title)],
+      [RANK.title, texts(heading)],
       [RANK.body, [...texts(body), ...texts(prompt), ...(prompt ? [normalize(name)] : [])]],
       [RANK.group, texts({ zh, en })],
     ],
@@ -345,10 +361,13 @@ export function quickStartIndex(query, lang, prefix, filter = 'all') {
   const matches = term ? search(term) : entries
   const count = (kind) => matches.filter((match) => match.kind === kind).length
   const counts = { all: matches.length, example: count('example'), skill: count('skill'), principle: count('principle') }
-  const rows = matches.filter(({ kind }) => filter === 'all' || filter === kind).map(({ id, name, title, body, prompt, group: source }) => {
+  const rows = matches.filter(({ kind }) => filter === 'all' || filter === kind).map(({ id, kind, name, title, boundary, merges, body, prompt, group: source }) => {
     const args = prompt ? ' ' + prompt[lang].replace(/(^|\s)\/(?=[a-z])/g, (_, space) => space + prefix) : ''
     const code = prefix + name + args
-    return { group: term ? { id: 'results', title: '' } : { id: source.id, title: source[lang] }, item: { id, code, title: title?.[lang] ?? code, body: body[lang] } }
+    return {
+      group: term ? { id: 'results', title: '' } : { id: source.id, title: source[lang] },
+      item: { id, kind, code, title: title?.[lang] ?? code, boundary: boundary?.[lang] ?? '', merges, body: body[lang] },
+    }
   })
   const groups = [...new Map(rows.map(({ group: shown }) => [shown.id, shown])).values()].map((shown) => ({
     ...shown, items: rows.filter((row) => row.group.id === shown.id).map((row) => row.item),
