@@ -90,7 +90,7 @@ export const transforms = {
   },
   [books + 'opening-a-pr.md']: {
     spans: [
-      ['Run `/deslop` from `cursor-team-kit` over the diff before commit.', 'Run bundled [`/deslop`](../../deslop/SKILL.md) and dispatch `comment-sicko` per [orca.md](../orca.md) before commit. Stop before external writes unless authorized.'],
+      ['Run `/deslop` from `cursor-team-kit` over the diff before commit.', 'Run bundled [`/deslop`](../../deslop/SKILL.md) and apply `comment-sicko` per [orca.md](../orca.md) before commit. Stop before external writes unless authorized.'],
     ],
   },
   [books + 'shipping.md']: {

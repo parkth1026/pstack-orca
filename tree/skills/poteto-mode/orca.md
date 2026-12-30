@@ -39,6 +39,8 @@ orca orchestration worker-start --environment local --agent <cli> [--model '<id>
 
 Use `--worktree current` for single-owner serial edits or narrow reads; `--worktree new-child` for parallel writers, Arena candidates, or isolated verification; never `--worktree new-top-level`. OpenCode `--model` requires an existing worktree (`new-child` falls back to default). Single-quote path, selector, branch, ID, and free-text arguments across PowerShell 5.1, `pwsh`, and POSIX `sh`, and use `--body-file '<abs-path>'` (or `--spec-file '<abs-path>'`) for complex or multi-line text.
 
+`<skillsDir>` maps by target `--agent`: `~/.claude/skills` for `claude`, and `~/.agents/skills` for `codex` and `antigravity`. For paired remote hosts (`--on '<server>'`), never mix `--item` with `--on` and never pass `--worktree current`; verify remote availability via `orca agent installed --environment '<server>'` (plus `--worktree '<selector>'` for SSH/WSL hosts) and a readable remote `<skillsDir>` first.
+
 Write `<abs-path>` with this unified template (line 1 is mandatory):
 
 ```markdown
@@ -60,13 +62,14 @@ Scope: <absolute paths to files or directory>
 
 **Unavailable model/CLI fallback:** For single roles (`code`, `judgment`, `swarm`), try configured seats in order.
 
-1. Fall back only for a missing CLI, `worker-start` failure (`providerRejected` / `start-failed`), or first-turn `modelUnavailable` or quota/rate-limit exhaustion before edits. If state is unknown or writes may have run, inspect `worker-show`, `worker-read` and `git status` and stop.
+1. Fall back only for a missing CLI, `worker-start` failure (`providerRejected` / `start-failed`), or first-turn `modelUnavailable` or quota/rate-limit exhaustion before edits. If state is unknown or writes may have run, inspect `worker-show`, `worker-read` and `git status` (directly in manual lead sessions, or via a read-only worker or receipt for zero-read project Bots) and stop.
 2. Clean up with `orca orchestration worker-stop` if still open or `orca orchestration worker-release` if failed with a residual terminal. Start the next configured backup via a fresh `worker-start`. Never pass `--retry-of` because it carries over the failed model and effort.
 3. If every configured seat fails this way, including a single seat, start ONE fresh `worker-start` without `--retry-of`, `--model` or `--effort`. Keep `--agent <cli>` when installed and quota is available, otherwise use the current CLI. Explain each fallback.
 
 List roles do not use this default fallback. `reviewers` follows the list rule above and `judge` follows Arena Phase C (never falling back to a same-vendor default).
 
-**Receipts and verification:** Check `launch.effective` from `worker-start` (and `worker-show` runtime settings when inspecting) and report in the reply whenever the actual model or effort differs from the requested override. Verify edits with `git diff` and tests yourself. Outside Orca, run native Markdown skills and roles directly and note that routing overrides and cross-CLI steps did not apply.
+**Receipts and verification:** Check `launch.effective` from `worker-start` (and `worker-show` runtime settings when inspecting) and report in the reply whenever the actual model or effort differs from the requested override.
+In manual lead sessions, verify edits directly with `git diff` and tests; zero-read project Bots obtain the same Git and test evidence via read-only workers or worker receipts. Outside Orca, run native Markdown skills and roles directly and note that routing overrides and cross-CLI steps did not apply.
 
 ## Arena Phase C: Cross-Vendor Judge Check
 
@@ -84,10 +87,10 @@ Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` -> Anthropic; 
 ## Orca Guardrails
 
 1. **Manual skills in Claude Code**: Never call Claude Code's built-in `Skill` tool for manual (`disable-model-invocation: true`) pstack skills; read `<skillsDir>/<name>/SKILL.md` directly. In user replies, write `$name` for Codex and `/name` elsewhere.
-2. **Read-only reviewers and judges**: Orca workers are not sandboxed read-only. State `Do not edit, create, or delete files.` in `--spec-file` and run `git status` after `worker_done`. Report unexpected edits. `/arena` candidates and `/interrogate` adversaries write in their own `new-child` worktree.
+2. **Read-only reviewers and judges**: Orca workers are not sandboxed read-only. State `Do not edit, create, or delete repository files.` in `--spec-file` (out-of-repo scratch/evidence outputs are allowed) and verify `git status` after `worker_done` (directly in manual sessions; via read-only worker or receipt for zero-read Bots). Report unexpected edits. `/arena` candidates and `/interrogate` adversaries write in their own `new-child` worktree.
 3. **Multi-worker fan-out**: Call `orca orchestration run-create --environment local --objective '<goal>'` first, launch up to 4 independent workers, and end your turn (never poll or sleep). Queue extras and start the next as one finishes. Inspect output with `orca orchestration worker-read --dispatch '<dispatchId>' --source auto`.
 4. **Worktree cleanup**: Preserve branches by default. Follow the cleanup rules below even if an upstream playbook says otherwise.
-5. **Pre-commit and reply gates**: Before `git commit` or final review, run `deslop` and spawn `comment-sicko` on the diff. Name each leaf `principle-*` skill you read that changed a decision.
+5. **Pre-commit and reply gates**: Before `git commit` or final review, run `deslop` and apply `comment-sicko` on non-trivial diffs or when `routing.swarm` overrides it (skip spawning a zero-finding Orca helper on trivial/small diffs with no override). Name each leaf `principle-*` skill you read that changed a decision.
 
 ## Required steps and cleanup
 
@@ -122,4 +125,4 @@ Windows agents may start in different default shells, such as `codex` in PowerSh
 
 When running `.ps1` scripts or native Windows tool checks from Git Bash, MSYS, or any shell that may inherit MSYS `PATH`, invoke `.ps1` through `pwsh` or `powershell` and prepend `C:\Windows\System32` ahead of MSYS and Git Bash GNU tool directories in `PATH` (verify resolution with `where.exe tar` or `(Get-Command tar.exe).Source` if needed).
 
-Report the executed shell and effective `C:\Windows\System32`-vs-MSYS `PATH` precedence in verification output even on first-pass success. If a check fails only because `PATH` shadowing ran the wrong tool, rerun it with both the proper Windows shell and `C:\Windows\System32` first in `PATH`, and report that shell and `PATH` adjustment instead of reporting a product failure.
+Report the executed shell and effective `C:\Windows\System32`-vs-MSYS `PATH` precedence when `PATH` shadowing occurs or a Windows `.ps1` or native tool gate fails or reruns. If a check fails only because `PATH` shadowing ran the wrong tool, rerun it with both the proper Windows shell and `C:\Windows\System32` first in `PATH`, and report that adjustment instead of a product failure.

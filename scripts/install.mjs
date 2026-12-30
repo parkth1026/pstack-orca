@@ -13,7 +13,12 @@ export const LISTED_SKILLS = ['poteto-mode', 'interrogate', 'poteto-help', 'psta
 export const LEGACY_MARKERS = ['.parkth1026-pstack-orca.json', '.pstack-orca.json']
 const ROLE_NAMES = ['poteto-agent', 'comment-sicko']
 const KNOWN_AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
-const LEGACY_SCAN_ROOTS = ['.agents', '.codex', '.claude', '.gemini/antigravity-cli', '.gemini/config', '.omp/agent', '.zcode']
+const LEGACY_SCAN_ROOTS = [
+  '.agents', '.codex', '.claude', '.gemini/antigravity-cli', '.gemini/config', '.omp/agent', '.zcode',
+  '.continue', '.trae-cn', '.augment', '.codebuddy', '.kiro', '.openclaude',
+]
+const LEGACY_GATEWAY_DIR = 'pstack-orca'
+const LEGACY_GATEWAY_CHECK_RE = /\bnode\s+["']?[^\r\n"']*[\\/]runtime[\\/]check\.mjs["']?/i
 const MAX_DESCRIPTION = 1024
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -152,6 +157,17 @@ function walkTreeFiles(dir) {
   return out
 }
 
+function isLegacyGatewayFile(filePath, home) {
+  if (pathConflict(filePath, home)) return false
+  const st = lstatOrNull(filePath)
+  if (!st?.isFile()) return false
+  const raw = readFileSync(filePath, 'utf8')
+  const match = raw.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  if (!match) return false
+  const [, fm, body] = match
+  return /^name:\s*["']?pstack-orca["']?\s*$/m.test(fm) && LEGACY_GATEWAY_CHECK_RE.test(body)
+}
+
 function detectLegacy(home) {
   const paths = []
   for (const dirName of ['.parkth1026-pstack-orca', '.pstack-orca']) {
@@ -168,9 +184,17 @@ function detectLegacy(home) {
       const skillDir = join(skillsDir, name)
       const st = lstatOrNull(skillDir)
       if (!st || !st.isDirectory() || st.isSymbolicLink()) continue
+      let matchedMarker = false
       for (const marker of LEGACY_MARKERS) {
         const markerPath = join(skillDir, marker)
-        if (lstatOrNull(markerPath)) paths.push(toPosix(markerPath))
+        if (lstatOrNull(markerPath)) {
+          paths.push(toPosix(markerPath))
+          matchedMarker = true
+        }
+      }
+      if (!matchedMarker && name.toLowerCase() === LEGACY_GATEWAY_DIR) {
+        const gatewayPath = join(skillDir, 'SKILL.md')
+        if (isLegacyGatewayFile(gatewayPath, home)) paths.push(toPosix(gatewayPath))
       }
     }
   }
@@ -619,10 +643,13 @@ export function cleanupLegacy({ home: explicitHome, confirm } = {}) {
     const home = resolveHome(explicitHome)
     const legacy = detectLegacy(home)
     const targets = new Set()
+    const gatewayFiles = new Set()
     for (const p of legacy.paths) {
       const abs = resolve(p)
       if (LEGACY_MARKERS.some((m) => abs.endsWith(`${sep}${m}`))) {
         targets.add(dirname(abs))
+      } else if (abs.endsWith(`${sep}SKILL.md`)) {
+        gatewayFiles.add(abs)
       } else {
         targets.add(abs)
       }
@@ -638,6 +665,22 @@ export function cleanupLegacy({ home: explicitHome, confirm } = {}) {
       }
       rmSync(target, { recursive: true, force: true })
       removedPaths.push(toPosix(target))
+    }
+    for (const gatewayFile of gatewayFiles) {
+      const st = lstatOrNull(gatewayFile)
+      if (!st) continue
+      if (st.isSymbolicLink() || pathConflict(gatewayFile, home)) {
+        skipped.push({ path: toPosix(gatewayFile), reason: 'symlink_refused' })
+        continue
+      }
+      unlinkSync(gatewayFile)
+      const dir = dirname(gatewayFile)
+      if (readdirSync(dir).length === 0) {
+        rmdirSync(dir)
+        removedPaths.push(toPosix(dir))
+      } else {
+        removedPaths.push(toPosix(gatewayFile))
+      }
     }
     return { ok: true, removedPaths, skipped }
   } catch (err) {

@@ -247,6 +247,74 @@ test('legacy directories and markers block sync until confirmed cleanup', (t) =>
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
 })
 
+test('detectLegacy and cleanupLegacy remove orphaned legacy pstack-orca/SKILL.md gateways without touching unrelated skills', (t) => {
+  const home = makeTempHome(t)
+  const gatewayBody = [
+    '---',
+    'name: pstack-orca',
+    'description: "In Orca, use the community pstack port when explicitly asked for pstack-orca."',
+    'disable-model-invocation: true',
+    '---',
+    '',
+    'Run node "/Users/test/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" <actual-host> <skill-name> from the task directory.',
+    '',
+  ].join('\n')
+
+  const orphanDir = join(home, '.agents', 'skills', 'pstack-orca')
+  const orphanFile = join(orphanDir, 'SKILL.md')
+  mkdirSync(orphanDir, { recursive: true })
+  writeFileSync(orphanFile, gatewayBody, 'utf8')
+
+  const portableDir = join(home, '.kiro', 'skills', 'pstack-orca')
+  const portableFile = join(portableDir, 'SKILL.md')
+  const portableSibling = join(portableDir, 'notes.md')
+  mkdirSync(portableDir, { recursive: true })
+  writeFileSync(portableFile, gatewayBody, 'utf8')
+  writeFileSync(portableSibling, '# keep my notes\n', 'utf8')
+
+  const customSameNameDir = join(home, '.claude', 'skills', 'pstack-orca')
+  const customSameNameFile = join(customSameNameDir, 'SKILL.md')
+  mkdirSync(customSameNameDir, { recursive: true })
+  writeFileSync(customSameNameFile, '---\nname: pstack-orca\ndescription: custom user notes\n---\n\n# My notes\n', 'utf8')
+
+  const unrelatedDir = join(home, '.agents', 'skills', 'my-audit')
+  const unrelatedFile = join(unrelatedDir, 'SKILL.md')
+  mkdirSync(unrelatedDir, { recursive: true })
+  writeFileSync(unrelatedFile, '---\nname: my-audit\n---\n\nExample: node "/tmp/runtime/check.mjs" codex why\n', 'utf8')
+
+  const extDir = join(home, 'external-gateway')
+  const linkedDir = join(home, '.codex', 'skills', 'pstack-orca')
+  mkdirSync(extDir, { recursive: true })
+  mkdirSync(join(home, '.codex', 'skills'), { recursive: true })
+  writeFileSync(join(extDir, 'SKILL.md'), gatewayBody, 'utf8')
+  symlinkSync(extDir, linkedDir, process.platform === 'win32' ? 'junction' : 'dir')
+
+  const st = statusReport({ home })
+  assert.equal(st.ok, true)
+  assert.equal(st.legacy.detected, true)
+  assert.deepEqual(st.legacy.paths.sort(), [orphanFile, portableFile].map((p) => p.replaceAll('\\', '/')).sort())
+
+  const blocked = syncHosts({ home, hosts: ['codex'] })
+  assert.equal(blocked.ok, false)
+  assert.equal(blocked.code, 'legacy_detected')
+
+  assert.equal(cleanupLegacy({ home, confirm: false }).code, 'confirmation_required')
+  assert.equal(existsSync(orphanFile), true)
+
+  const cleaned = cleanupLegacy({ home, confirm: true })
+  assert.equal(cleaned.ok, true)
+  assert.equal(existsSync(orphanFile), false)
+  assert.equal(existsSync(orphanDir), false)
+  assert.equal(existsSync(portableFile), false)
+  assert.equal(readFileSync(portableSibling, 'utf8'), '# keep my notes\n')
+  assert.equal(readFileSync(customSameNameFile, 'utf8'), '---\nname: pstack-orca\ndescription: custom user notes\n---\n\n# My notes\n')
+  assert.equal(readFileSync(unrelatedFile, 'utf8'), '---\nname: my-audit\n---\n\nExample: node "/tmp/runtime/check.mjs" codex why\n')
+  assert.equal(readFileSync(join(extDir, 'SKILL.md'), 'utf8'), gatewayBody)
+
+  assert.equal(statusReport({ home }).legacy.detected, false)
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+})
+
 test('saveRouting validates sparse and legacy inputs, preserves key order, and rejects mixed or invalid arguments', (t) => {
   const home = makeTempHome(t)
   const configPath = join(home, '.config', 'pstack-orca', 'config.json')
@@ -790,7 +858,7 @@ test('synced orca.md enforces lead-delegation redline and pre-commit gates and m
     assert.match(text, /Mandatory verification, independent review and authorization.*BLOCKED/)
     assert.match(text, /never substitute lead-session edits/i)
     assert.match(text, /Delegate implementation edits[\s\S]*poteto-agent/i)
-    assert.match(text, /Before `git commit` or final review, run `deslop` and spawn `comment-sicko`/i)
+    assert.match(text, /Before `git commit` or final review, run `deslop` and apply `comment-sicko` on non-trivial diffs or when `routing\.swarm` overrides it/i)
   }
 })
 

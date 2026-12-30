@@ -72,6 +72,30 @@ test('the local autopilot is portable, linked and identical to its bundled copy'
   assert.ok([3, 4].includes(shell.split('\n').length))
   assert.match(shell, /pstack-autopilot/)
   assert.doesNotMatch(shell, /workflow-interview|bot-secretary/i)
+  const contract = readText('docs/orca-bot-contract.md')
+  assert.ok(lineCount(contract) <= 30, 'docs/orca-bot-contract.md should stay a thin migration pointer')
+  assert.match(contract, /143a8ed77e98d76363615b4bc451c5f7e27f1f0c\/docs\/orca-bot-contract\.md/)
+})
+
+test('control-ui matches its tree copy and includes the four-field acceptance disclosure', () => {
+  const source = readFileSync(join(ROOT, 'local-skills/control-ui/SKILL.md'))
+  assert.deepEqual(readFileSync(join(ROOT, 'tree/skills/control-ui/SKILL.md')), source)
+  const text = normalize(source.toString('utf8'))
+  for (const field of ['build version', 'runtime environment', 'data source', 'unverified surfaces']) {
+    assert.ok(text.includes(`\`${field}\``), `control-ui missing acceptance field: ${field}`)
+  }
+})
+
+test('autopilot enforces Wave 2 orchestration boundaries without bloat or legacy contradictions', () => {
+  const text = readText('tree/skills/pstack-autopilot/SKILL.md')
+  assert.match(text, /caller's declared decision channel/i)
+  assert.match(text, /outcome: succeeded.*PASS.*FAIL.*INCONCLUSIVE.*Countersign/i)
+  assert.match(text, /Default `helper quota` to `0`/i)
+  assert.match(text, /default to continuing the original author\/worktree for targeted repair/i)
+  assert.match(text, /forbid blind judges from reading author conclusions.*figure-it-out\/SKILL\.md/i)
+  assert.match(text, /must never extend across human approval waits/i)
+  assert.match(text, /Forbid repository file edits while permitting out-of-repo scratch and evidence outputs/i)
+  assert.match(text, /exact code `SHA` and environment fingerprint match/i)
 })
 
 test('autopilot selects one judge and requires the same gates for both passing verdicts', () => {
@@ -93,6 +117,10 @@ test('adapter/orca.md matches tree copy byte-for-byte, blocks missing prerequisi
   assert.match(text, /selected `code` author, implement directly/)
   assert.match(text, /Unavailable model\/CLI fallback:[\s\S]*For single roles \(`code`, `judgment`, `swarm`\)/)
   assert.match(text, /List roles do not use this default fallback[\s\S]*`judge` follows Arena Phase C \(never falling back to a same-vendor default\)/)
+  assert.match(text, /`<skillsDir>` maps by target `--agent`:.*~\/\.claude\/skills.*~\/\.agents\/skills/)
+  assert.match(text, /never mix `--item` with `--on` and never pass `--worktree current`/)
+  assert.match(text, /zero-read project Bots/i)
+  assert.doesNotMatch(text, /even on first-pass success/i)
 })
 
 test('orca-plugin.json version matches docs and UI fixtures without stale drift', () => {
