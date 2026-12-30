@@ -24,6 +24,15 @@ const skills = [...files.keys()].filter(path => /^skills\/[^/]+\/SKILL\.md$/.tes
 const principles = skills.filter(path => path.startsWith('skills/principle-')).length
 const regular = skills.length - principles
 
+for (const [name, text] of [
+  ['cover alt text', JSON.parse(readFileSync('orca-plugin.json', 'utf8')).cover.alt],
+  ['cover artwork', readFileSync('scripts/store-art.html', 'utf8').match(/<section id="cover">.*?<\/section>/s)?.[0]],
+]) {
+  test('skill counts match the bundle in ' + name, () => {
+    assert.deepEqual([...text.matchAll(/(\d+) skills\b/g)].map(match => Number(match[1])), [skills.length])
+  })
+}
+
 for (const [path, totals, groups] of [
   ['README.md', 1, 1],
   ['README.zh-CN.md', 1, 1],
@@ -98,6 +107,26 @@ test('buildTree blocks unreviewed upstream changes before writing output', async
       assert.equal(existsSync(outDir), false)
     })
   }
+})
+
+const brokenAdapter = readFileSync('adapter/orca.md', 'utf8').replace('../control-ui/SKILL.md', '../gone/SKILL.md')
+const danglingAdapterLink = 'Dangling relative link in tree/skills/poteto-mode/orca.md: ../gone/SKILL.md -> skills/gone/SKILL.md'
+
+test('validate rejects a dangling adapter link', () => {
+  const problems = validate(change('skills/poteto-mode/orca.md', () => brokenAdapter))
+  assert.deepEqual(problems, [danglingAdapterLink])
+})
+
+test('buildTree rejects a dangling adapter link before writing output', t => {
+  const { base, source, inputHashes } = createFixture()
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const adapterPath = join(base, 'orca.md')
+  const outDir = join(base, 'tree')
+  writeFileSync(adapterPath, brokenAdapter)
+  const result = buildTree({ source, outDir, inputHashes, adapterPath })
+  assert.equal(result.code, 'validation_failed')
+  assert.deepEqual(result.problems, [danglingAdapterLink])
+  assert.equal(existsSync(outDir), false)
 })
 
 test('guide links keep their titles when the build rewrites their destinations', t => {
