@@ -54,7 +54,9 @@ Activation checks installed hosts for new bundled paths even at the same version
 
 ## Quick Start catalog
 
-Quick Start lists 14 task examples first, then 38 skills and all 24 `principle-*` commands. Category filters show live counts. Search covers both languages and the `keywords` aliases on each entry. It ranks an exact command or alias first, then alias, title, description and group matches. Abbreviations of one or two letters match whole words first. The default is `/` unless Codex is the only installed host. In that case it is `$`. The prefix also applies to commands inside examples.
+Quick Start has three tabs with 14 task examples, 38 skills and all 24 `principle-*` commands. Each example shows its limit beside the title, and only the one that merges is highlighted. A search covers all three tabs, both languages and the `keywords` aliases on each entry. The tabs then show live counts and filter the results. An exact command or alias ranks first, then alias, title with limit, description and group matches. Abbreviations of one or two letters match whole words first. The default is `/` unless Codex is the only installed host. In that case it is `$`. The prefix also applies to commands inside examples.
+
+Blanks are edited inside the command and are kept separately for each example and language until the panel closes. An empty blank keeps its `<placeholder>`. Line breaks become spaces. A command over 1024 characters is not copied.
 
 The build compares names in the merged `tree/skills/*/SKILL.md` output with [the sidebar catalog](../ui/catalog.mjs) and the Visual Guide. The guide includes 38 skills (including `/deslop`), 22 playbooks and 24 principles. Examples and playbooks do not count as skills. Run `node scripts/build-tree.mjs <upstream> --check` to verify both outputs.
 
@@ -62,7 +64,7 @@ The build compares names in the merged `tree/skills/*/SKILL.md` output with [the
 
 The only panel, **pstack setup**, uses seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`). The manifest declares `capabilities: []`. The trusted worker still runs as the current user.
 
-- Quick Start uses `open-guide` with `{ action: 'copy-command', command }` to copy a command through the system clipboard utility. Success returns `copied: true`. On failure, the row opens its full command so you can select and copy it manually.
+- Quick Start uses `open-guide` with `{ action: 'copy-command', command }` to copy a command through the system clipboard utility. Success returns `copied: true`. On failure, the panel shows the full command already selected, so Ctrl/⌘+C copies it.
 - With `{ section, lang }`, `open-guide` opens or reuses a tab. The default section is `autonomy`. A reused tab returns `reused: true` and reports `navigated: false` if it could only focus the tab.
 - The loopback server binds to a random port on `127.0.0.1`, checks the exact Host header and serves only `GET` and `HEAD` on `/` and `/index.html` with `Cache-Control: no-store`. The same `guide/index.html` works offline. Use `#autonomy?lang=zh`, `#autonomy?lang=en` or `#prompts` to navigate. The 11 bilingual chapters and 25 fill-and-copy templates need no API requests.
 

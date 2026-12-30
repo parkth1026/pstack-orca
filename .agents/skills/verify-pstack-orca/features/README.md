@@ -45,4 +45,4 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Sync and remove pstack skills](./sync-remove.md) covers `install.mjs status|sync|remove`, shared `~/.agents/skills/` refcount, and unmanaged/modified/symlink protection.
 - [Configure sparse 5-role routing and cross-vendor judge](./routing.md) covers `install.mjs save-routing`, sparse 5-role `scripts/routing.mjs` validation, and model-aware ordered cross-vendor judge resolution.
 - [Detect and clean up legacy v0.x installs](./legacy-cleanup.md) covers dual legacy directories and markers blocking sync, and `cleanup-legacy --confirm`.
-- [Validate Orca plugin manifest, worker, and UI panel](./plugin-ui.md) covers `orca plugin validate|check|test|release-entry` and `test/plugin-worker.test.mjs`.
+- [Validate Orca plugin manifest, worker, and UI panel](./plugin-ui.md) covers `orca plugin validate|check|test|release-entry`, `test/plugin-worker.test.mjs` and the panel and guide browser checks.

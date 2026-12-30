@@ -11,12 +11,15 @@ node scripts/verify.mjs --json
 node scripts/verify-store-readiness.mjs --strict-orca --json
 ```
 
-Run the strict store check on a clean commit. It checks the tracked files, store images, docs, Node tests and all five Orca commands. Without `--strict-orca`, an absent CLI is reported as skipped. See the [release checklist](docs/release-checklist.md).
+Run the strict store check on a clean commit. It checks the tracked files, store images, docs, Node tests and all five Orca commands. Without `--strict-orca`, an absent CLI is reported as skipped. `verify.mjs` also runs the panel in Chrome and reports `panel-browser` as skipped when `playwright-core` is missing. See the [release checklist](docs/release-checklist.md).
 
 Run individual checks directly to diagnose failures.
 
 ```sh
 node --test test/*.test.mjs
+node scripts/build-panel.mjs --check
+node .agents/skills/verify-pstack-orca/scripts/panel-browser.mjs
+node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
 orca plugin validate . --json
 orca plugin inspect . --json
 orca plugin check . --json
@@ -33,15 +36,26 @@ bun run typecheck
 bun test watch-pr
 ```
 
+## Change the setup panel
+
+`ui/panel.html` is generated. Edit `ui/template.html` or the `ui/*.mjs` modules, then rebuild it and run the browser checks. They need Chrome and a global `playwright-core` or `@playwright/cli` installation, but no Orca window. You can also set `PLAYWRIGHT_CORE` to the absolute path of the package directory.
+
+```sh
+node scripts/build-panel.mjs
+node .agents/skills/verify-pstack-orca/scripts/panel-browser.mjs
+```
+
+Set `PANEL_CHECK` to part of a check name to run only the matching checks, and pass `--out <dir>` to keep screenshots. The checks load the page under Orca's content security policies with a fake worker. `orca plugin check` and `orca plugin test` do not render an HTML panel. Check a live Orca window by hand before a release.
+
 ## Regenerate the store images
 
-Use Chrome, a global `playwright-core` or `@playwright/cli` installation, and Orca Desktop with `plugin shot --scenario` support. You can also set `PLAYWRIGHT_CORE` to the absolute path of the package directory. Maximize Orca, then minimize it before running the command in a separate terminal.
+The images need the same Chrome and `playwright-core` setup as the browser checks. No Orca window is needed.
 
 ```sh
 node scripts/render-store-assets.mjs ../store-assets-preview.html
 ```
 
-The script renders [the artwork](scripts/store-art.html), captures the real setup panel with the [fresh and normal scenarios](ui/panel.check.ts), and opens [the guide](guide/index.html) in Chrome. It writes the PNGs to `images/` and embeds them in the optional preview file. Check the panel crops and guide text before committing. Fonts, display scaling, and Orca and Chrome versions can affect rendering.
+The script renders [the artwork](scripts/store-art.html), captures `ui/panel.html` through the [test fixture](test/panel-fixture.mjs), and opens [the guide](guide/index.html) in Chrome. It writes the PNGs to `images/` and embeds them in the optional preview file. Check the panel crops and guide text before committing. Commit only the images whose content changed. Fonts and the Chrome version can affect rendering.
 
 ## Rebuild the upstream tree
 

@@ -13,7 +13,7 @@
 ## How to get to it (user POV)
 
 - Run `node scripts/install.mjs <status|sync|remove> [--hosts claude,codex,antigravity] [--home <dir>] [--json]` in a terminal.
-- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`) to click **Install / Update / Remove** per host, or run `pstack: Show installed status` (`parkth1026-pstack.status`).
+- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, **Setup** view) to click **Install / Update / Remove** per host, or run `pstack: Show installed status` (`parkth1026-pstack.status`).
 
 ## Driving it with CLI
 

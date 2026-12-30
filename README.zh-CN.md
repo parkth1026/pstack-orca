@@ -23,11 +23,11 @@ orca plugin install parkth1026/pstack-orca
 
 1. **安装** 会检测本机 CLI（命令行工具）。选择 Codex、Antigravity 或 Claude Code 同步技能。
 2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色选择主备 Agent。设置优先保存在 `$XDG_CONFIG_HOME/pstack-orca/config.json`，未设置该变量时使用 `~/.config/pstack-orca/config.json`。
-3. **速查（Quick Start）** 平铺列出 14 条场景示例、38 个普通技能和 24 条可手动调用的工程原则。可按分类筛选，也可直接搜口语，例如“修bug”“慢”“换会话”。Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再一键复制命令。只剩一条结果时，按回车即可复制。
+3. **速查（Quick Start）** 列出 14 条带边界说明的场景示例、38 个普通技能和 24 条可手动调用的工程原则。可切换分类，也可直接搜口语，例如“修bug”“慢”“换会话”。直接在命令里填空，Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再点 **复制** 或按回车。写入剪贴板失败时，面板会选中整条命令，按 Ctrl/⌘+C 即可复制。
 
 手动运行 `/pstack-autopilot`（Codex 用 `$pstack-autopilot`），或让项目 Bot 使用[四行模板](docs/orca-bot-contract.md)。两者共用上述角色设置，默认由另一模型厂商独立盲审代码改动，完成验证后停在本地分支。
 
-点击 **指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 25 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
+点击 **完整指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 25 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
 
 也可以在仓库目录运行安装 CLI：
 
@@ -66,7 +66,7 @@ node scripts/install.mjs remove --hosts codex
 
 ## 卸载
 
-1. 在 **pstack setup** 中点击 **管理** 展开 **1. 安装**，对每个已安装的宿主分别点击 **移除**。
+1. 在 **pstack setup** 中打开 **设置**，在 **安装** 下对每个已安装的宿主分别点击 **移除**。
 2. 核对共享技能、用户修改的文件、可选的 Bun 依赖和 `config.json`。Codex 与 Antigravity 共用的技能会保留到最后一个宿主移除。保留需要的设置和修改。
 3. 执行 `orca plugin uninstall parkth1026.parkth1026-pstack-orca` 卸载 Orca 插件。外部目录仍可能保留文件。
 
