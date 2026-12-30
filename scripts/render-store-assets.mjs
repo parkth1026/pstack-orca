@@ -1,24 +1,17 @@
 import assert from 'node:assert/strict'
-import { execFileSync, execSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { fakeHost, openPanel } from '../test/panel-fixture.mjs'
+import { launchChrome } from './browser.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const manifest = JSON.parse(readFileSync(join(root, 'orca-plugin.json'), 'utf8'))
 const preview = process.argv[2]
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || globalPlaywright())
 const viewport = { width: 1600, height: 1000 }
 const dataUrl = png => `data:image/png;base64,${png.toString('base64')}`
 const images = []
-
-function globalPlaywright() {
-  const modules = execSync('npm root -g', { encoding: 'utf8' }).trim()
-  const core = join(modules, 'playwright-core')
-  return existsSync(core) ? core : join(modules, '@playwright', 'cli', 'node_modules', 'playwright-core')
-}
+const PANEL_WIDTH = 420
 
 function collect(entry, png, limitKB) {
   assert.match(entry.path, /^images\/[a-z-]+\.png$/)
@@ -30,44 +23,40 @@ function collect(entry, png, limitKB) {
   images.push({ ...entry, png, size: `${width} × ${height} · ${bytes} bytes` })
 }
 
-function capturePanel(theme, dir) {
-  const scenario = theme === 'light' ? 'fresh' : 'normal'
-  const out = join(dir, `${theme}.png`)
-  let previous
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const json = execFileSync(process.env.ORCA_CLI_COMMAND || 'orca', [
-      'plugin', 'shot', '.', '--panel', 'pstack-setup', '--scenario', scenario,
-      '--theme', theme, '--width', '640', '--out', out, '--json',
-    ], { cwd: root, encoding: 'utf8' })
-    const { result } = JSON.parse(json)
-    assert(result.settled && result.themeApplied && result.theme === theme && !result.errors.length, json)
-    const png = readFileSync(out)
-    if (previous?.equals(png)) return dataUrl(png)
-    previous = png
+async function capturePanel(browser, theme, { width, height, scale }) {
+  const light = theme === 'light'
+  const host = fakeHost(light ? {} : {
+    routing: {
+      code: [{ agent: 'claude', model: 'opus', effort: 'high' }, { agent: 'codex', model: 'gpt-5.4', effort: 'high' }],
+      reviewers: [{ agent: 'claude', model: 'fable', effort: 'high' }, { agent: 'antigravity', model: 'gemini-4-neon', effort: 'high' }],
+    },
+  })
+  const { ui, page, problems, close } = await openPanel(browser, { host, theme, width, height, scale })
+  if (light) await ui.getByRole('option', { name: 'Fix a bug' }).waitFor()
+  else {
+    await ui.getByRole('tab', { name: 'Setup' }).click()
+    await ui.getByText('Primary: Claude · Opus · high').waitFor()
+    await ui.getByRole('heading', { name: 'Single roles' }).evaluate((el) => el.scrollIntoView())
+    await ui.locator('#setup').evaluate((el) => { el.scrollTop -= 60 })
   }
-  throw new Error(`Orca returned different frames for ${scenario}. Minimize Orca and retry.`)
+  await page.mouse.move(0, 0)
+  const png = await page.screenshot()
+  assert.deepEqual(problems, [])
+  await close()
+  return dataUrl(png)
 }
 
-async function panelImage(page, theme, dir) {
-  const frame = page.locator(`#${theme}`)
-  await frame.locator('img').evaluate(async (img, src) => {
-    img.src = src
-    await img.decode()
-    if (img.naturalHeight < img.height || img.naturalWidth !== 640) throw new Error('Check Orca window size')
-    const canvas = document.createElement('canvas')
-    canvas.width = img.width
-    canvas.height = img.height
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(img, 0, 0)
-    const background = ctx.getImageData(0, 0, 1, 1).data[0]
-    const dark = img.closest('section').id === 'dark'
-    if (dark ? background > 60 : background < 230) throw new Error('Unexpected panel theme')
-    const edge = ctx.getImageData(0, img.height - 3, img.width, 3).data
-    if (edge.some((v, i) => i % 4 === 0 && Math.abs(v - background) > 12)) {
-      throw new Error('Panel content reaches the capture edge. Check the crop in store-art.html.')
-    }
-  }, capturePanel(theme, dir))
-  return frame.screenshot()
+async function panelImage(browser, page, theme) {
+  const section = page.locator(`#${theme}`)
+  const img = section.locator('img')
+  const [width, height] = await img.evaluate((el) => [el.width, el.height])
+  const scale = width / PANEL_WIDTH
+  await img.evaluate(async (el, src) => {
+    el.src = src
+    await el.decode()
+    if (el.naturalWidth !== el.width || el.naturalHeight !== el.height) throw new Error('The panel capture does not match its frame in store-art.html')
+  }, await capturePanel(browser, theme, { width: PANEL_WIDTH, height: height / scale, scale }))
+  return section.screenshot()
 }
 
 async function guideImage(browser, theme) {
@@ -135,11 +124,7 @@ dialog.onclick = () => dialog.close()
 </script></html>`
 }
 
-const browser = await chromium.launch({
-  channel: process.env.GUIDE_BROWSER_CHANNEL || 'chrome',
-  args: ['--disable-gpu', '--force-color-profile=srgb'],
-})
-const dir = mkdtempSync(join(tmpdir(), 'pstack-store-'))
+const browser = await launchChrome({ args: ['--disable-gpu', '--force-color-profile=srgb'] })
 try {
   const page = await browser.newPage({ viewport })
   await page.goto(new URL('store-art.html', import.meta.url).href)
@@ -147,7 +132,7 @@ try {
   collect(manifest.cover, await page.locator('#cover').screenshot(), 1024)
   for (const shot of manifest.screenshots) {
     const png = shot.path.startsWith('images/setup-')
-      ? await panelImage(page, shot.theme, dir)
+      ? await panelImage(browser, page, shot.theme)
       : await guideImage(browser, shot.theme)
     collect(shot, png, 1536)
   }
@@ -159,6 +144,5 @@ try {
   }
   if (preview) writeFileSync(preview, gallery(images))
 } finally {
-  rmSync(dir, { recursive: true, force: true })
   await browser.close()
 }

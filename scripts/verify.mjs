@@ -12,6 +12,7 @@ import { openConfigFile } from './config-store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const INSTALL_CLI = join(ROOT, 'scripts', 'install.mjs')
+const PANEL_CHECKS = join(ROOT, '.agents', 'skills', 'verify-pstack-orca', 'scripts', 'panel-browser.mjs')
 const PLUGIN_VERSION = JSON.parse(readFileSync(join(ROOT, 'orca-plugin.json'), 'utf8')).version
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/
 const UNSAFE_CMD_RE = /["%!&|<>^\r\n]/
@@ -144,6 +145,15 @@ function stepOrcaPlugin(skip) {
   return step('orca-plugin', 'pass', 0, `${ORCA_CHECKS.join(', ')} ok`)
 }
 
+function stepPanelBrowser() {
+  const res = run(process.execPath, [PANEL_CHECKS])
+  if (res.status === 2) return step('panel-browser', 'skipped', null, 'playwright-core not found')
+  const summary = res.stdout?.match(/^\d+\/\d+ passed in .*$/m)?.[0]
+  if (res.status === 0) return step('panel-browser', 'pass', 0, summary)
+  const failed = [...(res.stdout ?? '').matchAll(/^FAIL (.*)$/gm)].map(([, name]) => name)
+  return step('panel-browser', 'fail', res.status ?? 1, failed.length ? `${summary}: ${failed.join('; ')}` : (res.stderr || 'no result').trim().split('\n')[0])
+}
+
 function stepIsolatedE2e(skip) {
   if (skip) return step('isolated-cli-e2e', 'skipped', null, 'skipped via --skip-e2e')
   const [home, legacyHome] = [mkdtempSync(join(tmpdir(), 'pstack-verify-')), mkdtempSync(join(tmpdir(), 'pstack-legacy-'))]
@@ -229,6 +239,7 @@ function main(argv) {
     stepBuildTreeCheck(opts.upstream),
     step('changelog-policy', changelogRes.ok ? 'pass' : 'fail', changelogRes.ok ? 0 : 1, changelogRes.message),
     stepOrcaPlugin(opts.skipOrca),
+    stepPanelBrowser(),
     stepIsolatedE2e(opts.skipE2e),
   ]
   const userConfigUnchanged = beforeHash === fileHash(userConfigPath)

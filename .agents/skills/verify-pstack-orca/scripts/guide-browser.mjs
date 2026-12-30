@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict'
-import { execSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+const { launchChrome, runChecks } = await import(pathToFileURL(join(ROOT, 'scripts', 'browser.mjs')))
 const { startGuideServer } = await import(pathToFileURL(join(ROOT, 'scripts', 'guide-server.mjs')))
 const { BUILTIN_PROMPTS } = await import(pathToFileURL(join(ROOT, 'scripts', 'prompts.mjs')))
 const FILE_URL = pathToFileURL(join(ROOT, 'guide', 'index.html')).href
@@ -17,20 +16,7 @@ const outIndex = process.argv.indexOf('--out')
 const outDir = outIndex === -1 ? null : resolve(process.argv[outIndex + 1])
 if (outDir) mkdirSync(outDir, { recursive: true })
 
-function loadPlaywright() {
-  const globalRoot = execSync('npm root -g', { encoding: 'utf8' }).trim()
-  const candidates = [process.env.PLAYWRIGHT_CORE, join(globalRoot, 'playwright-core'), join(globalRoot, '@playwright', 'cli', 'node_modules', 'playwright-core')].filter(Boolean)
-  for (const dir of candidates) {
-    try {
-      return createRequire(join(dir, 'package.json'))(dir)
-    } catch {}
-  }
-  console.error('playwright-core not found. Set PLAYWRIGHT_CORE to its package folder. Browser checks were NOT run.')
-  process.exit(2)
-}
-
-const { chromium } = loadPlaywright()
-const browser = await chromium.launch({ channel: process.env.GUIDE_BROWSER_CHANNEL || 'chrome' })
+const browser = await launchChrome()
 
 const fakeClipboard = (works) => {
   window.copied = []
@@ -550,27 +536,7 @@ const checks = {
   },
 }
 
-const started = Date.now()
-const only = process.env.GUIDE_CHECK
-let failed = 0
-const queue = Object.entries(checks).filter(([name]) => !only || name.includes(only))
-const total = queue.length
-await Promise.all(Array.from({ length: 4 }, async () => {
-  while (queue.length > 0) {
-    const [name, check] = queue.shift()
-    const cleanups = []
-    try {
-      await check({ after: (fn) => cleanups.push(fn) })
-      console.log(`PASS ${name}`)
-    } catch (err) {
-      failed += 1
-      console.log(`FAIL ${name}\n${err.stack}`)
-    } finally {
-      for (const cleanup of cleanups) cleanup()
-    }
-  }
-}))
-console.log(`${total - failed}/${total} passed in Chromium ${browser.version()}, ${((Date.now() - started) / 1000).toFixed(1)}s`)
+const failed = await runChecks(browser, checks, process.env.GUIDE_CHECK)
 await browser.close()
 assert.deepEqual(unexpectedRequests, [])
 process.exit(failed ? 1 : 0)
