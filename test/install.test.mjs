@@ -494,6 +494,81 @@ test('a blocked ancestor allows other updates, settles, and recovers when cleare
   assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
 })
 
+for (const [ancestor, affected, unaffected] of [
+  ['.codex', '.codex/agents/poteto-agent.toml', '.agents/skills/teach/SKILL.md'],
+  ['.agents', '.agents/skills/teach/SKILL.md', '.codex/agents/poteto-agent.toml'],
+  ['.gemini', '.gemini/config/agents/poteto-agent.md', '.codex/agents/poteto-agent.toml'],
+  ['.gemini/config', '.gemini/config/agents/poteto-agent.md', '.agents/skills/teach/SKILL.md'],
+]) {
+  test(`activation settles and recovers from a file at ${ancestor}`, (t) => {
+    const home = makeTempHome(t)
+    const path = join(home, '.config', 'pstack-orca', 'config.json')
+    mkdirSync(dirname(path), { recursive: true })
+    const installed = { codex: { files: {} }, antigravity: { files: {} } }
+    writeFileSync(path, JSON.stringify({ version: 1, pluginVersion: 'old', installed }))
+    const blocker = join(home, ancestor)
+    mkdirSync(dirname(blocker), { recursive: true })
+    writeFileSync(blocker, 'mine')
+
+    const first = autoResyncIfNeeded({ home })
+    const second = autoResyncIfNeeded({ home })
+    assert.deepEqual([first.code ?? first.ok, second.code ?? second.reason], [true, 'up_to_date'])
+    const dest = join(home, affected).replaceAll('\\', '/')
+    assert.ok(first.skipped.some((s) => s.path === dest && s.reason === 'existing_unmanaged_file'))
+    assert.equal(readFileSync(blocker, 'utf8'), 'mine')
+    assert.equal(existsSync(join(home, unaffected)), true)
+    assert.equal(JSON.parse(readFileSync(path, 'utf8')).pluginVersion, PLUGIN_VERSION)
+
+    rmSync(blocker)
+    assert.deepEqual(autoResyncIfNeeded({ home }).skipped, [])
+    assert.equal(existsSync(dest), true)
+    assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+  })
+}
+
+test('a link above the host directory blocks removal and sync outside home', (t) => {
+  const { home } = installedFixture(t)
+  const outside = makeTempHome(t)
+  const root = join(home, '.codex')
+  const role = join('agents', 'poteto-agent.toml')
+  mkdirSync(join(outside, 'agents'))
+  writeFileSync(join(outside, role), readFileSync(join(root, role)))
+  rmSync(root, { recursive: true })
+  symlinkSync(outside, root, process.platform === 'win32' ? 'junction' : 'dir')
+  const hosts = ['codex']
+  assert.equal(removeHosts({ home, hosts }).ok, true)
+  assert.equal(existsSync(join(outside, role)), true)
+  const result = syncHosts({ home, hosts })
+  assert.deepEqual(result.skipped.map((s) => s.reason), ['symlink_refused', 'symlink_refused'])
+  assert.deepEqual(walkFiles(outside), [join(outside, role)])
+})
+
+test('remove deletes managed files with differently cased home', (t) => {
+  const { home, config, read } = installedFixture(t)
+  const alias = home.replace('pstack-install-test-', 'PSTACK-INSTALL-TEST-')
+  if (!existsSync(alias)) return t.skip('case-sensitive filesystem')
+  const files = Object.keys(config.installed.codex.files)
+  const result = removeHosts({ home: alias, hosts: ['codex'] })
+  assert.equal(result.deletedFiles, files.length)
+  assert.deepEqual(result.keptModified, [])
+  assert.deepEqual(files.filter((path) => existsSync(path)), [])
+  assert.deepEqual(read().installed, {})
+})
+
+test('sync deletes retired files with differently cased home', (t) => {
+  const { home, config, save, read, skill } = installedFixture(t)
+  const alias = home.replace('pstack-install-test-', 'PSTACK-INSTALL-TEST-')
+  if (!existsSync(alias)) return t.skip('case-sensitive filesystem')
+  const retired = skill('retired')
+  mkdirSync(dirname(retired))
+  writeFileSync(retired, 'old')
+  config.installed.codex.files[retired] = hash('old')
+  save()
+  assert.deepEqual(syncHosts({ home: alias, hosts: ['codex'] }).skipped, [])
+  assert.equal(existsSync(retired), false)
+  assert.equal(read().installed.codex.files[retired], undefined)
+})
+
 test('equivalent manifest paths neither retrigger activation nor lose modified ownership', (t) => {
   const { home, config, read, save, skill } = installedFixture(t)
   const path = skill('teach')
