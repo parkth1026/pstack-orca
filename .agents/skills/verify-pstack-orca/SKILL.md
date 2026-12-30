@@ -11,7 +11,7 @@ Verify the CLI in `scripts/install.mjs` and the only sidebar panel, **pstack set
 
 No build step and no dependency install. Requirements: Node.js >= 22 (`node --version`), the repository root as the working directory, and `orca` on `PATH` for plugin/catalog checks.
 
-The CLI needs no resident server. The browser checks compare the standalone static file with the identical page on read-only loopback, including all 11 bilingual chapters and 23 copy templates. Launch means creating an isolated scratch home, syncing the current checkout into it, and running each short-lived CLI command with `--home "$HOME_DIR"`.
+The CLI needs no resident server. The browser checks compare the standalone static file with the identical page on read-only loopback, including all 11 bilingual chapters and 25 copy templates. Launch means creating an isolated scratch home, syncing the current checkout into it, and running each short-lived CLI command with `--home "$HOME_DIR"`.
 
 1. Create the scratch home:
 

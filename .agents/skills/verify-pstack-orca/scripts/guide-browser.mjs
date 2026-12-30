@@ -163,7 +163,7 @@ const checks = {
     await page.context().close()
   },
 
-  'static prompts: all 23 fill, copy, and switch language': async (t) => {
+  'static prompts: all 25 fill, copy, and switch language': async (t) => {
     const server = await serve(t)
     for (const url of [FILE_URL, server.url]) {
       const page = await open(`${url}#prompts?lang=zh`)
@@ -212,7 +212,7 @@ const checks = {
     const corrupted = () => { for (const key of ['gates', 'lang', 'theme']) localStorage.setItem(`pstack.guide.${key}`, '{broken') }
     for (const init of [blocked, corrupted]) {
       const page = await open(FILE_URL, { init })
-      assert.equal(await page.locator('.prompt-card').count(), 23)
+      assert.equal(await page.locator('.prompt-card').count(), 25)
       await page.locator('[data-gate]').first().check()
       assert.equal(await page.textContent('#gateStatus'), '1 / 4')
       assert.deepEqual(page.errors, [])

@@ -662,8 +662,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   },
   {
    "name": "/pstack-autopilot",
-   "when": "Run a task in chat or through a project Bot and stop at a verified local branch after cross-vendor blind review.",
-   "zh": "让会话或项目 Bot 自动完成修改和跨厂商盲审，交付本地分支。"
+   "when": "Run one task in chat or through a project Bot. Stop at a frozen local branch after verification and cross-vendor blind review.",
+   "zh": "单任务自动执行，在会话或项目 Bot 中完成验证和跨厂商盲审，停在冻结的本地分支。"
   }
  ],
  "principles": [
@@ -1075,6 +1075,36 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
     "when": "Lock down races, retries, state machines, or parsers that ordinary unit tests miss.",
     "example": "/create-formal-verification-skill job lease and retry logic. a job must never run twice at once.",
     "template": "/create-formal-verification-skill \u003cmodule>. \u003cinvariant that must never break>."
+   }
+  },
+  {
+   "id": "pstack-autopilot",
+   "category": "hands-off",
+   "skill": "/pstack-autopilot",
+   "zh": {
+    "title": "单任务自动执行，停在本地分支",
+    "when": "在 Orca 中委派一项改动，验收后自行决定是否合并。Codex 中用 $pstack-autopilot 开头。",
+    "template": "/pstack-autopilot 从 \u003c基线分支> 开始完成 \u003c目标>。范围限于 \u003c范围>。运行 \u003c验证命令>，确认 \u003c预期结果>。通过跨厂商盲审后交付本地分支和冻结提交，不推送、不合并。"
+   },
+   "en": {
+    "title": "Verify one change and stop at a local branch",
+    "when": "Delegate one task in Orca and decide later whether to merge. In Codex, start with $pstack-autopilot.",
+    "template": "/pstack-autopilot Start from \u003cbase branch> and complete \u003cgoal>. Limit changes to \u003cscope>. Run \u003cchecks> and confirm \u003cexpected result>. After cross-vendor blind review, report the local branch and frozen commit. Do not push or merge."
+   }
+  },
+  {
+   "id": "project-bot-soul",
+   "category": "hands-off",
+   "skill": "SOUL.md",
+   "zh": {
+    "title": "项目 Bot 的四行 SOUL.md",
+    "when": "安装技能后填入项目名、仓库和分支，将四行复制到项目 Bot 的 SOUL.md。角色沿用 pstack setup 设置。",
+    "template": "# \u003c项目名>\n主仓为 \u003crepo>，日常合入分支为 \u003cbranch>。\n禁止直接读取或修改代码仓。未经明确授权不得推送、合并、开 PR/MR 或发布。\n工程任务默认执行随包技能 `pstack-autopilot`。"
+   },
+   "en": {
+    "title": "Four-line SOUL.md for a project Bot",
+    "when": "After installing the skills, fill in the project details and copy these four lines into the Bot’s SOUL.md. Roles follow pstack setup.",
+    "template": "# \u003cproject>\nUse \u003crepo> as the primary repository and \u003cbranch> as the integration branch.\nNever read or edit the repository directly. Require explicit approval to push, merge, open a PR/MR or publish.\nDefault to the bundled `pstack-autopilot` skill for engineering tasks."
    }
   },
   {

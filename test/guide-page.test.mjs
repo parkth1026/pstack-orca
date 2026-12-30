@@ -44,7 +44,7 @@ test('both entries preview literal placeholder values, retain them across filter
     assert.deepEqual(page.clipboard, [expected])
     await page.type(blank(), '  ')
     assert.equal(first().querySelector('.code-snippet').textContent, BUILTIN_PROMPTS[0].en.template)
-    assert.deepEqual(actions(page.byId('promptGrid')), Array(23).fill('copy'))
+    assert.deepEqual(actions(page.byId('promptGrid')), Array(25).fill('copy'))
     assert.equal(page.byId('promptTabs-custom'), null)
     assert.equal(page.requests, 0)
   }
@@ -170,7 +170,7 @@ test('blocked or corrupted storage falls back to defaults, and choices still wor
   ]
   for (const options of cases) {
     const page = await openGuidePage(options)
-    assert.equal(page.byId('promptGrid').querySelectorAll('.prompt-card').length, 23)
+    assert.equal(page.byId('promptGrid').querySelectorAll('.prompt-card').length, 25)
     assert.equal(page.document.documentElement.attrs['data-theme'], 'auto')
     assert.equal(page.byId('gateStatus').textContent, '0 / 4')
     await page.check(page.byId('gateList').querySelector('[data-gate]'), true)

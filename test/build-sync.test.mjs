@@ -397,7 +397,7 @@ test('the guide builds to one file, twice the same, and keeps its template and n
   assert.deepEqual(data.chapters.map((c) => c.number), ['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10'])
   assert.deepEqual(data.chapters.flatMap((c) => c.diagrams), ['router', 'arena', 'overnight'])
   assert.deepEqual(data.chapters.map((c) => c.markdownZh), data.chapters.map((c) => translations[c.file]))
-  assert.equal(data.builtinPrompts.length, 23)
+  assert.equal(data.builtinPrompts.length, 25)
 })
 
 test('a custom tree output leaves the guide alone unless a guide output is named', (t) => {
@@ -643,8 +643,13 @@ test('the build and sync commands regenerate the guide, and --check names a stal
   writeFileSync(script, source)
 
   const sync = () => runNode(join(repo, 'scripts', 'sync-upstream.mjs'), ['--source', fixture.source, '--no-fetch', '--skip-tests', '--json'])
+  const nested = join('pstack-autopilot', 'references', 'details.md')
+  const sourceNote = join(repo, 'local-skills', nested)
+  mkdirSync(dirname(sourceNote), { recursive: true })
+  writeFileSync(sourceNote, 'one\r\ntwo\r\n')
   const synced = sync()
   assert.equal(synced.status, 0, synced.stdout)
+  assert.equal(readFileSync(join(repo, 'tree', 'skills', nested), 'utf8'), 'one\ntwo\n')
   const index = join(repo, 'guide', 'index.html')
   const local = join('pstack-autopilot', 'SKILL.md')
   assert.equal(existsSync(join(fixture.source, 'pstack', 'skills', local)), false)

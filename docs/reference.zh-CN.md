@@ -64,7 +64,7 @@
 
 - 速查（Quick Start）以 `{ action: 'copy-command', command }` 调用 `open-guide`，通过系统剪贴板工具复制命令。成功返回 `copied: true`，失败时会展开该条的完整命令，供选中后手动复制。
 - 以 `{ section, lang }` 调用 `open-guide` 可打开或复用标签页，默认区块为 `autonomy`。复用时返回 `reused: true`，若只能聚焦、未能定位到目标区块，则返回 `navigated: false`。
-- 只读服务在 `127.0.0.1` 随机端口监听，精确匹配 Host 请求头，只接受 `/` 和 `/index.html` 的 `GET` 与 `HEAD`，返回 `Cache-Control: no-store`。同一份 `guide/index.html` 也可离线打开。用 `#autonomy?lang=zh`、`#autonomy?lang=en` 或 `#prompts` 指定语言或区块。11 章中英双语全文和 23 条填空复制模板均无需接口请求。
+- 只读服务在 `127.0.0.1` 随机端口监听，精确匹配 Host 请求头，只接受 `/` 和 `/index.html` 的 `GET` 与 `HEAD`，返回 `Cache-Control: no-store`。同一份 `guide/index.html` 也可离线打开。用 `#autonomy?lang=zh`、`#autonomy?lang=en` 或 `#prompts` 指定语言或区块。11 章中英双语全文和 25 条填空复制模板均无需接口请求。
 
 错误码为 `legacy_detected`、`invalid_hosts`、`not_installed`、`invalid_config`、`confirmation_required`、`io_error`。
 

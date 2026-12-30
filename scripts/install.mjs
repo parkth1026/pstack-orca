@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openConfigFile } from './config-store.mjs'
 import { DEFAULT_ROUTING, FIRST_CLASS_HOSTS, formatRoutingSummary, validateRouting } from './routing.mjs'
-import { hasSymlinkSegment, lstatOrNull, resolveHome, writeFileAtomic } from './user-files.mjs'
+import { lstatOrNull, pathConflict, resolveHome, writeFileAtomic } from './user-files.mjs'
 
 export { FIRST_CLASS_HOSTS }
 export const LISTED_SKILLS = ['poteto-mode', 'interrogate', 'poteto-help', 'pstack-autopilot']
@@ -83,12 +83,17 @@ function readConfig(file) {
   if (!loaded.value) return { ok: true, config: null }
   const parsed = loaded.value
   let { routing = { ...DEFAULT_ROUTING } } = parsed
+  let migratedLegacyRouting = false
   if (routing?.worker !== undefined) {
     const checked = validateRouting(routing)
-    if (checked.ok) routing = checked.routing
+    if (checked.ok) {
+      routing = checked.routing
+      migratedLegacyRouting = true
+    }
   }
   return {
     ok: true,
+    migratedLegacyRouting,
     config: {
       version: 1,
       pluginVersion: typeof parsed.pluginVersion === 'string' ? parsed.pluginVersion : PLUGIN_VERSION,
@@ -157,7 +162,7 @@ function detectLegacy(home) {
   for (const relRoot of LEGACY_SCAN_ROOTS) {
     const rootDir = join(home, relRoot)
     const skillsDir = join(rootDir, 'skills')
-    if (hasSymlinkSegment(skillsDir, home)) continue
+    if (pathConflict(skillsDir, home)) continue
     const skillsStat = lstatOrNull(skillsDir)
     if (!skillsStat || !skillsStat.isDirectory()) continue
     for (const name of readdirSync(skillsDir)) {
@@ -346,13 +351,14 @@ function validateHostsArg(hosts) {
   return { ok: true, hosts: unique }
 }
 
+function indexFiles(files, index = new Map()) {
+  for (const [path, hash] of Object.entries(files || {})) index.set(foldPath(path), hash)
+  return index
+}
+
 function buildKnownManifest(installed) {
   const known = new Map()
-  for (const entry of Object.values(installed || {})) {
-    for (const [p, hash] of Object.entries(entry?.files || {})) {
-      known.set(foldPath(p), hash)
-    }
-  }
+  for (const entry of Object.values(installed)) indexFiles(entry?.files, known)
   return known
 }
 
@@ -393,16 +399,15 @@ export function statusReport({ home: explicitHome, agents, availableAgents } = {
 }
 
 function inspectDestination({ dest, stopRoot }, recordedHash, desiredHash) {
-  if (hasSymlinkSegment(dest, stopRoot)) return { reason: 'symlink_refused' }
+  const reason = pathConflict(dest, stopRoot)
+  if (reason) return { reason }
   const alias = findExistingCaseAlias(dest, { stopRoot })
   if (!alias) return {}
   if (!lstatOrNull(alias)?.isFile()) return { reason: 'existing_unmanaged_file' }
   const diskHash = sha256(readFileSync(alias))
-  if (recordedHash) {
-    if (diskHash !== recordedHash) return { reason: 'user_modified_file' }
-  } else if (toPosix(alias) !== toPosix(dest) || diskHash !== desiredHash) {
-    return { reason: 'existing_unmanaged_file' }
-  }
+  if (diskHash === desiredHash && toPosix(alias) === toPosix(dest)) return { diskHash }
+  if (!recordedHash) return { reason: 'existing_unmanaged_file' }
+  if (diskHash !== recordedHash) return { reason: 'user_modified_file' }
   return { diskHash }
 }
 
@@ -426,6 +431,8 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
     const config = loaded.config || emptyConfig()
     configFile.assertWritable()
     const known = buildKnownManifest(config.installed)
+    const refreshed = new Map()
+    const retired = {}
     const writtenSet = new Set()
     const skipped = []
     const skippedSeen = new Set()
@@ -439,17 +446,21 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
     for (const hostId of checked.hosts) {
       const { skillsDir, agentsDir, files } = buildDesiredFiles(hostId, home)
       const prevFiles = config.installed[hostId]?.files || {}
+      const previous = indexFiles(prevFiles)
+      const desired = new Set()
       const nextFiles = {}
 
       for (const file of files) {
         const { dest, stopRoot, content } = file
         const destKey = toPosix(dest)
         const folded = foldPath(dest)
+        desired.add(folded)
         const desiredHash = sha256(content)
         const { reason, diskHash } = inspectDestination(file, known.get(folded), desiredHash)
         if (reason) {
           recordSkip(destKey, reason)
-          if (reason === 'user_modified_file' && prevFiles[destKey]) nextFiles[destKey] = prevFiles[destKey]
+          const previousHash = previous.get(folded)
+          if (reason === 'user_modified_file' && previousHash) nextFiles[destKey] = previousHash
           continue
         }
         if (diskHash !== desiredHash) {
@@ -458,8 +469,10 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
         }
         nextFiles[destKey] = desiredHash
         known.set(folded, desiredHash)
+        refreshed.set(folded, desiredHash)
       }
 
+      retired[hostId] = Object.fromEntries(Object.entries(prevFiles).filter(([path]) => !desired.has(foldPath(path))))
       config.installed[hostId] = {
         skillsDir: toPosix(skillsDir),
         agentsDir: toPosix(agentsDir),
@@ -467,6 +480,13 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
       }
     }
 
+    for (const entry of Object.values(config.installed)) {
+      for (const path of Object.keys(entry?.files || {})) {
+        const hash = refreshed.get(foldPath(path))
+        if (hash) entry.files[path] = hash
+      }
+    }
+    removeUnreferencedFiles(retired, config.installed, home)
     config.version = 1
     config.pluginVersion = PLUGIN_VERSION
     writeConfig(configFile, config)
@@ -490,6 +510,44 @@ function pruneEmptyParents(filePath, stopDirs) {
   }
 }
 
+function removeUnreferencedFiles(removing, installed, home) {
+  const remainingRefs = buildKnownManifest(installed)
+  let deletedFiles = 0
+  let keptSharedFiles = 0
+  const keptModified = []
+  const handled = new Set()
+
+  for (const [hostId, files] of Object.entries(removing)) {
+    const { skillsDir, agentsDir } = hostPaths(hostId, home)
+    for (const [fileKey, expectedHash] of Object.entries(files)) {
+      const folded = foldPath(fileKey)
+      if (handled.has(folded)) continue
+      handled.add(folded)
+      if (remainingRefs.has(folded)) {
+        keptSharedFiles += 1
+        continue
+      }
+      const absPath = resolve(fileKey)
+      const stopRoot = foldPath(absPath).startsWith(foldPath(agentsDir) + '/') ? agentsDir : skillsDir
+      if (pathConflict(absPath, stopRoot)) {
+        keptModified.push(toPosix(absPath))
+        continue
+      }
+      const st = lstatOrNull(absPath)
+      if (!st || !st.isFile() || st.isSymbolicLink()) continue
+      const diskHash = sha256(readFileSync(absPath))
+      if (diskHash !== expectedHash) {
+        keptModified.push(toPosix(absPath))
+        continue
+      }
+      unlinkSync(absPath)
+      deletedFiles += 1
+      pruneEmptyParents(absPath, [skillsDir, agentsDir])
+    }
+  }
+  return { deletedFiles, keptSharedFiles, keptModified }
+}
+
 export function removeHosts({ home: explicitHome, hosts } = {}) {
   const checked = validateHostsArg(hosts)
   if (!checked.ok) return checked
@@ -510,57 +568,14 @@ export function removeHosts({ home: explicitHome, hosts } = {}) {
 
     configFile.assertWritable()
 
-    const removing = new Set(checked.hosts)
-    const remainingRefs = new Set()
-    for (const [hostId, entry] of Object.entries(config.installed)) {
-      if (removing.has(hostId)) continue
-      for (const p of Object.keys(entry?.files || {})) remainingRefs.add(foldPath(p))
-    }
-
-    let deletedFiles = 0
-    const keptShared = new Set()
-    const keptModified = []
-    const handled = new Set()
-
+    const removing = {}
     for (const hostId of checked.hosts) {
-      const entry = config.installed[hostId]
-      const { skillsDir, agentsDir } = hostPaths(hostId, home)
-      for (const [fileKey, expectedHash] of Object.entries(entry.files || {})) {
-        const folded = foldPath(fileKey)
-        if (handled.has(folded)) continue
-        handled.add(folded)
-        if (remainingRefs.has(folded)) {
-          keptShared.add(folded)
-          continue
-        }
-        const absPath = resolve(fileKey)
-        const stopRoot = foldPath(absPath).startsWith(foldPath(agentsDir) + '/') ? agentsDir : skillsDir
-        if (hasSymlinkSegment(absPath, stopRoot)) {
-          keptModified.push(toPosix(absPath))
-          continue
-        }
-        const st = lstatOrNull(absPath)
-        if (!st || !st.isFile() || st.isSymbolicLink()) continue
-        const diskHash = sha256(readFileSync(absPath))
-        if (diskHash !== expectedHash) {
-          keptModified.push(toPosix(absPath))
-          continue
-        }
-        unlinkSync(absPath)
-        deletedFiles += 1
-        pruneEmptyParents(absPath, [skillsDir, agentsDir])
-      }
+      removing[hostId] = config.installed[hostId].files || {}
       delete config.installed[hostId]
     }
-
+    const result = removeUnreferencedFiles(removing, config.installed, home)
     writeConfig(configFile, config)
-    return {
-      ok: true,
-      removed: checked.hosts,
-      deletedFiles,
-      keptSharedFiles: keptShared.size,
-      keptModified,
-    }
+    return { ok: true, removed: checked.hosts, ...result }
   } catch (err) {
     return { ok: false, code: 'io_error', message: err.message }
   }
@@ -641,12 +656,13 @@ export function autoResyncIfNeeded({ home: explicitHome } = {}) {
     if (detectLegacy(home).detected) return { ok: true, synced: false, reason: 'legacy_detected' }
 
     const known = buildKnownManifest(config.installed)
-    const drifted = config.pluginVersion !== PLUGIN_VERSION || hosts.some((hostId) => {
-      const recorded = config.installed[hostId].files
+    const drifted = loaded.migratedLegacyRouting || config.pluginVersion !== PLUGIN_VERSION || hosts.some((hostId) => {
+      const recorded = indexFiles(config.installed[hostId].files)
       return buildDesiredFiles(hostId, home).files.some((file) => {
         const desiredHash = sha256(file.content)
-        if (recorded?.[toPosix(file.dest)] === desiredHash) return false
-        return !inspectDestination(file, known.get(foldPath(file.dest)), desiredHash).reason
+        const folded = foldPath(file.dest)
+        if (recorded.get(folded) === desiredHash) return false
+        return !inspectDestination(file, known.get(folded), desiredHash).reason
       })
     })
     if (!drifted) return { ok: true, synced: false, reason: 'up_to_date' }

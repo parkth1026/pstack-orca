@@ -6,14 +6,14 @@ Minimal adapter for running pstack inside Orca. Keep upstream workflows and prin
 
 Resolve the Orca executable once per session: `$ORCA_CLI_COMMAND` when set, `orca-dev` in a dev checkout, `orca-ide` on Linux outside an Orca terminal, or `orca` otherwise.
 
-Read `$XDG_CONFIG_HOME/pstack-orca/config.json` when `XDG_CONFIG_HOME` is nonempty, otherwise `~/.config/pstack-orca/config.json` (read only the top `routing` block and stop at `installed`). `routing` stores sparse overrides only (`{}` or missing/invalid `routing` means Orca **Settings > Agents** defaults, omitting `--model` and `--effort`). Seat shape: `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`effort` requires `model`). Single roles (`code`, `judgment`, `swarm`) accept one seat or an ordered `[primary, backup, ...]` list. Never edit `config.json` or Orca settings.
+Read `$XDG_CONFIG_HOME/pstack-orca/config.json` when `XDG_CONFIG_HOME` is nonempty, otherwise `~/.config/pstack-orca/config.json` (read only the top-level JSON key `routing`, regardless of key order or where `installed` appears). `routing` stores sparse overrides only (`{}` or missing/invalid `routing` means Orca **Settings > Agents** defaults, omitting `--model` and `--effort`). Seat shape: `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`effort` requires `model`). Single roles (`code`, `judgment`, `swarm`) accept one seat or an ordered `[primary, backup, ...]` list. Never edit `config.json` or Orca settings.
 
 ```json
 { "routing": { "code": { "agent": "codex", "model": "gpt-5.4", "effort": "high" } } }
 ```
 
 - `code`: `feature`, `refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, and code-writing work in `investigation`, `prototype`, `eval`, `shipping`, `autonomous-run`.
-- `judgment`: `judgment and prose`, docs, commit messages, and pure design/analysis delegation.
+- `judgment`: `judgment and prose`, delegated read-only repository lookups, docs, commit messages, and pure design/analysis delegation.
 - `swarm`: `swarm workers`, verification, mechanical edits, and `comment-sicko` (`no-comments`).
 - `reviewers`: replaces `arena runners` and `interrogate reviewers`. Omitted -> other installed first-class CLIs (`claude`, `codex`, `antigravity`). Configured list -> start one worker per entry (same-CLI multiple models allowed; never subset; max 4 concurrent, queue extras). Skip unavailable entries and say why; if all fail, fall back to auto selection and say why. `/arena` needs >= 2 candidates (add on lead CLI if fewer and say so).
 - `judge`: ordered list of seats for cross-vendor judging; omitted -> auto cross-vendor selection below.
@@ -42,7 +42,7 @@ Goal: <goal and concrete acceptance check>
 Scope: <absolute paths to files or directory>
 ```
 
-- `Playbook-Owner` (dispatched by a coordinator/Bot to own a full task): `Role: Playbook-Owner (not a poteto-agent delegate). Read <skillsDir>/poteto-mode/orca.md and <skillsDir>/poteto-mode/SKILL.md in full, match one playbook (or figure-it-out), and run it end-to-end within the kickoff boundaries up to a local verified frozen commit, skipping PR/MR creation, push, merge, publish, and other external writes even if the matched playbook includes them unless the kickoff explicitly authorizes them. You are authorized to start Orca helper workers (e.g. for overridden roles) within the kickoff's helper quota without passing --item. Keep constraint comments and list them instead of deleting unattended; /arena is OFF unless enabled in the kickoff. Report: actual branch, full 40-char SHA, touched files, risk surfaces, and real-surface evidence.`
+- `Playbook-Owner` (dispatched by a coordinator/Bot to own a full task): `Role: Playbook-Owner (not a poteto-agent delegate). Read <skillsDir>/poteto-mode/orca.md and <skillsDir>/poteto-mode/SKILL.md in full, match one playbook (or figure-it-out), and run it end-to-end within the kickoff boundaries up to a local verified frozen commit, skipping PR/MR creation, push, merge, publish, and other external writes even if the matched playbook includes them unless the kickoff explicitly authorizes them. You are authorized to start Orca helper workers (e.g. for overridden roles) within the kickoff's helper quota without passing --item. Keep constraint comments and list them instead of deleting unattended; /arena is OFF unless enabled in the kickoff. Do not start your own final verifier; an independent reviewer may audit your frozen SHA after you report. Report: actual branch, full 40-char SHA, touched files, risk surfaces, and real-surface evidence.`
 - `poteto-agent` (coding, fixes, refactors, prose): `Role: poteto-agent. Read <skillsDir>/poteto-mode/poteto-agent.md, <skillsDir>/poteto-mode/orca.md, and <skillsDir>/poteto-mode/SKILL.md in full (including its Principles index) before editing. Read leaf principle-* skills only when applied.`
 - `comment-sicko` (`no-comments`): inline the body of `<skillsDir>/poteto-mode/comment-sicko.md` (frontmatter stripped) once, plus the explicit file scope. Never edit application code.
 - `generalPurpose` (`swarm`, `interrogate`, `arena`): goal, absolute grounding paths, and read-only rules when applicable.
@@ -53,12 +53,13 @@ Scope: <absolute paths to files or directory>
 
 ## Arena Phase C: Cross-Vendor Judge Check
 
+For both catalog queries below, omit `--worktree current` when no workspace is open (including folder-only Bot hosts).
 Evaluate `routing.judge` seats in order; when omitted or exhausted, iterate installed CLIs (`claude`, `codex`, `antigravity`, then others) for auto cross-vendor selection:
 
 1. **Seat with `model`**: Resolve vendor from `resolvedModel || model` (matching `id === seat.model` from `orca agent models --agent <cli> --worktree current --json` when available). Skip same-vendor or unknown-vendor entries.
 2. **Seat without `model` (or auto)**: Inspect `orca agent models --agent <cli> --worktree current --json`:
    - **Single-vendor catalog**: If `models` is non-empty and every `resolvedModel || id` maps to one known vendor, accept it even when `listingNamesConfiguredModel` is `false` and all `isDefault` flags are `false`.
-   - **Multi-vendor catalog** (`antigravity`, `opencode`, `dsh`, `copilot`, etc.): Require `listingNamesConfiguredModel === true` and one `isDefault === true` entry with a known non-lead vendor.
+   - **Multi-vendor catalog** (`antigravity`, `opencode`, `dsh`, `copilot`, etc.): Require `listingNamesConfiguredModel === true` and one `isDefault === true` entry with a known vendor different from the comparison baseline.
 3. **Fallback**: If a chosen seat fails to start or hits `modelUnavailable`, try the next valid cross-vendor seat. When the list is exhausted, fall back to auto cross-vendor selection and state why (never fall back to a same-vendor default). If none resolves, stop and ask the user.
 
 Match vendors by family (`claude`/`opus`/`sonnet`/`haiku`/`fable` -> Anthropic; `gpt`/`o1`/`o3`/`o4`/`codex` -> OpenAI; `gemini` -> Google; `grok` -> xAI; `deepseek` -> DeepSeek). Two CLIs may share one vendor.

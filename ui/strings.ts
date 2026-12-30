@@ -60,6 +60,7 @@ const zh = {
   hideDetails: (name: string) => `收起完整命令：${name}`,
   copyFailed: '复制失败，请选中下方命令手动复制。',
   openGuide: '打开完整可视化指南',
+  openGuideHint: '打开完整可视化指南，查看 11 章双语内容、3 张流程图和 25 条可填空复制的模板。',
   loading: '正在读取状态',
   retry: '重试',
   failed: '操作失败',
@@ -113,10 +114,10 @@ const zh = {
   cleaned: (n: number) => `已清理 ${n} 处旧版文件。`,
   roles: {
     code: { name: 'code', hint: 'feature · refactoring · bug-fix · perf-issue · hillclimb' },
-    judgment: { name: 'judgment and prose', hint: '方案判断、文档、commit message' },
+    judgment: { name: 'judgment and prose', hint: '受委派的仓库只读查证、方案判断、文档和提交说明' },
     swarm: { name: 'swarm workers', hint: 'swarm、验证、机械修改、no-comments' },
     reviewers: { name: 'arena runners, interrogate reviewers', hint: '并行多席位：列几个就同时派几个 worker（上限 4 并发）。' },
-    judge: { name: 'arena cross-judge pool', hint: '有序备选池：盲审须与实际作者跨厂商，Arena 裁判须与主会话跨厂商。', auto: '默认：自动跨厂商选择' },
+    judge: { name: 'judge · 单席盲审与 Arena 裁判', hint: '按顺序选择一席。盲审须与实际作者跨厂商，Arena 裁判须与主会话跨厂商。', auto: '默认：自动跨厂商选择' },
   },
 }
 
@@ -182,6 +183,7 @@ const en: typeof zh = {
   hideDetails: (name) => `Hide full command: ${name}`,
   copyFailed: 'Copy failed. Select the command below and copy it manually.',
   openGuide: 'Open full Visual Guide',
+  openGuideHint: 'Open full Visual Guide with 11 bilingual chapters, 3 flowcharts and 25 fill-and-copy templates.',
   loading: 'Loading status',
   retry: 'Retry',
   failed: 'Something went wrong',
@@ -235,10 +237,10 @@ const en: typeof zh = {
   cleaned: (n) => `Cleaned up ${n} old ${n === 1 ? 'path' : 'paths'}.`,
   roles: {
     code: { name: 'code', hint: 'feature · refactoring · bug-fix · perf-issue · hillclimb' },
-    judgment: { name: 'judgment and prose', hint: 'Design decisions, docs, commit messages' },
+    judgment: { name: 'judgment and prose', hint: 'Delegated read-only repository lookups, design decisions, docs and commit messages' },
     swarm: { name: 'swarm workers', hint: 'swarm, verification, mechanical edits, no-comments' },
     reviewers: { name: 'arena runners, interrogate reviewers', hint: 'Parallel list: runs one worker per entry (up to 4 concurrent).' },
-    judge: { name: 'arena cross-judge pool', hint: 'Ordered fallback pool: use a different vendor than the author for blind review or the lead for Arena.', auto: 'Default: automatic cross-vendor selection' },
+    judge: { name: 'judge · Blind review and Arena cross-judge', hint: 'Choose one seat in order. Its vendor must differ from the actual author for blind review or the lead for Arena.', auto: 'Default: automatic cross-vendor selection' },
   },
 }
 

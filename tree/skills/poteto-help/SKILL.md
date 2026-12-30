@@ -39,6 +39,8 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 2. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults. Optionally override `code`, `judgment`, `swarm` (single seat or ordered primary + backup list), `reviewers`, or `judge` in **2. Role Overrides** or in the active config file (`$XDG_CONFIG_HOME/pstack-orca/config.json` when set, otherwise `~/.config/pstack-orca/config.json`).
 3. Start a new Orca chat with `$poteto-mode` in Codex or `/poteto-mode` in Claude Code and Antigravity CLI, or copy a prompt recipe from **3. Quick Start**.
 
+For end-to-end autopilot on one task, use `/pstack-autopilot` (`$pstack-autopilot` in Codex). It stops at a verified local branch. Find the task prompt and four-line project Bot SOUL.md in the Visual Guide workbench.
+
 See the [README](https://github.com/parkth1026/pstack-orca/blob/main/README.md), [Orca adapter](../poteto-mode/orca.md), [setup skill](../setup-pstack/SKILL.md), and [guide page 1](references/guide/01-setup.md).
 ## Start a task with `/poteto-mode`
 

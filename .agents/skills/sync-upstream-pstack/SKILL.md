@@ -48,7 +48,7 @@ When `scripts/build-tree.mjs` aborts, inspect the upstream change before updatin
 
 ## 3. Run full local verification
 
-Keep `pstack setup` as the only sidebar with Quick Start command copying and guide access. The manifest requests no extra capabilities. The static `guide/index.html` must work identically from disk and over read-only loopback with no API requests. Verify all 11 bilingual chapters, the catalog and the 23 fill-and-copy templates.
+Keep `pstack setup` as the only sidebar with Quick Start command copying and guide access. The manifest requests no extra capabilities. The static `guide/index.html` must work identically from disk and over read-only loopback with no API requests. Verify all 11 bilingual chapters, the catalog and the 25 fill-and-copy templates.
 
 Run all checks from the repository root and require every check to pass.
 

@@ -36,7 +36,6 @@ const ROLE_NAMES = [
   'judgment and prose',
   'swarm workers',
   'arena runners, interrogate reviewers',
-  'arena cross-judge pool',
 ]
 
 const hasCallout = (view: { findAll(q: { type: string }): { props?: Record<string, unknown> }[] }, title: string | undefined) =>
@@ -281,7 +280,10 @@ test('Quick Start lists and copies every skill in the tree and every example in 
       assert.ok(commands.every((c) => !other.test(c)))
       assert.ok(examples[0].includes(prefix + 'tdd'))
     }
-    await view.press({ type: 'Button', text: lang === 'zh' ? '指南' : 'Guide' })
+    const guide = view.find({ type: 'Button', text: lang === 'zh' ? '指南' : 'Guide' })
+    assert.ok(guide)
+    assert.match(String(guide.props?.tooltip), lang === 'zh' ? /25 条可填空复制/ : /25 fill-and-copy templates/)
+    await view.press(guide)
     assert.equal(calls.at(-1), 'guide:autonomy:' + lang)
   }
   await cleanup()
@@ -534,12 +536,14 @@ test('Setup shows install and role steps with passthrough CLIs and bilingual tog
   await view.press({ text: 'Customize', type: 'Button' })
   assert.ok(view.find({ label: 'Single roles' }))
   assert.ok(view.find({ label: 'Panel roles' }))
+  assert.ok(view.find({ text: 'judge · Blind review and Arena cross-judge' }))
   for (const name of ROLE_NAMES) assert.ok(view.find({ text: name }), `missing role: ${name}`)
 
   await view.press({ text: '中文', type: 'Button' })
   assert.ok(view.find({ text: '1. 安装' }))
   assert.ok(view.find({ label: 'Single roles' }))
   assert.ok(view.find({ label: 'Panel roles' }))
+  assert.ok(view.find({ text: 'judge · 单席盲审与 Arena 裁判' }))
   for (const name of ROLE_NAMES) assert.ok(view.find({ text: name }), `missing zh role: ${name}`)
   await view.press({ text: '收起', type: 'Button' })
   assert.equal(view.find({ label: 'Single roles' }), null)

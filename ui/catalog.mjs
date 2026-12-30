@@ -6,7 +6,7 @@ export const skillGroups = [
   group('start', '起步与高频流程', 'Start & Core Workflows', [
     skill('poteto-mode', '描述任务和完成条件，让 Agent 选择流程。', 'Give the agent a goal and acceptance criteria to choose a workflow.',
       '开始任务, 开工, 选流程, 手册, start a task, playbook, workflow'),
-    skill('pstack-autopilot', '让会话或项目 Bot 自动完成修改和跨厂商盲审，交付本地分支。', 'Run a task in chat or through a project Bot and stop at a verified local branch after cross-vendor blind review.',
+    skill('pstack-autopilot', '单任务自动执行，在会话或项目 Bot 中完成验证和跨厂商盲审，停在冻结的本地分支。', 'Run one task in chat or through a project Bot. Stop at a frozen local branch after verification and cross-vendor blind review.',
       '自动驾驶, 自动完成, 盲审, 项目机器人, autopilot, blind review, project bot'),
     skill('poteto-help', '不确定用哪个技能时，按任务查找示例。', 'Find a skill and examples for the task at hand.',
       '帮助, 怎么用, 用哪个技能, 新手, help, which skill, getting started'),
@@ -244,7 +244,7 @@ export const exampleGroups = [
       '睡觉, 我要去睡了, 晚上跑, 挂机, 无人值守, 下班了, 长任务, going to bed, sleep, unattended, long run, autonomous run'),
     example('autopilot-stack',
       { zh: '自动推进队列（不合并）', en: 'Autopilot a queue (no merge)' },
-      { zh: '逐项独立验证，全部通过后由你合并。', en: 'Verifies each change on its own and leaves merging to you.' },
+      { zh: '批量执行任务队列，逐项独立验证，全部通过后由你合并。', en: 'Runs a batch of tasks, verifies each change independently and leaves merging to you.' },
       {
         zh: 'autopilot these changes, but do not merge. 逐项独立验证，无依赖的并行，有依赖的再堆叠。全部通过后交给我合并：<任务列表>',
         en: 'autopilot these changes, but do not merge. Verify each change independently. Run unrelated changes in parallel and stack only dependent ones. Once all pass, hand them to me to merge: <tasks>',

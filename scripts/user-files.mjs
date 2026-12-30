@@ -18,33 +18,31 @@ export function lstatOrNull(path) {
   }
 }
 
-// True when stopRoot or anything below it on the way to targetPath is a link, or when targetPath is outside stopRoot.
-export function hasSymlinkSegment(targetPath, stopRoot) {
+export function pathConflict(targetPath, stopRoot) {
   const target = resolve(targetPath)
-  const root = resolve(stopRoot)
-  const rootStat = lstatOrNull(root)
-  if (rootStat?.isSymbolicLink()) return true
-  const rel = relative(root, target)
-  if (rel.startsWith('..') || isAbsolute(rel)) return true
-  let cur = root
-  if (!rel) return false
-  for (const part of rel.split(sep).filter(Boolean)) {
+  let cur = resolve(stopRoot)
+  const rel = relative(cur, target)
+  if (rel.startsWith('..') || isAbsolute(rel)) return 'symlink_refused'
+  for (const part of ['', ...rel.split(sep)]) {
     cur = join(cur, part)
     const st = lstatOrNull(cur)
     if (!st) break
-    if (st.isSymbolicLink()) return true
+    if (st.isSymbolicLink()) return 'symlink_refused'
+    if (cur !== target && !st.isDirectory()) return 'existing_unmanaged_file'
   }
-  return false
+  return null
 }
 
 function withTempFile(target, content, stopRoot, finish) {
-  const refuseLinks = () => {
-    if (hasSymlinkSegment(target, stopRoot)) throw new Error(`Refusing to write through symlink: ${target}`)
+  const checkPath = () => {
+    const reason = pathConflict(target, stopRoot)
+    if (reason === 'symlink_refused') throw new Error(`Refusing to write through symlink: ${target}`)
+    if (reason) throw new Error(`Not a directory on path to ${target}`)
   }
-  refuseLinks()
+  checkPath()
   const parent = dirname(target)
   mkdirSync(parent, { recursive: true })
-  refuseLinks()
+  checkPath()
   const tmp = join(parent, `.pstack-tmp-${process.pid}-${randomBytes(4).toString('hex')}`)
   try {
     writeFileSync(tmp, content)

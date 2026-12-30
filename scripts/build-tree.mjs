@@ -256,6 +256,8 @@ function rewritePotetoHelp(text, renderProblems) {
       '2. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults. Optionally override `code`, `judgment`, `swarm` (single seat or ordered primary + backup list), `reviewers`, or `judge` in **2. Role Overrides** or in the active config file (`$XDG_CONFIG_HOME/pstack-orca/config.json` when set, otherwise `~/.config/pstack-orca/config.json`).',
       '3. Start a new Orca chat with `$poteto-mode` in Codex or `/poteto-mode` in Claude Code and Antigravity CLI, or copy a prompt recipe from **3. Quick Start**.',
       '',
+      'For end-to-end autopilot on one task, use `/pstack-autopilot` (`$pstack-autopilot` in Codex). It stops at a verified local branch. Find the task prompt and four-line project Bot SOUL.md in the Visual Guide workbench.',
+      '',
       'See the [README](' + GITHUB_REPO + '/README.md), [Orca adapter](../poteto-mode/orca.md), [setup skill](../setup-pstack/SKILL.md), and [guide page 1](references/guide/01-setup.md).',
       '',
     ].join('\n')
@@ -333,17 +335,18 @@ export function render({ source, adapterPath = DEFAULT_ADAPTER }) {
     files.set(target, bytes)
   }
 
-  for (const name of TEAM_KIT_SKILLS) {
-    const dir = join(resolvedSource, 'cursor-team-kit', 'skills', name)
-    for (const full of walk(dir)) {
-      files.set(`skills/${name}/${toPosix(relative(dir, full))}`, readNormalizedBytes(full))
+  for (const [root, names] of [
+    [join(resolvedSource, 'cursor-team-kit', 'skills'), TEAM_KIT_SKILLS],
+    [join(ROOT, 'local-skills'), LOCAL_SKILLS],
+  ]) {
+    for (const name of names) {
+      const dir = join(root, name)
+      for (const full of walk(dir)) {
+        const target = `skills/${name}/${toPosix(relative(dir, full))}`
+        if (files.has(target)) renderProblems.push(`Duplicate skill file: ${target}`)
+        files.set(target, readNormalizedBytes(full))
+      }
     }
-  }
-
-  for (const name of LOCAL_SKILLS) {
-    const target = `skills/${name}/SKILL.md`
-    if (files.has(target)) renderProblems.push(`Duplicate skill file: ${target}`)
-    files.set(target, readFileSync(join(ROOT, 'local-skills', name, 'SKILL.md')))
   }
 
   if (existsSync(guideDir)) {

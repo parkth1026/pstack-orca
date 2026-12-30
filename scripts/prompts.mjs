@@ -36,6 +36,36 @@ export const BUILTIN_PROMPTS = [
     },
   },
   {
+    id: 'pstack-autopilot',
+    category: 'hands-off',
+    skill: '/pstack-autopilot',
+    zh: {
+      title: '单任务自动执行，停在本地分支',
+      when: '在 Orca 中委派一项改动，验收后自行决定是否合并。Codex 中用 $pstack-autopilot 开头。',
+      template: '/pstack-autopilot 从 <基线分支> 开始完成 <目标>。范围限于 <范围>。运行 <验证命令>，确认 <预期结果>。通过跨厂商盲审后交付本地分支和冻结提交，不推送、不合并。',
+    },
+    en: {
+      title: 'Verify one change and stop at a local branch',
+      when: 'Delegate one task in Orca and decide later whether to merge. In Codex, start with $pstack-autopilot.',
+      template: '/pstack-autopilot Start from <base branch> and complete <goal>. Limit changes to <scope>. Run <checks> and confirm <expected result>. After cross-vendor blind review, report the local branch and frozen commit. Do not push or merge.',
+    },
+  },
+  {
+    id: 'project-bot-soul',
+    category: 'hands-off',
+    skill: 'SOUL.md',
+    zh: {
+      title: '项目 Bot 的四行 SOUL.md',
+      when: '安装技能后填入项目名、仓库和分支，将四行复制到项目 Bot 的 SOUL.md。角色沿用 pstack setup 设置。',
+      template: '# <项目名>\n主仓为 <repo>，日常合入分支为 <branch>。\n禁止直接读取或修改代码仓。未经明确授权不得推送、合并、开 PR/MR 或发布。\n工程任务默认执行随包技能 `pstack-autopilot`。',
+    },
+    en: {
+      title: 'Four-line SOUL.md for a project Bot',
+      when: 'After installing the skills, fill in the project details and copy these four lines into the Bot’s SOUL.md. Roles follow pstack setup.',
+      template: '# <project>\nUse <repo> as the primary repository and <branch> as the integration branch.\nNever read or edit the repository directly. Require explicit approval to push, merge, open a PR/MR or publish.\nDefault to the bundled `pstack-autopilot` skill for engineering tasks.',
+    },
+  },
+  {
     id: 'overnight-task',
     category: 'hands-off',
     stage: 'L3',

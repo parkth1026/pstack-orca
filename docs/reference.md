@@ -64,7 +64,7 @@ The only panel, **pstack setup**, uses seven handlers (`status`, `agent-models`,
 
 - Quick Start uses `open-guide` with `{ action: 'copy-command', command }` to copy a command through the system clipboard utility. Success returns `copied: true`. On failure, the row opens its full command so you can select and copy it manually.
 - With `{ section, lang }`, `open-guide` opens or reuses a tab. The default section is `autonomy`. A reused tab returns `reused: true` and reports `navigated: false` if it could only focus the tab.
-- The loopback server binds to a random port on `127.0.0.1`, checks the exact Host header and serves only `GET` and `HEAD` on `/` and `/index.html` with `Cache-Control: no-store`. The same `guide/index.html` works offline. Use `#autonomy?lang=zh`, `#autonomy?lang=en` or `#prompts` to navigate. The 11 bilingual chapters and 23 fill-and-copy templates need no API requests.
+- The loopback server binds to a random port on `127.0.0.1`, checks the exact Host header and serves only `GET` and `HEAD` on `/` and `/index.html` with `Cache-Control: no-store`. The same `guide/index.html` works offline. Use `#autonomy?lang=zh`, `#autonomy?lang=en` or `#prompts` to navigate. The 11 bilingual chapters and 25 fill-and-copy templates need no API requests.
 
 Error codes are `legacy_detected`, `invalid_hosts`, `not_installed`, `invalid_config`, `confirmation_required` and `io_error`.
 

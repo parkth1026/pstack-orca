@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -399,6 +400,138 @@ test('CLI save-routing supports --routing-file, --reset, legacy flags, rejects m
   const brokenHuman = runInstallCli(home, 'status')
   assert.equal(brokenHuman.status, 0)
   assert.match(brokenHuman.stdout, /Routing:\s+all default \(ignored invalid routing: .*reviewer.*\)/)
+})
+
+function installedFixture(t, hosts = ['codex']) {
+  const home = makeTempHome(t)
+  assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
+  const path = join(home, '.config', 'pstack-orca', 'config.json')
+  const read = () => JSON.parse(readFileSync(path, 'utf8'))
+  const config = read()
+  const save = () => writeFileSync(path, JSON.stringify(config))
+  const skill = (name) => join(home, '.agents', 'skills', name, 'SKILL.md').replaceAll('\\', '/')
+  return { home, config, read, save, skill }
+}
+
+test('same-version activation persists valid legacy routing exactly once for installed hosts', (t) => {
+  const { home, config, read, save } = installedFixture(t)
+  config.routing = { worker: 'codex', reviewers: ['claude'], judge: 'claude' }
+  save()
+  const expected = statusReport({ home }).routing
+  assert.equal(expected.code.agent, 'codex')
+  assert.deepEqual(read(), config)
+  assert.deepEqual(autoResyncIfNeeded({ home }).synced, ['codex'])
+  assert.deepEqual(read(), { ...config, routing: expected })
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+
+  config.routing.worker = 'bad id'
+  save()
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+  assert.deepEqual(read(), config)
+  config.routing.worker = 'codex'
+  config.installed = {}
+  save()
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'no_hosts')
+  assert.deepEqual(read(), config)
+})
+
+const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+for (const hosts of [['codex', 'antigravity'], ['antigravity', 'codex']]) {
+  test('single-host upgrade refreshes both owners with ' + hosts[0] + ' installed first', (t) => {
+    const { home, config, read, save, skill } = installedFixture(t, hosts)
+    const path = skill('pstack-autopilot')
+    const desired = readFileSync(path)
+    writeFileSync(path, 'previous bundle')
+    for (const id of hosts) config.installed[id].files[path] = hash('previous bundle')
+    save()
+    assert.equal(syncHosts({ home, hosts: ['codex'] }).writtenFiles, 1)
+    assert.deepEqual(readFileSync(path), desired)
+    for (const id of hosts) assert.equal(read().installed[id].files[path], hash(desired))
+    assert.deepEqual(syncHosts({ home, hosts: ['antigravity'] }).skipped, [])
+    assert.equal(removeHosts({ home, hosts: ['codex'] }).ok, true)
+    assert.equal(existsSync(path), true)
+    assert.deepEqual(removeHosts({ home, hosts: ['antigravity'] }).keptModified, [])
+    assert.equal(existsSync(path), false)
+  })
+}
+
+test('interrupted upgrade repairs stale ownership without rewriting the desired bytes', (t) => {
+  const hosts = ['codex', 'antigravity']
+  const { home, config, read, save, skill } = installedFixture(t, hosts)
+  const path = skill('pstack-autopilot')
+  const desired = hash(readFileSync(path))
+  for (const id of hosts) config.installed[id].files[path] = hash('previous bundle')
+  save()
+  const result = autoResyncIfNeeded({ home })
+  assert.equal(result.writtenFiles, 0)
+  assert.deepEqual(result.skipped, [])
+  for (const id of hosts) assert.equal(read().installed[id].files[path], desired)
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+})
+
+test('a blocked ancestor allows other updates, settles, and recovers when cleared', (t) => {
+  const { home, config, save, skill } = installedFixture(t)
+  const blocked = skill('pstack-autopilot')
+  const missing = skill('teach')
+  for (const path of [blocked, missing]) {
+    delete config.installed.codex.files[path]
+    rmSync(path)
+  }
+  save()
+  const parent = dirname(blocked)
+  rmdirSync(parent)
+  writeFileSync(parent, 'mine')
+  const result = autoResyncIfNeeded({ home })
+  assert.equal(result.ok, true, result.message)
+  assert.deepEqual(result.skipped, [{ path: blocked, reason: 'existing_unmanaged_file' }])
+  assert.equal(existsSync(missing), true)
+  assert.equal(readFileSync(parent, 'utf8'), 'mine')
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+  rmSync(parent)
+  assert.equal(autoResyncIfNeeded({ home }).writtenFiles, 1)
+  assert.equal(existsSync(blocked), true)
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+})
+
+test('equivalent manifest paths neither retrigger activation nor lose modified ownership', (t) => {
+  const { home, config, read, save, skill } = installedFixture(t)
+  const path = skill('teach')
+  const files = config.installed.codex.files
+  const expected = files[path]
+  const alias = ['win32', 'darwin'].includes(process.platform)
+    ? path.replace(/[a-zA-Z]/, (c) => c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase())
+    : path.replace('/skills/', '/skills/./')
+  files[alias] = expected
+  delete files[path]
+  save()
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+  writeFileSync(path, 'mine')
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(syncHosts({ home, hosts: ['codex'] }).skipped, [{ path, reason: 'user_modified_file' }])
+    assert.equal(read().installed.codex.files[path], expected)
+  }
+  assert.equal(readFileSync(path, 'utf8'), 'mine')
+})
+
+test('retired bundle files disappear only after their last owner syncs and only if unchanged', (t) => {
+  const hosts = ['codex', 'antigravity']
+  const { home, config, read, save, skill } = installedFixture(t, hosts)
+  const retired = skill('retired')
+  const modified = skill('retired-custom')
+  for (const path of [retired, modified]) {
+    mkdirSync(dirname(path))
+    writeFileSync(path, path === modified ? 'mine' : 'old')
+    for (const id of hosts) config.installed[id].files[path] = hash('old')
+  }
+  save()
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+  assert.equal(read().installed.codex.files[retired], undefined)
+  assert.equal(readFileSync(retired, 'utf8'), 'old')
+  assert.equal(syncHosts({ home, hosts: ['antigravity'] }).ok, true)
+  assert.equal(existsSync(retired), false)
+  assert.equal(readFileSync(modified, 'utf8'), 'mine')
+  assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
 })
 
 test('autoResyncIfNeeded is idempotent and updates drifted unmodified files', (t) => {

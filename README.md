@@ -27,7 +27,7 @@ Open **pstack setup**, the only sidebar panel. It opens on **Quick Start** once 
 
 Use `/pstack-autopilot` (`$pstack-autopilot` in Codex) or the [project Bot template](docs/orca-bot-contract.md) to run the same workflow. Both use these role settings and stop at a verified local branch. Code changes need an independent reviewer from another model vendor by default.
 
-Select **Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 23 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
+Select **Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 25 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
 
 Or run the direct installer CLI from a checkout:
 

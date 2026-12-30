@@ -8,7 +8,9 @@ import { LIST_ROLES, SINGLE_ROLES } from '../scripts/routing.mjs'
 import { checkChangelogPolicy, parseArgs, stepBuildTreeCheck } from '../scripts/verify.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const readText = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+const normalize = (text) => text.replace(/\r\n/g, '\n')
+const readText = (rel) => normalize(readFileSync(join(ROOT, rel), 'utf8'))
+const lineCount = (text) => text.replace(/\n$/, '').split('\n').length
 const COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
 const HANDLER_DOCS = [
@@ -60,9 +62,9 @@ test('the local autopilot is portable, linked and identical to its bundled copy'
   const source = readFileSync(join(ROOT, 'local-skills/pstack-autopilot/SKILL.md'))
   const dir = join(ROOT, 'tree/skills/pstack-autopilot')
   assert.deepEqual(readFileSync(join(dir, 'SKILL.md')), source)
-  const text = source.toString('utf8')
+  const text = normalize(source.toString('utf8'))
   assert.match(text, /^---\nname: pstack-autopilot\ndescription: .+\n---\n/)
-  assert.ok(text.split('\n').length <= 100)
+  assert.ok(lineCount(text) <= 100)
   assert.doesNotMatch(text, /workflow-interview|bot-secretary/i)
   for (const [, link] of text.matchAll(/\]\(([^)]+)\)/g)) assert.ok(readFileSync(join(dir, link)).length)
   for (const file of ['pstack-autopilot/SKILL.md', 'poteto-mode/orca.md', 'setup-pstack/SKILL.md', 'poteto-help/SKILL.md']) {
@@ -74,11 +76,22 @@ test('the local autopilot is portable, linked and identical to its bundled copy'
   assert.doesNotMatch(shell, /workflow-interview|bot-secretary/i)
 })
 
+test('autopilot selects one judge and requires the same gates for both passing verdicts', () => {
+  const text = readText('tree/skills/pstack-autopilot/SKILL.md')
+  const review = text.split('## Review the frozen change')[1].split('## Recover and deliver')[0]
+  const seat = review.split('\n').find((line) => line.includes('single-seat blind review'))
+  assert.match(seat, /`routing\.judge`/)
+  assert.doesNotMatch(seat, /routing\.reviewers/)
+  assert.match(review, /`routing\.reviewers`.*full Arena and Interrogate panels, never subset/)
+  assert.match(review, /^- `PASS` and `PASS\+NOTES` clear review only when all required checks exit 0 with zero gates relaxed/m)
+  assert.doesNotMatch(review, /only `?PASS`? (?:for|clears)/i)
+})
+
 test('adapter/orca.md matches tree copy byte-for-byte, stays <= 120 lines, and isolates Phase C judge fallback', () => {
   const srcBytes = readFileSync(join(ROOT, 'adapter/orca.md'))
   assert.equal(srcBytes.equals(readFileSync(join(ROOT, 'tree/skills/poteto-mode/orca.md'))), true)
-  const text = srcBytes.toString('utf8').replace(/\r\n/g, '\n')
-  assert.ok(text.split('\n').length <= 120, 'adapter/orca.md exceeds 120 lines')
+  const text = normalize(srcBytes.toString('utf8'))
+  assert.ok(lineCount(text) <= 120, 'adapter/orca.md exceeds 120 lines')
   assert.match(text, /selected `code` author, implement directly/)
   assert.match(text, /Unavailable model\/CLI fallback:[\s\S]*For single roles \(`code`, `judgment`, `swarm`\)/)
   assert.match(text, /List roles do not use this default fallback[\s\S]*`judge` follows Arena Phase C \(never falling back to a same-vendor default\)/)

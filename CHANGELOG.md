@@ -13,8 +13,9 @@ All notable changes to `pstack-orca` are documented in this file.
 ### Changed
 - **pstack setup** opens on Quick Start when a CLI is installed and nothing needs attention, otherwise on Setup. Category filters replace the collapsed groups. Copy and details buttons stay in a fixed column, and details show the full command in place.
 - Examples follow their playbooks more closely. Merging a stack requires an independent verifier's pass, the no-merge queue verifies each change independently, and worktree cleanup only previews. The overnight template now names `figure-it-out`.
-- Activation picks up new files in the same version without repeatedly retrying conflicts.
-- Consolidated the sidebar into **pstack setup**. Quick Start copies commands with the selected CLI prefix and opens the same offline guide that colleagues can read from disk. The guide includes 23 fill-and-copy templates.
+- Activation migrates valid legacy routing and picks up new files in the same version without repeatedly retrying conflicts.
+- Sync keeps shared file ownership consistent across host upgrades, repairs interrupted updates and removes retired files after their last owner drops them. User edits are preserved.
+- Consolidated the sidebar into **pstack setup**. Quick Start copies commands with the selected CLI prefix and opens the same offline guide that colleagues can read from disk. The guide includes 25 fill-and-copy templates, including a single-task prompt and a four-line project Bot `SOUL.md`.
 - Removed the separate launcher and direct delivery controls. Existing personal templates on disk are left untouched. The manifest requests no additional capabilities.
 - Translation checks now reject lost arguments, bare commands, changed paths, empty examples, missing lines and untranslated prompts.
 

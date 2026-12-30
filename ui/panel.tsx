@@ -984,7 +984,7 @@ function Header({ data, current }: { data: Status | null, current: View }) {
           ))}
         </Row>
         <Row gap="xs">
-          <Button variant="solid" tone="accent" icon="book" tooltip={s.openGuide} disabled={read(busy) !== ''} onPress={openVisualGuide}>{s.guide}</Button>
+          <Button variant="solid" tone="accent" icon="book" tooltip={s.openGuideHint} disabled={read(busy) !== ''} onPress={openVisualGuide}>{s.guide}</Button>
           <Button
             variant="ghost"
             onPress={() => {
