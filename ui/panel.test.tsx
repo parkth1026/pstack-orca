@@ -46,6 +46,7 @@ type Setup = {
   copyWorks?: boolean
   onCopy?: () => Promise<void>
   statusError?: string
+  onStatus?: () => Promise<void> | undefined
   locale?: string
   agents?: { id: string, name: string }[]
   modelCatalogs?: Record<string, { id: string, label: string, isDefault: boolean, efforts: string[] }[]>
@@ -67,6 +68,7 @@ async function mountPanel({
   copyWorks = true,
   onCopy,
   statusError,
+  onStatus,
   locale = 'en',
   agents = defaultAgents,
   modelCatalogs = catalogs,
@@ -83,6 +85,8 @@ async function mountPanel({
   let currentLegacy = [...legacyPaths]
   const saves: Routing[] = []
   const calls: string[] = []
+  const statusFailure = { message: statusError }
+  let statusRequests = 0
 
   const host = mockHost({
     requests: {
@@ -95,15 +99,19 @@ async function mountPanel({
         calls.push(`guide:${input.section}:${input.lang}`)
         return { ok: true, url: 'http://127.0.0.1/' }
       },
-      status: () => statusError ? { ok: false as const, code: 'io_error', message: statusError } : ({
-        ok: true as const,
-        version: '0.7.1',
-        agents,
-        firstClassHosts: hostsState(hostState),
-        routing: storedRouting,
-        ...(currentRoutingError ? { routingError: currentRoutingError } : {}),
-        legacy: { detected: currentLegacy.length > 0, paths: currentLegacy },
-      }),
+      status: async () => {
+        statusRequests += 1
+        await onStatus?.()
+        return statusFailure.message ? { ok: false as const, code: 'io_error', message: statusFailure.message } : {
+          ok: true as const,
+          version: '0.7.1',
+          agents,
+          firstClassHosts: hostsState(hostState),
+          routing: storedRouting,
+          ...(currentRoutingError ? { routingError: currentRoutingError } : {}),
+          legacy: { detected: currentLegacy.length > 0, paths: currentLegacy },
+        }
+      },
       'agent-models': ({ agent }: { agent: string }) => ({
         ok: true as const,
         agent,
@@ -150,7 +158,7 @@ async function mountPanel({
     assert.deepEqual(view.refusals, [])
     await view.unmount()
   }
-  return { view, saves, calls, cleanup }
+  return { view, saves, calls, cleanup, statusFailure, statusRequests: () => statusRequests }
 }
 
 type View = Awaited<ReturnType<typeof mountPanel>>['view']
@@ -211,6 +219,39 @@ test('Quick Start keeps problems visible and links to Setup', async () => {
   await failed.view.press({ type: 'Button', text: 'Quick Start' })
   assert.ok(failed.view.find({ text: 'Something went wrong: disk full' }))
   await failed.cleanup()
+})
+
+test('a failed status read stays visible and retryable after the Visual Guide opens', async () => {
+  let gate: PromiseWithResolvers<void> | undefined
+  const message = 'config.json is unreadable'
+  const { view, calls, statusFailure, statusRequests, cleanup } = await mountPanel({ statusError: message, onStatus: () => gate?.promise })
+  const retry = () => view.find({ type: 'Button', text: 'Retry' })
+  const spinner = () => view.find({ type: 'Spinner' })
+  assert.ok(retry())
+  await view.press({ type: 'Button', text: 'Quick Start' })
+  await view.press({ type: 'Button', text: 'Guide' })
+  assert.deepEqual(calls, ['guide:autonomy:en'])
+  assert.ok(view.find({ text: 'Something went wrong: ' + message }))
+  assert.ok(view.find({ type: 'Button', text: 'Fix in Setup' }))
+  assert.equal(spinner(), null)
+  await view.press({ type: 'Button', text: 'Setup' })
+  assert.ok(view.find({ text: message }))
+  assert.ok(retry())
+  assert.equal(spinner(), null)
+  assert.equal(statusRequests(), 1)
+
+  gate = Promise.withResolvers<void>()
+  const retrying = view.press(retry()!)
+  await new Promise((done) => setTimeout(done, 20))
+  assert.ok(spinner(), 'the spinner follows the request in flight')
+  statusFailure.message = undefined
+  gate.resolve()
+  await retrying
+  assert.equal(statusRequests(), 2)
+  assert.equal(spinner(), null)
+  assert.equal(view.find({ text: message }), null)
+  assert.ok(onSetup(view))
+  await cleanup()
 })
 
 test('Quick Start lists and copies every skill in the tree and every example in both languages and prefixes', async () => {
@@ -309,8 +350,19 @@ test('spoken queries find the intended entry first', async () => {
     assert.deepEqual(titles(view).slice(0, 3), ['开 PR（附验证证据）', '跟进 PR（不合并）', '合并队列（独立验真后合并）'])
     assert.ok(titles(view).every((title) => !title.startsWith('/principle-')))
   }
+  await search(view, '执行路径')
+  assert.deepEqual(titles(view), ['/how'])
+  await search(view, 'Requirements & Code')
+  assert.deepEqual(titles(view), ['/in-your-own-words', '/sharpen', '/reframe', '/how', '/why', '/teach', '/bro'])
   await search(view, '委派')
   assert.deepEqual(titles(view), ['/principle-guard-the-context-window', '/principle-never-block-on-the-human'])
+  await cleanup()
+})
+
+test('equally ranked results keep catalog order: tasks, then skills, then principles', async () => {
+  const { view, cleanup } = await mountPanel()
+  await search(view, 'autopilot')
+  assert.deepEqual(titles(view), ['Autopilot a queue (no merge)', '/pstack-autopilot'])
   await cleanup()
 })
 
@@ -330,7 +382,10 @@ test('Enter copies a single match and ignores ambiguous or empty searches', asyn
 
 test('details open the full command in place, and a failed copy opens them for manual selection', async () => {
   const { view, calls, cleanup } = await mountPanel({ installed: { codex: true }, copyWorks: false })
-  const code = () => view.findAll({ type: 'CodeView' }).map((node) => String(node.props?.code))
+  const code = () => view.findAll({ type: 'CodeView' }).map((node) => {
+    assert.equal(node.props?.wrap, true, 'long commands must wrap')
+    return String(node.props?.code)
+  })
   assert.deepEqual(code(), [])
   await view.press({ type: 'IconButton', label: 'Show full command: Add a feature' })
   assert.deepEqual(code(), ['$poteto-mode Add <feature>, verify <acceptance criteria> and preserve <existing behavior>.'])
@@ -391,6 +446,38 @@ test('overlapping copies leave the latest command on the clipboard and late rece
   await cleanup()
 })
 
+test('a prefix that flips with the installed hosts drops earlier and pending copy receipts', async () => {
+  const receipts = (view: View) => view.findAll({ type: 'IconButton', label: /^Copied/ }).map((node) => node.label)
+  const installAntigravity = async (view: View) => {
+    await view.press({ type: 'Button', text: 'Setup' })
+    await view.press({ type: 'Button', text: 'Manage' })
+    await view.press(view.findAll({ type: 'Button', text: 'Install' })[0])
+    await view.press({ type: 'Button', text: 'Quick Start' })
+  }
+
+  const done = await mountPanel({ installed: { codex: true } })
+  await done.view.press({ type: 'IconButton', label: 'Copy: $how' })
+  assert.deepEqual(receipts(done.view), ['Copied: $how'])
+  await installAntigravity(done.view)
+  assert.deepEqual(done.calls, ['copy:$how', 'sync:antigravity'])
+  assert.deepEqual(receipts(done.view), [])
+  assert.ok(done.view.find({ type: 'IconButton', label: 'Copy: /how' }))
+  await done.view.press({ type: 'Button', text: '$' })
+  assert.deepEqual(receipts(done.view), [])
+  await done.cleanup()
+
+  const gate = Promise.withResolvers<void>()
+  const pending = await mountPanel({ installed: { codex: true }, copyWorks: false, onCopy: () => gate.promise })
+  const copying = pending.view.press({ type: 'IconButton', label: 'Copy: $how' })
+  await installAntigravity(pending.view)
+  gate.resolve()
+  await copying
+  assert.deepEqual(pending.calls, ['copy:$how', 'sync:antigravity'])
+  assert.ok(pending.view.find({ type: 'IconButton', label: 'Copy: /how' }))
+  assert.equal(pending.view.findAll({ type: 'CodeView' }).length, 0, 'a late failure must not open a command that was never tried')
+  await pending.cleanup()
+})
+
 test('examples keep the limits their playbooks set', () => {
   const prompt = (id: string, lang: 'zh' | 'en') => {
     const item = exampleGroups.flatMap((group) => group.items).find((entry) => entry.id === id)
@@ -410,6 +497,8 @@ test('examples keep the limits their playbooks set', () => {
     for (const rule of zh) assert.match(prompt(id, 'zh'), rule)
     for (const rule of en) assert.match(prompt(id, 'en'), rule)
   }
+  const landStack = exampleGroups.flatMap((group) => group.items).find((entry) => entry.id === 'land-stack')
+  assert.match(landStack!.body.en, /^Independent verifier /, 'the collapsed row truncates the end of the subtitle')
   assert.equal(/按顺序|in order/.test(prompt('autopilot-stack', 'zh') + prompt('autopilot-stack', 'en')), false)
 })
 
