@@ -35,7 +35,7 @@ Orca 通过任务书交付角色指令。仅凭启动成功、模型名称或工
 
 极简 v1 架构重构（commit `88d4d5c`）移除旧版独立控制面脚本与本地模型表，改为纯 Markdown 适配与配置驱动派工。`Issue #21` 在此基础上进一步演进为五项稀疏覆盖：
 
-- [安装与配置同步](../../scripts/install.mjs) 将纯 Markdown 技能树与原生角色直接写入已选一等宿主（`claude`、`codex`、`antigravity`），并将配置保存在 `~/.config/pstack-orca/config.json`（格式见[参考手册](../reference.zh-CN.md#配置文件)）。
+- [安装与配置同步](../../scripts/install.mjs) 将纯 Markdown 技能树与原生角色直接写入已选一等宿主（`claude`、`codex`、`antigravity`），将轻量路由配置保存在 `~/.config/pstack-orca/config.json`，将安装元数据与文件哈希清单保存在 `~/.config/pstack-orca/install-state.json`（格式见[参考手册](../reference.zh-CN.md#配置文件)）。
 - [路由校验与跨厂商裁判解析](../../scripts/routing.mjs) 校验五项稀疏覆盖（`code`、`judgment`、`swarm`、`reviewers`、`judge`），对旧版三字段配置执行 fail-closed（失败关闭）自动转换，并对有序 `judge` 列表执行模型感知的跨厂商校验。
 - [Orca 适配说明](../../adapter/orca.md) 定义统一任务书模板、五项职责派工映射、默认省略 `--model` / `--effort`、模型/CLI 不可用单次无 `--retry-of` 回退及回执核对约定。
 

@@ -11,6 +11,7 @@ All notable changes to `pstack-orca` are documented in this file.
 - Full Chinese translation of the upstream guide (overview and 10 chapters) in the Visual Guide. Chapters follow the page language, and a button in each chapter swaps the original and the translation. Links to a section land on the same heading in both languages. `guide/chapters-zh/` holds the translations, and the build fails when one is missing, incomplete, or older than its upstream chapter.
 
 ### Changed
+- Split `~/.config/pstack-orca/config.json` (lightweight `version` + `routing` config for users and AI sessions) from `~/.config/pstack-orca/install-state.json` (`version`, `pluginVersion`, and `installed` per-file SHA-256 manifests), with seamless read compatibility and atomic lossless migration on `sync`, `remove`, `save-routing`, and activation resync.
 - **pstack setup** is a new HTML panel. It opens on Quick Start when a CLI is installed and nothing needs attention, otherwise on Setup. All 14 task examples fit on one screen at common sidebar sizes, each with its limit beside the title. Skills and principles are grouped.
 - The panel, Visual Guide and store images share a cool graphite and ice-blue theme with system sans-serif type. Light and dark text reaches at least 4.5:1 contrast, including on hovered buttons.
 - The command stays visible at the bottom. Fill in its blanks in place, switch between `/` and `$`, and copy with one button or Enter. When the clipboard fails, the full command is selected for Ctrl/⌘+C.

@@ -2,18 +2,30 @@
 
 ## Configuration
 
-Path: `~/.config/pstack-orca/config.json` (or `$XDG_CONFIG_HOME/pstack-orca/config.json` when `--home` is omitted and `XDG_CONFIG_HOME` is set). `XDG_CONFIG_HOME` may lie outside home or be a symlink; a symlinked `pstack-orca` directory or config file inside it is refused. `sync` and `remove` change no skill file when `config.json` is not writable.
+Directory: `~/.config/pstack-orca/` (or `$XDG_CONFIG_HOME/pstack-orca/` when `--home` is omitted and `XDG_CONFIG_HOME` is set). `XDG_CONFIG_HOME` may lie outside home or be a symlink; a symlinked `pstack-orca` directory or config/state file inside it is refused. `sync` and `remove` change no skill file when the required config/state files are not writable.
 
-Default configuration (all roles use Orca **Settings > Agents** defaults):
+Settings are split into two files so AI sessions read only lightweight routing overrides without hash noise:
+
+- `config.json` (lightweight user/AI routing config; never stores `installed` file hashes):
+
+```json
+{
+  "version": 1,
+  "routing": {}
+}
+```
+
+- `install-state.json` (installer-only metadata and per-file SHA-256 ownership manifest):
 
 ```json
 {
   "version": 1,
   "pluginVersion": "0.7.1",
-  "routing": {},
   "installed": {}
 }
 ```
+
+Legacy monolithic `config.json` files (containing both `routing` and `installed`) remain readable before migration and migrate automatically on the next `sync`, `remove`, `save-routing`, or activation resync by writing `install-state.json` atomically first and then slimming `config.json`.
 
 `routing` is a sparse override map across five roles. Only overridden keys are stored; deleting a key (or clicking reset in the panel) restores Orca defaults for that role:
 
@@ -40,7 +52,7 @@ Default configuration (all roles use Orca **Settings > Agents** defaults):
 - `judge`: ordered non-empty list of seats. Omitted runs automatic cross-vendor selection. Seats with `model` resolve vendor from `resolvedModel || model` first; seats without `model` use the two-step catalog check. Never falls back to a same-vendor default.
 - Legacy 3-field configs (`worker`, `reviewers`, `judge`) are auto-migrated fail-closed on read (mixed legacy/new keys or invalid types fail with `invalid_config`).
 - Manually corrupted `routing` falls back to `{}` at runtime, reports `routingError` in `status`, and is preserved untouched across `sync` and `remove` until overwritten by `save-routing`.
-- `installed.<host>.files`: exact path to SHA-256 map used for unmanaged/modified protection and reference-counted removal.
+- `install-state.json` -> `installed.<host>.files`: exact path to SHA-256 map used for unmanaged/modified protection and reference-counted removal.
 
 Manual sessions and [project Bots](orca-bot-contract.md) use the same `pstack-autopilot` settings. The `code` author writes directly. Delegated read-only lookups use `judgment`. For blind review, `judge` selects one seat from a different vendor than the actual writer. Arena also uses `judge`. Arena and Interrogate use the full `reviewers` panel.
 

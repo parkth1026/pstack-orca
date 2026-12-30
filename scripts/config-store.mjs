@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { assertWritable, lstatOrNull, resolveHome, writeFileAtomic } from './user-files.mjs'
 
+export const CONFIG_FILE = 'config.json'
+export const INSTALL_STATE_FILE = 'install-state.json'
+
 function locate(name, home) {
   const xdg = process.env.XDG_CONFIG_HOME
   if (!home && xdg) {

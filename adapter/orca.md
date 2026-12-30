@@ -6,7 +6,7 @@ Use these runtime rules for all bundled workflows. They override conflicting hos
 
 Resolve the Orca executable once per session: `$ORCA_CLI_COMMAND` when set, `orca-dev` in a dev checkout, `orca-ide` on Linux outside an Orca terminal, or `orca` otherwise.
 
-Read `$XDG_CONFIG_HOME/pstack-orca/config.json` when `XDG_CONFIG_HOME` is nonempty, otherwise `~/.config/pstack-orca/config.json` (read only the top-level JSON key `routing`, regardless of key order or where `installed` appears).
+Read `$XDG_CONFIG_HOME/pstack-orca/config.json` when `XDG_CONFIG_HOME` is nonempty, otherwise `~/.config/pstack-orca/config.json` (read top-level `routing`; installer manifests live separately in `install-state.json`).
 
 `routing` stores sparse overrides only (`{}` or missing/invalid `routing` means Orca **Settings > Agents** defaults, omitting `--model` and `--effort`).
 

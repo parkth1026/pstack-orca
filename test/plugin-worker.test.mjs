@@ -76,15 +76,15 @@ test('plugin worker registers seven handlers, updates statusBar, and auto-resync
   assert.equal(syncRes.ok, true)
   assert.match(mock.statusUpdates.at(-1).text, new RegExp(`v${PLUGIN_VERSION.replaceAll('.', '\\.')}`))
 
-  const cfgPath = join(fakeHome, '.config', 'pstack-orca', 'config.json')
-  const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'))
-  cfg.pluginVersion = '0.6.0'
-  writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf8')
+  const statePath = join(fakeHome, '.config', 'pstack-orca', 'install-state.json')
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
+  state.pluginVersion = '0.6.0'
+  writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8')
 
   const mock2 = makeMockOrca()
   await activate(mock2.orca)
   assert.ok(mock2.logs.some((l) => l.includes('auto-resync')))
-  assert.equal(JSON.parse(readFileSync(cfgPath, 'utf8')).pluginVersion, PLUGIN_VERSION)
+  assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pluginVersion, PLUGIN_VERSION)
 
   const rmRes = await mock2.handlers.get('remove')({ hosts: ['codex'] })
   assert.equal(rmRes.ok, true)

@@ -67,7 +67,7 @@ Other installed Orca CLIs can still be used as passthrough targets in `routing` 
 
 The `trusted-worker` runs with your account's access to this machine. `capabilities: []` means no additional Orca API grants require consent. The plugin sends no telemetry.
 
-- On activation, `main.mjs` can automatically sync previously installed hosts when the version changes, the bundle adds a file or tracked content changes. Manual and automatic sync write to the host directories above. Routing and file hashes live in `~/.config/pstack-orca/config.json` or `$XDG_CONFIG_HOME/pstack-orca/config.json` when set.
+- On activation, `main.mjs` can automatically sync previously installed hosts when the version changes, the bundle adds a file or tracked content changes. Manual and automatic sync write to the host directories above. Routing lives in `~/.config/pstack-orca/config.json` and installer file hashes live in `~/.config/pstack-orca/install-state.json` (or under `$XDG_CONFIG_HOME/pstack-orca/` when set).
 - The worker calls `statusBar.update` and runs the `orca` CLI to list installed agents and models and open or reuse a guide tab. Copying a command starts a clipboard subprocess (PowerShell, `pbcopy`, `wl-copy` or `xclip`).
 - Opening the offline guide starts a read-only server on `127.0.0.1` with a temporary port. It checks the HTTP `Host` header and serves only GET and HEAD requests.
 - If you invoke `watch-pr`, it can run `bun install --frozen-lockfile` under `poteto-mode/scripts/`, download dependencies into `node_modules/` and query GitHub through `gh`.
@@ -81,7 +81,7 @@ Update in place. The three `watch-pr` tests use `.spec.ts` in the repository and
 ## Uninstall
 
 1. In **pstack setup**, open **Setup**. Under **Install**, click **Remove** for each installed host.
-2. Review shared skills, user-modified files, optional Bun dependencies and `config.json`. Codex and Antigravity share skills until the last owner is removed. Keep any settings or edits you need.
+2. Review shared skills, user-modified files, optional Bun dependencies, `config.json` and `install-state.json`. Codex and Antigravity share skills until the last owner is removed. Keep any settings or edits you need.
 3. Run `orca plugin uninstall parkth1026.parkth1026-pstack-orca`. This removes the Orca plugin. External files can remain.
 
 ## Try it

@@ -2,18 +2,30 @@
 
 ## 配置文件
 
-路径：`~/.config/pstack-orca/config.json`（未显式指定 `--home` 且存在 `XDG_CONFIG_HOME` 时，使用 `$XDG_CONFIG_HOME/pstack-orca/config.json`）。`XDG_CONFIG_HOME` 可以在 home 之外，也可以是 symlink；其中的 `pstack-orca` 目录或配置文件是 symlink 时拒绝写入。`config.json` 不可写时，`sync` 与 `remove` 不改动任何技能文件。
+目录：`~/.config/pstack-orca/`（未显式指定 `--home` 且存在 `XDG_CONFIG_HOME` 时，使用 `$XDG_CONFIG_HOME/pstack-orca/`）。`XDG_CONFIG_HOME` 可以在 home 之外，也可以是 symlink；其中的 `pstack-orca` 目录或配置/状态文件是 symlink 时拒绝写入。需要写入的配置或状态文件不可写时，`sync` 与 `remove` 不改动任何技能文件。
 
-默认配置（全部职责沿用 Orca **Settings > Agents** 默认值）：
+配置与安装状态拆分为两个文件，让 AI 会话只读取轻量路由覆盖，不受大体积哈希清单干扰：
+
+- `config.json`（轻量用户/AI 路由配置，不保存 `installed` 文件哈希）：
+
+```json
+{
+  "version": 1,
+  "routing": {}
+}
+```
+
+- `install-state.json`（安装器专用元数据与逐文件 SHA-256 归属清单）：
 
 ```json
 {
   "version": 1,
   "pluginVersion": "0.7.1",
-  "routing": {},
   "installed": {}
 }
 ```
+
+旧版单体 `config.json`（同时包含 `routing` 与 `installed`）在迁移前可直接只读识别；在下次 `sync`、`remove`、`save-routing` 或激活自动同步时自动无损迁移——先原子写入 `install-state.json`，再精简 `config.json`。
 
 `routing` 采用五项职责稀疏覆盖，仅保存用户改动过的项；删掉某键（或在面板点"恢复默认"）即恢复该项默认值：
 
@@ -40,7 +52,7 @@
 - `judge`：有序非空席位数组。缺省时执行自动跨厂商校验。条目带 `model` 时先按 `resolvedModel || model` 判厂商，不带 `model` 时走两步目录检查；列表耗尽回退自动选择时同样不得落到同厂商默认。
 - 旧版三字段配置（`worker`、`reviewers`、`judge`）在读取时按严格规则（fail-closed）自动转换；混合新旧键或非法类型返回 `invalid_config`。
 - 手工改坏的 `routing` 按 `{}` 运行并在 `status` 中报告 `routingError`，`sync` 与 `remove` 保留原损坏字段不动，直到重新 `save-routing` 覆盖。
-- `installed.<host>.files`：逐文件绝对路径与 SHA-256 清单，用于未受管/已改动文件保护及共享目录引用计数移除。
+- `install-state.json` 中的 `installed.<host>.files`：逐文件绝对路径与 SHA-256 清单，用于未受管/已改动文件保护及共享目录引用计数移除。
 
 手动会话与[项目 Bot](orca-bot-contract.md) 共用 `pstack-autopilot` 设置。`code` 作者直接写入，委派只读查证用 `judgment`。`judge` 负责 Arena 裁判，也按实际作者的模型厂商选择一名异厂商盲审员。Arena 和 Interrogate 使用 `reviewers` 全部席位。
 

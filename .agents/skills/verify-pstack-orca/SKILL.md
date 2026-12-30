@@ -26,7 +26,7 @@ The CLI needs no resident server. The browser checks compare the standalone stat
    node scripts/install.mjs sync --home "$HOME_DIR" --hosts codex,antigravity,claude --json
    ```
 
-   The home is usable when the command exits `0`, returns `"ok": true`, `"skipped": []`, and `"writtenFiles": 425`, and `<HOME_DIR>/.config/pstack-orca/config.json` exists with `"version": 1`.
+   The home is usable when the command exits `0`, returns `"ok": true`, `"skipped": []`, and `"writtenFiles": 425`, `<HOME_DIR>/.config/pstack-orca/config.json` exists with lightweight `"version": 1` + `"routing"` (no `"installed"`), and `<HOME_DIR>/.config/pstack-orca/install-state.json` exists with `"version": 1`, `"pluginVersion"`, and `"installed"`.
 3. Teardown: run the Cleanup command when done. Nothing stays resident between commands.
 
 `HOME_DIR` and every path printed by Node are native OS paths. Do not pass Git Bash `/tmp/...` paths to `node` commands; native `node.exe` can resolve them against the current drive root.
@@ -65,7 +65,7 @@ Harness: `scripts/install.mjs` run from the repository root with explicit `--hom
 
 Driving conventions:
 
-- Pass `--home "$HOME_DIR"` to every `scripts/install.mjs` command. Omitting it targets the real user profile (`~/.agents/skills/`, `~/.claude/`, `~/.codex/`, `~/.gemini/config/`, `~/.config/pstack-orca/config.json`) and corrupts the user's setup.
+- Pass `--home "$HOME_DIR"` to every `scripts/install.mjs` command. Omitting it targets the real user profile (`~/.agents/skills/`, `~/.claude/`, `~/.codex/`, `~/.gemini/config/`, `~/.config/pstack-orca/config.json`, `~/.config/pstack-orca/install-state.json`) and corrupts the user's setup.
 - Use `--json` for assertions and parse with `node -e`. Inspect both exit code and JSON fields (`ok`, `code`, `skipped`, `keptSharedFiles`, `keptModified`, `legacy`). Note that `sync` exits `0` even when unmanaged, modified, or symlinked files are recorded in `skipped`.
 - Feature recipes live in `features/`: [sync and remove](./features/sync-remove.md), [CLI routing](./features/routing.md), [legacy cleanup](./features/legacy-cleanup.md), [plugin and UI](./features/plugin-ui.md).
 
@@ -88,7 +88,7 @@ Each proof records:
 
 - The exact command, exit code, stdout, and stderr.
 - The resulting filesystem state, not only JSON: use the `snapshot` helper before and after a step. A read-only or blocked-sync proof must show identical `before.json` and `after.json`.
-- Side effects: installed file counts per host, shared `~/.agents/skills/` refcount behavior, `<home>/.config/pstack-orca/config.json`, preserved unmanaged/modified files, and legacy path cleanup.
+- Side effects: installed file counts per host, shared `~/.agents/skills/` refcount behavior, `<home>/.config/pstack-orca/config.json` and `install-state.json`, preserved unmanaged/modified files, and legacy path cleanup.
 
 Proof standards:
 

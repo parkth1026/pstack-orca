@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import fs, { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -112,11 +113,11 @@ test('autopilot joins both shared manifests and is removed only with their last 
   const shared = join(home, '.agents', 'skills', 'pstack-autopilot', 'SKILL.md')
   const claude = join(home, '.claude', 'skills', 'pstack-autopilot', 'SKILL.md')
   assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
-  const path = join(home, '.config', 'pstack-orca', 'config.json')
-  const config = JSON.parse(readFileSync(path, 'utf8'))
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
   for (const host of hosts) {
     const file = host === 'claude' ? claude : shared
-    assert.ok(config.installed[host].files[file.replaceAll('\\', '/')])
+    assert.ok(state.installed[host].files[file.replaceAll('\\', '/')])
     assert.match(readFileSync(file, 'utf8'), /name: pstack-autopilot/)
   }
   for (const host of hosts) {
@@ -572,7 +573,8 @@ test('saveRouting validates sparse and legacy inputs, preserves key order, and r
 
   const disk = JSON.parse(readFileSync(configPath, 'utf8'))
   assert.deepEqual(disk.routing, sparse)
-  assert.deepEqual(Object.keys(disk), ['version', 'pluginVersion', 'routing', 'installed'])
+  assert.deepEqual(Object.keys(disk), ['version', 'routing'])
+  assert.equal(existsSync(join(home, '.config', 'pstack-orca', 'install-state.json')), false)
 
   assert.equal(syncHosts({ home, hosts: ['unknown'] }).code, 'invalid_hosts')
 })
@@ -583,10 +585,13 @@ for (const action of ['sync', 'autoResyncIfNeeded']) {
     const hosts = ['codex']
     assert.equal(syncHosts({ home, hosts }).ok, true)
     const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+    const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
     const config = JSON.parse(readFileSync(configPath, 'utf8'))
-    config.pluginVersion = '0.6.0'
+    const state = JSON.parse(readFileSync(statePath, 'utf8'))
+    state.pluginVersion = '0.6.0'
     config.routing = { worker: 'codex', reviewers: ['claude'], judge: 'claude' }
     writeFileSync(configPath, JSON.stringify(config))
+    writeFileSync(statePath, JSON.stringify(state))
 
     const expected = {
       code: { agent: 'codex' },
@@ -607,13 +612,16 @@ for (const action of ['sync', 'autoResyncIfNeeded']) {
 test('hand-broken routing runs as default, reports routingError, survives sync/remove/autoResync, and clears on saveRouting', (t) => {
   const home = makeTempHome(t)
   const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
   const broken = { code: { agent: 'claude' }, reviewer: [{ agent: 'codex' }] }
 
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
   const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
   cfg.routing = broken
-  cfg.pluginVersion = '0.6.0'
+  state.pluginVersion = '0.6.0'
   writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
+  writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8')
 
   const st = statusReport({ home })
   assert.equal(st.ok, true)
@@ -636,23 +644,25 @@ test('hand-broken routing runs as default, reports routingError, survives sync/r
   assert.equal(statusReport({ home }).routingError, undefined)
 })
 
-test('malformed JSON in config.json returns invalid_config across all operations without overwriting disk', (t) => {
-  const home = makeTempHome(t)
-  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
-  const raw = '{ "version": 1, "routing": { bad json '
-  mkdirSync(dirname(configPath), { recursive: true })
-  writeFileSync(configPath, raw, 'utf8')
+test('malformed JSON in config.json or install-state.json returns invalid_config across all operations without overwriting disk', (t) => {
+  for (const name of ['config.json', 'install-state.json']) {
+    const home = makeTempHome(t)
+    const targetPath = join(home, '.config', 'pstack-orca', name)
+    const raw = '{ "version": 1, "broken": { bad json '
+    mkdirSync(dirname(targetPath), { recursive: true })
+    writeFileSync(targetPath, raw, 'utf8')
 
-  for (const res of [
-    statusReport({ home }),
-    syncHosts({ home, hosts: ['claude'] }),
-    removeHosts({ home, hosts: ['claude'] }),
-    saveRouting({ home, routing: {} }),
-    autoResyncIfNeeded({ home }),
-  ]) {
-    assert.equal(res.ok, false)
-    assert.equal(res.code, 'invalid_config')
-    assert.equal(readFileSync(configPath, 'utf8'), raw)
+    for (const res of [
+      statusReport({ home }),
+      syncHosts({ home, hosts: ['claude'] }),
+      removeHosts({ home, hosts: ['claude'] }),
+      saveRouting({ home, routing: {} }),
+      autoResyncIfNeeded({ home }),
+    ]) {
+      assert.equal(res.ok, false)
+      assert.equal(res.code, 'invalid_config')
+      assert.equal(readFileSync(targetPath, 'utf8'), raw)
+    }
   }
 })
 
@@ -703,45 +713,51 @@ test('CLI save-routing supports --routing-file, --reset, legacy flags, rejects m
 function installedFixture(t, hosts = ['codex']) {
   const home = makeTempHome(t)
   assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
-  const path = join(home, '.config', 'pstack-orca', 'config.json')
-  const read = () => JSON.parse(readFileSync(path, 'utf8'))
-  const config = read()
-  const save = () => writeFileSync(path, JSON.stringify(config))
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const readConfig = () => JSON.parse(readFileSync(configPath, 'utf8'))
+  const readState = () => JSON.parse(readFileSync(statePath, 'utf8'))
+  const config = readConfig()
+  const state = readState()
+  const save = () => {
+    writeFileSync(configPath, JSON.stringify(config))
+    writeFileSync(statePath, JSON.stringify(state))
+  }
   const skill = (name) => join(home, '.agents', 'skills', name, 'SKILL.md').replaceAll('\\', '/')
-  return { home, config, read, save, skill }
+  return { home, config, state, read: readState, readConfig, readState, save, skill }
 }
 
 test('same-version activation persists valid legacy routing exactly once for installed hosts', (t) => {
-  const { home, config, read, save } = installedFixture(t)
+  const { home, config, state, readConfig, save } = installedFixture(t)
   config.routing = { worker: 'codex', reviewers: ['claude'], judge: 'claude' }
   save()
   const expected = statusReport({ home }).routing
   assert.equal(expected.code.agent, 'codex')
-  assert.deepEqual(read(), config)
+  assert.deepEqual(readConfig(), config)
   assert.deepEqual(autoResyncIfNeeded({ home }).synced, ['codex'])
-  assert.deepEqual(read(), { ...config, routing: expected })
+  assert.deepEqual(readConfig(), { ...config, routing: expected })
   assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
 
   config.routing.worker = 'bad id'
   save()
   assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
-  assert.deepEqual(read(), config)
+  assert.deepEqual(readConfig(), config)
   config.routing.worker = 'codex'
-  config.installed = {}
+  state.installed = {}
   save()
   assert.equal(autoResyncIfNeeded({ home }).reason, 'no_hosts')
-  assert.deepEqual(read(), config)
+  assert.deepEqual(readConfig(), config)
 })
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
 for (const hosts of [['codex', 'antigravity'], ['antigravity', 'codex']]) {
   test('single-host upgrade refreshes both owners with ' + hosts[0] + ' installed first', (t) => {
-    const { home, config, read, save, skill } = installedFixture(t, hosts)
+    const { home, state, read, save, skill } = installedFixture(t, hosts)
     const path = skill('pstack-autopilot')
     const desired = readFileSync(path)
     writeFileSync(path, 'previous bundle')
-    for (const id of hosts) config.installed[id].files[path] = hash('previous bundle')
+    for (const id of hosts) state.installed[id].files[path] = hash('previous bundle')
     save()
     assert.equal(syncHosts({ home, hosts: ['codex'] }).writtenFiles, 1)
     assert.deepEqual(readFileSync(path), desired)
@@ -756,10 +772,10 @@ for (const hosts of [['codex', 'antigravity'], ['antigravity', 'codex']]) {
 
 test('interrupted upgrade repairs stale ownership without rewriting the desired bytes', (t) => {
   const hosts = ['codex', 'antigravity']
-  const { home, config, read, save, skill } = installedFixture(t, hosts)
+  const { home, state, read, save, skill } = installedFixture(t, hosts)
   const path = skill('pstack-autopilot')
   const desired = hash(readFileSync(path))
-  for (const id of hosts) config.installed[id].files[path] = hash('previous bundle')
+  for (const id of hosts) state.installed[id].files[path] = hash('previous bundle')
   save()
   const result = autoResyncIfNeeded({ home })
   assert.equal(result.writtenFiles, 0)
@@ -769,11 +785,11 @@ test('interrupted upgrade repairs stale ownership without rewriting the desired 
 })
 
 test('a blocked ancestor allows other updates, settles, and recovers when cleared', (t) => {
-  const { home, config, save, skill } = installedFixture(t)
+  const { home, state, save, skill } = installedFixture(t)
   const blocked = skill('pstack-autopilot')
   const missing = skill('teach')
   for (const path of [blocked, missing]) {
-    delete config.installed.codex.files[path]
+    delete state.installed.codex.files[path]
     rmSync(path)
   }
   save()
@@ -800,10 +816,11 @@ for (const [ancestor, affected, unaffected] of [
 ]) {
   test(`activation settles and recovers from a file at ${ancestor}`, (t) => {
     const home = makeTempHome(t)
-    const path = join(home, '.config', 'pstack-orca', 'config.json')
-    mkdirSync(dirname(path), { recursive: true })
+    const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+    const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+    mkdirSync(dirname(configPath), { recursive: true })
     const installed = { codex: { files: {} }, antigravity: { files: {} } }
-    writeFileSync(path, JSON.stringify({ version: 1, pluginVersion: 'old', installed }))
+    writeFileSync(configPath, JSON.stringify({ version: 1, pluginVersion: 'old', installed }))
     const blocker = join(home, ancestor)
     mkdirSync(dirname(blocker), { recursive: true })
     writeFileSync(blocker, 'mine')
@@ -815,7 +832,8 @@ for (const [ancestor, affected, unaffected] of [
     assert.ok(first.skipped.some((s) => s.path === dest && s.reason === 'existing_unmanaged_file'))
     assert.equal(readFileSync(blocker, 'utf8'), 'mine')
     assert.equal(existsSync(join(home, unaffected)), true)
-    assert.equal(JSON.parse(readFileSync(path, 'utf8')).pluginVersion, PLUGIN_VERSION)
+    assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pluginVersion, PLUGIN_VERSION)
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(configPath, 'utf8'))), ['version', 'routing'])
 
     rmSync(blocker)
     assert.deepEqual(autoResyncIfNeeded({ home }).skipped, [])
@@ -842,10 +860,10 @@ test('a link above the host directory blocks removal and sync outside home', (t)
 })
 
 test('remove deletes managed files with differently cased home', (t) => {
-  const { home, config, read } = installedFixture(t)
+  const { home, state, read } = installedFixture(t)
   const alias = home.replace('pstack-install-test-', 'PSTACK-INSTALL-TEST-')
   if (!existsSync(alias)) return t.skip('case-sensitive filesystem')
-  const files = Object.keys(config.installed.codex.files)
+  const files = Object.keys(state.installed.codex.files)
   const result = removeHosts({ home: alias, hosts: ['codex'] })
   assert.equal(result.deletedFiles, files.length)
   assert.deepEqual(result.keptModified, [])
@@ -854,13 +872,13 @@ test('remove deletes managed files with differently cased home', (t) => {
 })
 
 test('sync deletes retired files with differently cased home', (t) => {
-  const { home, config, save, read, skill } = installedFixture(t)
+  const { home, state, save, read, skill } = installedFixture(t)
   const alias = home.replace('pstack-install-test-', 'PSTACK-INSTALL-TEST-')
   if (!existsSync(alias)) return t.skip('case-sensitive filesystem')
   const retired = skill('retired')
   mkdirSync(dirname(retired))
   writeFileSync(retired, 'old')
-  config.installed.codex.files[retired] = hash('old')
+  state.installed.codex.files[retired] = hash('old')
   save()
   assert.deepEqual(syncHosts({ home: alias, hosts: ['codex'] }).skipped, [])
   assert.equal(existsSync(retired), false)
@@ -868,9 +886,9 @@ test('sync deletes retired files with differently cased home', (t) => {
 })
 
 test('equivalent manifest paths neither retrigger activation nor lose modified ownership', (t) => {
-  const { home, config, read, save, skill } = installedFixture(t)
+  const { home, state, read, save, skill } = installedFixture(t)
   const path = skill('teach')
-  const files = config.installed.codex.files
+  const files = state.installed.codex.files
   const expected = files[path]
   const alias = ['win32', 'darwin'].includes(process.platform)
     ? path.replace(/[a-zA-Z]/, (c) => c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase())
@@ -889,13 +907,13 @@ test('equivalent manifest paths neither retrigger activation nor lose modified o
 
 test('retired bundle files disappear only after their last owner syncs and only if unchanged', (t) => {
   const hosts = ['codex', 'antigravity']
-  const { home, config, read, save, skill } = installedFixture(t, hosts)
+  const { home, state, read, save, skill } = installedFixture(t, hosts)
   const retired = skill('retired')
   const modified = skill('retired-custom')
   for (const path of [retired, modified]) {
     mkdirSync(dirname(path))
     writeFileSync(path, path === modified ? 'mine' : 'old')
-    for (const id of hosts) config.installed[id].files[path] = hash('old')
+    for (const id of hosts) state.installed[id].files[path] = hash('old')
   }
   save()
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
@@ -913,37 +931,41 @@ test('autoResyncIfNeeded is idempotent and updates drifted unmodified files', (t
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
   assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
 
-  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
-  const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
-  cfg.pluginVersion = '0.6.0'
-  writeFileSync(configPath, JSON.stringify(cfg, null, 2), 'utf8')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
+  state.pluginVersion = '0.6.0'
+  writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8')
 
   const resync = autoResyncIfNeeded({ home })
   assert.equal(resync.ok, true)
   assert.equal(resync.autoResynced, true)
-  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).pluginVersion, PLUGIN_VERSION)
+  assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pluginVersion, PLUGIN_VERSION)
 })
 
 test('a new bundle path alone triggers one activation without normalizing saved routing', (t) => {
   const home = makeTempHome(t)
   const hosts = ['antigravity', 'codex']
   assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
-  const path = join(home, '.config', 'pstack-orca', 'config.json')
-  const config = JSON.parse(readFileSync(path, 'utf8'))
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const config = JSON.parse(readFileSync(configPath, 'utf8'))
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
   config.routing = { code: [{ agent: 'codex' }] }
   const added = join(home, '.agents', 'skills', 'pstack-autopilot', 'SKILL.md').replaceAll('\\', '/')
-  for (const id of hosts) delete config.installed[id].files[added]
+  for (const id of hosts) delete state.installed[id].files[added]
   rmSync(added)
-  writeFileSync(path, JSON.stringify(config))
+  writeFileSync(configPath, JSON.stringify(config))
+  writeFileSync(statePath, JSON.stringify(state))
 
   const result = autoResyncIfNeeded({ home })
   assert.deepEqual(result.synced, hosts)
   assert.equal(result.writtenFiles, 1)
   assert.deepEqual(result.skipped, [])
-  const after = JSON.parse(readFileSync(path, 'utf8'))
-  assert.deepEqual(after.routing, config.routing)
+  const afterConfig = JSON.parse(readFileSync(configPath, 'utf8'))
+  const afterState = JSON.parse(readFileSync(statePath, 'utf8'))
+  assert.deepEqual(afterConfig.routing, config.routing)
   assert.deepEqual(statusReport({ home }).routing, { code: { agent: 'codex' } })
-  for (const id of hosts) assert.ok(after.installed[id].files[added])
+  for (const id of hosts) assert.ok(afterState.installed[id].files[added])
   assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
 })
 
@@ -953,10 +975,11 @@ test('same-version activation adds missing paths once and leaves conflicts alone
   const routing = { code: { agent: 'codex' }, judge: [{ agent: 'claude' }] }
   assert.equal(saveRouting({ home, routing }).ok, true)
   assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
-  const path = join(home, '.config', 'pstack-orca', 'config.json')
-  const config = JSON.parse(readFileSync(path, 'utf8'))
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
   const skill = (name) => join(home, '.claude', 'skills', name, 'SKILL.md').replaceAll('\\', '/')
-  const files = config.installed.claude.files
+  const files = state.installed.claude.files
   const added = skill('pstack-autopilot')
   const expected = readFileSync(added)
   delete files[added]
@@ -971,7 +994,7 @@ test('same-version activation adds missing paths once and leaves conflicts alone
   const outside = makeTempHome(t)
   rmSync(dirname(linked), { recursive: true })
   symlinkSync(outside, dirname(linked), process.platform === 'win32' ? 'junction' : 'dir')
-  writeFileSync(path, JSON.stringify(config))
+  writeFileSync(statePath, JSON.stringify(state))
 
   const result = autoResyncIfNeeded({ home })
   assert.deepEqual(result.synced, hosts)
@@ -982,12 +1005,14 @@ test('same-version activation adds missing paths once and leaves conflicts alone
     { path: unmanaged, reason: 'existing_unmanaged_file' },
   ])
   assert.deepEqual(readFileSync(added), expected)
-  const after = JSON.parse(readFileSync(path, 'utf8'))
-  assert.deepEqual(Object.keys(after).sort(), ['installed', 'pluginVersion', 'routing', 'version'])
-  assert.deepEqual(after.routing, routing)
-  assert.deepEqual(Object.keys(after.installed), hosts)
-  assert.equal(after.pluginVersion, PLUGIN_VERSION)
-  assert.ok(after.installed.claude.files[added])
+  const afterConfig = JSON.parse(readFileSync(configPath, 'utf8'))
+  const afterState = JSON.parse(readFileSync(statePath, 'utf8'))
+  assert.deepEqual(Object.keys(afterConfig), ['version', 'routing'])
+  assert.deepEqual(afterConfig.routing, routing)
+  assert.deepEqual(Object.keys(afterState), ['version', 'pluginVersion', 'installed'])
+  assert.deepEqual(Object.keys(afterState.installed), hosts)
+  assert.equal(afterState.pluginVersion, PLUGIN_VERSION)
+  assert.ok(afterState.installed.claude.files[added])
   assert.equal(autoResyncIfNeeded({ home }).synced, false)
   assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
   assert.equal(readFileSync(modified, 'utf8'), 'custom')
@@ -1002,7 +1027,9 @@ test('syncHosts recovers idempotently from an interrupted first sync and preserv
   const totalCodexFiles = seed.writtenFiles
 
   const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
   rmSync(configPath)
+  rmSync(statePath)
 
   const missingFiles = [
     join(home, '.codex', 'agents', 'comment-sicko.toml'),
@@ -1027,8 +1054,8 @@ test('syncHosts recovers idempotently from an interrupted first sync and preserv
   assert.equal(res.skipped[0].reason, 'existing_unmanaged_file')
   assert.equal(res.skipped[0].path, unmanaged.replaceAll('\\', '/'))
 
-  const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
-  const tracked = cfg.installed.codex.files
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
+  const tracked = state.installed.codex.files
   assert.equal(Object.keys(tracked).length, totalCodexFiles - 1)
   for (const file of adoptedFiles) {
     assert.ok(tracked[file.replaceAll('\\', '/')])
@@ -1066,9 +1093,9 @@ test('byte-identical case-alias file is not adopted and stays skipped as existin
   assert.equal(syncRes.skipped[0].reason, 'existing_unmanaged_file')
   assert.equal(syncRes.skipped[0].path, lowerKey)
 
-  const cfg = JSON.parse(readFileSync(join(home, '.config', 'pstack-orca', 'config.json'), 'utf8'))
-  assert.equal(cfg.installed.codex.files[lowerKey], undefined)
-  assert.equal(cfg.installed.codex.files[upperFile.replaceAll('\\', '/')], undefined)
+  const state = JSON.parse(readFileSync(join(home, '.config', 'pstack-orca', 'install-state.json'), 'utf8'))
+  assert.equal(state.installed.codex.files[lowerKey], undefined)
+  assert.equal(state.installed.codex.files[upperFile.replaceAll('\\', '/')], undefined)
 
   const rmRes = removeHosts({ home, hosts: ['codex'] })
   assert.equal(rmRes.ok, true)
@@ -1120,4 +1147,356 @@ test('pilot workflows survive shared removal and leave no managed files after fi
   for (const path of paths) assert.ok(existsSync(join(home, '.agents/skills', path)))
   assert.deepEqual(run('remove', 'antigravity,claude').keptModified, [])
   for (const root of ['.agents', '.claude']) assert.deepEqual(walkFiles(join(home, root, 'skills')), [])
+})
+
+function makeLegacyMonolithicHome(t, { hosts = ['codex', 'claude'], routing = { code: { agent: 'codex', model: 'gpt-5.4', effort: 'high' }, judge: [{ agent: 'claude' }] }, pluginVersion = PLUGIN_VERSION } = {}) {
+  const home = makeTempHome(t)
+  assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
+  const dir = join(home, '.config', 'pstack-orca')
+  const configPath = join(dir, 'config.json')
+  const statePath = join(dir, 'install-state.json')
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
+  const legacy = {
+    version: 1,
+    pluginVersion,
+    routing,
+    installed: state.installed,
+  }
+  rmSync(statePath)
+  writeFileSync(configPath, `${JSON.stringify(legacy, null, 2)}\n`, 'utf8')
+  return { home, configPath, statePath, legacy }
+}
+
+test('fresh sync splits lightweight config.json (<1 KB) from install-state.json', (t) => {
+  const home = makeTempHome(t)
+  const res = syncHosts({ home, hosts: ['codex', 'antigravity', 'claude'] })
+  assert.equal(res.ok, true)
+  assert.deepEqual(res.skipped, [])
+
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const configRaw = readFileSync(configPath, 'utf8')
+  const stateRaw = readFileSync(statePath, 'utf8')
+  assert.ok(Buffer.byteLength(configRaw) < 1024, `expected config.json < 1 KB, got ${Buffer.byteLength(configRaw)} bytes`)
+  assert.ok(Buffer.byteLength(stateRaw) > 10_000)
+
+  const config = JSON.parse(configRaw)
+  const state = JSON.parse(stateRaw)
+  assert.deepEqual(Object.keys(config), ['version', 'routing'])
+  assert.deepEqual(config, { version: 1, routing: {} })
+  assert.deepEqual(Object.keys(state), ['version', 'pluginVersion', 'installed'])
+  assert.equal(state.pluginVersion, PLUGIN_VERSION)
+  assert.deepEqual(Object.keys(state.installed).sort(), ['antigravity', 'claude', 'codex'])
+})
+
+test('statusReport reads legacy monolithic config.json seamlessly without mutating disk', (t) => {
+  const { home, configPath, statePath, legacy } = makeLegacyMonolithicHome(t)
+  const beforeRaw = readFileSync(configPath, 'utf8')
+
+  const st = statusReport({ home })
+  assert.equal(st.ok, true)
+  assert.deepEqual(st.routing, legacy.routing)
+  assert.equal(st.firstClassHosts.find((h) => h.id === 'codex').installed, true)
+  assert.equal(st.firstClassHosts.find((h) => h.id === 'codex').fileCount, Object.keys(legacy.installed.codex.files).length)
+  assert.equal(st.firstClassHosts.find((h) => h.id === 'claude').installed, true)
+  assert.equal(st.firstClassHosts.find((h) => h.id === 'antigravity').installed, false)
+  assert.equal(existsSync(statePath), false)
+  assert.equal(readFileSync(configPath, 'utf8'), beforeRaw)
+})
+
+for (const mode of ['sync', 'remove', 'save-routing', 'autoResyncIfNeeded']) {
+  test(`${mode} atomically migrates legacy monolithic config.json without data loss and writes install-state.json first`, (t) => {
+    const { home, configPath, statePath, legacy } = makeLegacyMonolithicHome(t)
+    const renames = []
+    const origRename = fs.renameSync
+    const spy = t.mock.method(fs, 'renameSync', (from, to) => {
+      renames.push(to.replaceAll('\\', '/'))
+      return origRename(from, to)
+    })
+    syncBuiltinESMExports()
+    t.after(() => {
+      spy.mock.restore()
+      syncBuiltinESMExports()
+    })
+
+    const nextRouting = { judgment: { agent: 'claude' }, swarm: { agent: 'antigravity' } }
+    let res
+    if (mode === 'sync') res = syncHosts({ home, hosts: ['codex'] })
+    else if (mode === 'remove') res = removeHosts({ home, hosts: ['codex'] })
+    else if (mode === 'save-routing') res = saveRouting({ home, routing: nextRouting })
+    else res = autoResyncIfNeeded({ home })
+
+    assert.equal(res.ok, true, res.message)
+    if (mode === 'autoResyncIfNeeded') {
+      assert.equal(res.autoResynced, true)
+      assert.equal(res.writtenFiles, 0)
+    }
+
+    const stateIdx = renames.indexOf(statePath.replaceAll('\\', '/'))
+    const configIdx = renames.indexOf(configPath.replaceAll('\\', '/'))
+    assert.ok(stateIdx !== -1 && configIdx !== -1, `expected renames to both files, got: ${renames.join(', ')}`)
+    assert.ok(stateIdx < configIdx, `expected install-state.json before config.json, got order ${stateIdx} vs ${configIdx}`)
+
+    const configRaw = readFileSync(configPath, 'utf8')
+    assert.ok(Buffer.byteLength(configRaw) < 1024)
+    const afterConfig = JSON.parse(configRaw)
+    const afterState = JSON.parse(readFileSync(statePath, 'utf8'))
+    assert.deepEqual(Object.keys(afterConfig), ['version', 'routing'])
+    assert.deepEqual(Object.keys(afterState), ['version', 'pluginVersion', 'installed'])
+    assert.deepEqual(afterConfig.routing, mode === 'save-routing' ? nextRouting : legacy.routing)
+    assert.equal(afterState.pluginVersion, PLUGIN_VERSION)
+
+    if (mode === 'remove') {
+      assert.equal(afterState.installed.codex, undefined)
+      assert.deepEqual(afterState.installed.claude, legacy.installed.claude)
+    } else {
+      assert.deepEqual(afterState.installed, legacy.installed)
+    }
+
+    if (mode === 'autoResyncIfNeeded') {
+      assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
+    }
+  })
+}
+
+test('crash after writing install-state.json and before slimming config.json loses no data and recovers cleanly', (t) => {
+  const { home, configPath, statePath, legacy } = makeLegacyMonolithicHome(t, { hosts: ['codex', 'claude'] })
+  const origRename = fs.renameSync
+  const spy = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to.replaceAll('\\', '/') === configPath.replaceAll('\\', '/')) {
+      const err = new Error('simulated crash before slimming config.json')
+      err.code = 'EIO'
+      throw err
+    }
+    return origRename(from, to)
+  })
+  syncBuiltinESMExports()
+  t.after(() => {
+    spy.mock.restore()
+    syncBuiltinESMExports()
+  })
+
+  const crashed = removeHosts({ home, hosts: ['codex'] })
+  assert.equal(crashed.ok, false)
+  assert.equal(crashed.code, 'io_error')
+
+  spy.mock.restore()
+  syncBuiltinESMExports()
+
+  assert.equal(existsSync(statePath), true)
+  const persistedState = JSON.parse(readFileSync(statePath, 'utf8'))
+  assert.equal(persistedState.installed.codex, undefined)
+  assert.deepEqual(persistedState.installed.claude, legacy.installed.claude)
+  assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')).routing, legacy.routing)
+
+  const st = statusReport({ home })
+  assert.equal(st.ok, true)
+  assert.deepEqual(st.routing, legacy.routing)
+  assert.equal(st.firstClassHosts.find((h) => h.id === 'codex').installed, false)
+  assert.equal(st.firstClassHosts.find((h) => h.id === 'claude').installed, true)
+
+  const newRouting = { code: { agent: 'claude' } }
+  assert.equal(saveRouting({ home, routing: newRouting }).ok, true)
+  assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')), { version: 1, routing: newRouting })
+  assert.deepEqual(JSON.parse(readFileSync(statePath, 'utf8')), persistedState)
+})
+
+test('symlinked config.json or install-state.json is refused across all operations without mutating target', (t) => {
+  const outside = makeTempHome(t)
+  const target = join(outside, 'target.json')
+  writeFileSync(target, '{"version":1,"routing":{}}\n', 'utf8')
+
+  for (const name of ['config.json', 'install-state.json']) {
+    const home = makeTempHome(t)
+    const dir = join(home, '.config', 'pstack-orca')
+    mkdirSync(dir, { recursive: true })
+    const linkPath = join(dir, name)
+    try {
+      symlinkSync(target, linkPath, 'file')
+    } catch (err) {
+      if (process.platform === 'win32' && err.code === 'EPERM') {
+        symlinkSync(outside, linkPath, 'junction')
+      } else {
+        throw err
+      }
+    }
+
+    for (const res of [
+      statusReport({ home }),
+      syncHosts({ home, hosts: ['claude'] }),
+      removeHosts({ home, hosts: ['claude'] }),
+      saveRouting({ home, routing: {} }),
+      autoResyncIfNeeded({ home }),
+    ]) {
+      assert.equal(res.ok, false, `${name} should fail`)
+      assert.equal(res.code, 'invalid_config', `${name} expected invalid_config, got ${res.code}`)
+    }
+    assert.equal(readFileSync(target, 'utf8'), '{"version":1,"routing":{}}\n')
+  }
+})
+
+test('structurally invalid install-state.json fails closed without destroying legacy config.json', (t) => {
+  const malformedStates = [
+    { label: 'installed array', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: [] } },
+    { label: 'missing installed key', payload: { version: 1, pluginVersion: PLUGIN_VERSION } },
+    { label: 'installed null', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: null } },
+    { label: 'host entry null', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: null } } },
+    { label: 'host entry missing files', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: {} } } },
+    { label: 'host files array', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: { files: [] } } } },
+    { label: 'non-string digest', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: { files: { '/a': 123 } } } } },
+    { label: 'truncated 63-char hex digest', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: { files: { '/a': 'a'.repeat(63) } } } } },
+    { label: '65-char hex digest', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: { files: { '/a': 'a'.repeat(65) } } } } },
+    { label: 'non-hex 64-char digest', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: { files: { '/a': 'g'.repeat(64) } } } } },
+    { label: 'uppercase hex digest', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: { files: { '/a': 'A'.repeat(64) } } } } },
+    { label: 'empty string digest', payload: { version: 1, pluginVersion: PLUGIN_VERSION, installed: { codex: { files: { '/a': '' } } } } },
+    { label: 'non-string pluginVersion', payload: { version: 1, pluginVersion: 7, installed: {} } },
+    { label: 'invalid version', payload: { version: 2, pluginVersion: PLUGIN_VERSION, installed: {} } },
+  ]
+
+  for (const { label, payload } of malformedStates) {
+    const { home, configPath, statePath } = makeLegacyMonolithicHome(t, { hosts: ['codex'] })
+    const legacyRaw = readFileSync(configPath, 'utf8')
+    const stateRaw = `${JSON.stringify(payload, null, 2)}\n`
+    writeFileSync(statePath, stateRaw, 'utf8')
+
+    for (const res of [
+      statusReport({ home }),
+      saveRouting({ home, routing: { code: { agent: 'claude' } } }),
+      syncHosts({ home, hosts: ['codex'] }),
+      removeHosts({ home, hosts: ['codex'] }),
+      autoResyncIfNeeded({ home }),
+    ]) {
+      assert.equal(res.ok, false, `${label}: expected failure`)
+      assert.equal(res.code, 'invalid_config', `${label}: expected invalid_config, got ${res.code}`)
+      assert.equal(readFileSync(configPath, 'utf8'), legacyRaw, `${label}: config.json must stay untouched`)
+      assert.equal(readFileSync(statePath, 'utf8'), stateRaw, `${label}: install-state.json must stay untouched`)
+    }
+  }
+})
+
+test('structurally invalid legacy config.json installed map fails closed without overwriting disk', (t) => {
+  const home = makeTempHome(t)
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  mkdirSync(dirname(configPath), { recursive: true })
+  const raw = JSON.stringify({ version: 1, pluginVersion: PLUGIN_VERSION, routing: {}, installed: [] }, null, 2)
+  writeFileSync(configPath, raw, 'utf8')
+
+  for (const res of [
+    statusReport({ home }),
+    saveRouting({ home, routing: { code: { agent: 'codex' } } }),
+    syncHosts({ home, hosts: ['claude'] }),
+    removeHosts({ home, hosts: ['claude'] }),
+    autoResyncIfNeeded({ home }),
+  ]) {
+    assert.equal(res.ok, false)
+    assert.equal(res.code, 'invalid_config')
+    assert.equal(readFileSync(configPath, 'utf8'), raw)
+    assert.equal(existsSync(statePath), false)
+  }
+})
+
+test('install-state.json with valid empty installed object is accepted as zero installed hosts', (t) => {
+  const home = makeTempHome(t)
+  const dir = join(home, '.config', 'pstack-orca')
+  const configPath = join(dir, 'config.json')
+  const statePath = join(dir, 'install-state.json')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(configPath, JSON.stringify({ version: 1, routing: { code: { agent: 'codex' } } }, null, 2), 'utf8')
+  writeFileSync(statePath, JSON.stringify({ version: 1, pluginVersion: PLUGIN_VERSION, installed: {} }, null, 2), 'utf8')
+
+  const st = statusReport({ home })
+  assert.equal(st.ok, true)
+  assert.deepEqual(st.routing, { code: { agent: 'codex' } })
+  for (const host of st.firstClassHosts) {
+    assert.equal(host.installed, false)
+    assert.equal(host.fileCount, 0)
+  }
+  assert.equal(saveRouting({ home, routing: { judgment: { agent: 'claude' } } }).ok, true)
+  assert.deepEqual(JSON.parse(readFileSync(statePath, 'utf8')).installed, {})
+  assert.deepEqual(autoResyncIfNeeded({ home }), { ok: true, synced: false, reason: 'no_hosts' })
+})
+
+test('autoResyncIfNeeded slims legacy config.json after a crash during last-host removal', (t) => {
+  const { home, configPath, statePath, legacy } = makeLegacyMonolithicHome(t, { hosts: ['codex'] })
+  const origRename = fs.renameSync
+  const spy = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to.replaceAll('\\', '/') === configPath.replaceAll('\\', '/')) {
+      const err = new Error('simulated crash before slimming config.json on last-host remove')
+      err.code = 'EIO'
+      throw err
+    }
+    return origRename(from, to)
+  })
+  syncBuiltinESMExports()
+  t.after(() => {
+    spy.mock.restore()
+    syncBuiltinESMExports()
+  })
+
+  const crashed = removeHosts({ home, hosts: ['codex'] })
+  assert.equal(crashed.ok, false)
+  assert.equal(crashed.code, 'io_error')
+  spy.mock.restore()
+  syncBuiltinESMExports()
+
+  const persistedStateRaw = readFileSync(statePath, 'utf8')
+  assert.deepEqual(JSON.parse(persistedStateRaw).installed, {})
+  assert.equal(Object.hasOwn(JSON.parse(readFileSync(configPath, 'utf8')), 'installed'), true)
+
+  const recovered = autoResyncIfNeeded({ home })
+  assert.equal(recovered.ok, true)
+  assert.equal(recovered.synced, false)
+  assert.equal(recovered.reason, 'no_hosts')
+  assert.equal(recovered.migratedConfig, true)
+
+  const slimRaw = readFileSync(configPath, 'utf8')
+  assert.ok(Buffer.byteLength(slimRaw) < 1024)
+  assert.deepEqual(JSON.parse(slimRaw), { version: 1, routing: legacy.routing })
+  assert.equal(readFileSync(statePath, 'utf8'), persistedStateRaw)
+  assert.deepEqual(autoResyncIfNeeded({ home }), { ok: true, synced: false, reason: 'no_hosts' })
+})
+
+test('autoResyncIfNeeded migrates a legacy zero-host monolithic config.json atomically', (t) => {
+  const home = makeTempHome(t)
+  const dir = join(home, '.config', 'pstack-orca')
+  const configPath = join(dir, 'config.json')
+  const statePath = join(dir, 'install-state.json')
+  const routing = { code: { agent: 'codex', model: 'gpt-5.4', effort: 'high' } }
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(configPath, `${JSON.stringify({ version: 1, pluginVersion: '0.7.1', routing, installed: {} }, null, 2)}\n`, 'utf8')
+
+  const renames = []
+  const origRename = fs.renameSync
+  const spy = t.mock.method(fs, 'renameSync', (from, to) => {
+    renames.push(to.replaceAll('\\', '/'))
+    return origRename(from, to)
+  })
+  syncBuiltinESMExports()
+  t.after(() => {
+    spy.mock.restore()
+    syncBuiltinESMExports()
+  })
+
+  const migrated = autoResyncIfNeeded({ home })
+  assert.equal(migrated.ok, true)
+  assert.equal(migrated.synced, false)
+  assert.equal(migrated.reason, 'no_hosts')
+  assert.equal(migrated.migratedConfig, true)
+
+  const stateIdx = renames.indexOf(statePath.replaceAll('\\', '/'))
+  const configIdx = renames.indexOf(configPath.replaceAll('\\', '/'))
+  assert.ok(stateIdx !== -1 && configIdx !== -1 && stateIdx < configIdx)
+
+  const slimRaw = readFileSync(configPath, 'utf8')
+  assert.ok(Buffer.byteLength(slimRaw) < 1024)
+  assert.deepEqual(JSON.parse(slimRaw), { version: 1, routing })
+  assert.deepEqual(JSON.parse(readFileSync(statePath, 'utf8')), {
+    version: 1,
+    pluginVersion: '0.7.1',
+    installed: {},
+  })
+
+  const second = autoResyncIfNeeded({ home })
+  assert.deepEqual(second, { ok: true, synced: false, reason: 'no_hosts' })
 })

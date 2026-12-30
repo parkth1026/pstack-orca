@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { openConfigFile } from '../scripts/config-store.mjs'
+import { CONFIG_FILE, INSTALL_STATE_FILE, openConfigFile } from '../scripts/config-store.mjs'
 import { removeHosts, saveRouting, statusReport, syncHosts } from '../scripts/install.mjs'
 
 const linkDir = (target, path) => symlinkSync(target, path, process.platform === 'win32' ? 'junction' : 'dir')
@@ -30,13 +30,14 @@ function makeDirs(t, { xdg = true } = {}) {
   return dirs
 }
 
-test('XDG_CONFIG_HOME outside home holds routing and the ownership record', (t) => {
+test('XDG_CONFIG_HOME outside home holds routing in config.json and ownership in install-state.json', (t) => {
   const { home, xdg } = makeDirs(t)
   assert.equal(saveRouting({ routing: { code: { agent: 'codex' } } }).ok, true)
+  assert.deepEqual(readdirSync(join(xdg, 'pstack-orca')).sort(), [CONFIG_FILE])
   const synced = syncHosts({ hosts: ['claude'] })
   assert.equal(synced.ok, true, synced.message)
 
-  assert.deepEqual(readdirSync(join(xdg, 'pstack-orca')).sort(), ['config.json'])
+  assert.deepEqual(readdirSync(join(xdg, 'pstack-orca')).sort(), [CONFIG_FILE, INSTALL_STATE_FILE])
   assert.equal(existsSync(join(home, '.config')), false)
   const status = statusReport()
   assert.deepEqual(status.routing, { code: { agent: 'codex' } })
@@ -67,33 +68,39 @@ test('a link is trusted at XDG_CONFIG_HOME itself but refused at pstack-orca/ an
   mkdirSync(nested)
   linkDir(external, join(nested, 'pstack-orca'))
   process.env.XDG_CONFIG_HOME = nested
-  assert.throws(() => openConfigFile('config.json').write({}), /through symlink/)
-  assert.throws(() => openConfigFile('config.json').assertWritable(), /through symlink/)
+  for (const name of [CONFIG_FILE, INSTALL_STATE_FILE]) {
+    assert.throws(() => openConfigFile(name).write({}), /through symlink/)
+    assert.throws(() => openConfigFile(name).assertWritable(), /through symlink/)
+  }
 
   const home = join(root, 'linked-config-home')
   mkdirSync(home)
   linkDir(external, join(home, '.config'))
-  assert.throws(() => openConfigFile('config.json', { home }).write({}), /through symlink/)
+  for (const name of [CONFIG_FILE, INSTALL_STATE_FILE]) {
+    assert.throws(() => openConfigFile(name, { home }).write({}), /through symlink/)
+  }
   assert.deepEqual(readdirSync(external), [])
 })
 
 test('read reports a missing file as null and never accepts malformed, non-object, or non-file configs', (t) => {
   const { home } = makeDirs(t, { xdg: false })
-  const name = 'config.json'
-  const file = openConfigFile(name)
-  assert.equal(file.path, join(home, '.config', 'pstack-orca', name))
-  assert.deepEqual(file.read(), { ok: true, value: null })
-  mkdirSync(dirname(file.path), { recursive: true })
-  for (const raw of ['{bad json', '[]', 'null', '"text"', '']) {
-    writeFileSync(file.path, raw)
-    const res = file.read()
-    assert.equal(res.code, 'invalid_config', raw)
-    assert.ok(res.message.includes(name))
+  for (const name of [CONFIG_FILE, INSTALL_STATE_FILE]) {
+    const file = openConfigFile(name)
+    assert.equal(file.path, join(home, '.config', 'pstack-orca', name))
+    assert.deepEqual(file.read(), { ok: true, value: null })
+    mkdirSync(dirname(file.path), { recursive: true })
+    for (const raw of ['{bad json', '[]', 'null', '"text"', '']) {
+      writeFileSync(file.path, raw)
+      const res = file.read()
+      assert.equal(res.code, 'invalid_config', `${name}: ${raw}`)
+      assert.ok(res.message.includes(name))
+    }
+    assert.equal(statusReport().code, 'invalid_config')
+    rmSync(file.path)
+    mkdirSync(file.path)
+    assert.equal(file.read().code, 'invalid_config')
+    rmSync(file.path, { recursive: true })
   }
-  assert.equal(statusReport().code, 'invalid_config')
-  rmSync(file.path)
-  mkdirSync(file.path)
-  assert.equal(file.read().code, 'invalid_config')
 })
 
 test('assertWritable leaves the file and its directory as they were', (t) => {
@@ -108,7 +115,7 @@ test('assertWritable leaves the file and its directory as they were', (t) => {
   assert.deepEqual(readdirSync(dirname(file.path)), ['config.json'])
 })
 
-test('sync and remove change no skill file when config.json cannot be written', (t) => {
+test('sync and remove change no skill file when config.json or install-state.json cannot be written', (t) => {
   const { root, home, xdg } = makeDirs(t)
   const nested = join(root, 'nested')
   mkdirSync(nested)
@@ -123,7 +130,9 @@ test('sync and remove change no skill file when config.json cannot be written', 
   const count = () => readdirSync(join(home, '.claude'), { recursive: true }).length
   const installed = count()
   mkdirSync(join(xdg, 'store'))
-  writeFileSync(join(xdg, 'store', 'config.json'), readFileSync(join(xdg, 'pstack-orca', 'config.json')))
+  for (const name of [CONFIG_FILE, INSTALL_STATE_FILE]) {
+    writeFileSync(join(xdg, 'store', name), readFileSync(join(xdg, 'pstack-orca', name)))
+  }
   rmSync(join(nested, 'pstack-orca'), { recursive: true })
   linkDir(join(xdg, 'store'), join(nested, 'pstack-orca'))
   process.env.XDG_CONFIG_HOME = nested
@@ -131,16 +140,30 @@ test('sync and remove change no skill file when config.json cannot be written', 
   assert.equal(count(), installed)
 })
 
-test('a read-only config.json is reported before sync writes skills', { skip: process.platform !== 'win32' }, (t) => {
+test('a read-only install-state.json or legacy config.json is reported before sync writes skills', { skip: process.platform !== 'win32' }, (t) => {
   const { home } = makeDirs(t)
-  assert.equal(saveRouting({ routing: {} }).ok, true)
-  const { path } = openConfigFile('config.json')
-  chmodSync(path, 0o444)
+  const state = openConfigFile(INSTALL_STATE_FILE)
+  state.write({ version: 1, pluginVersion: '0.7.1', installed: {} })
+  chmodSync(state.path, 0o444)
   try {
-    assert.throws(() => openConfigFile('config.json').write({}), { code: 'EPERM' })
+    assert.throws(() => state.write({}), { code: 'EPERM' })
     assert.equal(syncHosts({ hosts: ['claude'] }).code, 'io_error')
     assert.deepEqual(readdirSync(home), [])
   } finally {
-    chmodSync(path, 0o666)
+    chmodSync(state.path, 0o666)
+    rmSync(state.path)
+  }
+
+  const config = openConfigFile(CONFIG_FILE)
+  config.write({ version: 1, pluginVersion: '0.7.1', routing: {}, installed: {} })
+  chmodSync(config.path, 0o444)
+  try {
+    assert.throws(() => config.write({}), { code: 'EPERM' })
+    assert.equal(syncHosts({ hosts: ['claude'] }).code, 'io_error')
+    assert.deepEqual(readdirSync(home), [])
+    assert.equal(saveRouting({ routing: { code: { agent: 'codex' } } }).code, 'io_error')
+    assert.equal(existsSync(state.path), false)
+  } finally {
+    chmodSync(config.path, 0o666)
   }
 })

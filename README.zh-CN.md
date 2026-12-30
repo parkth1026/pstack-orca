@@ -65,7 +65,7 @@ node scripts/install.mjs remove --hosts codex
 
 `trusted-worker`（受信任工作进程）拥有当前用户账户的本机访问权限。`capabilities: []` 表示无需额外授权 Orca API。插件不发送遥测数据。
 
-- 激活时，若随包新增文件、版本变化或已跟踪的内容发生变化，`main.mjs` 可自动同步此前安装过的宿主。自动和手动同步都会写入上表所列目录。路由和文件哈希保存在 `~/.config/pstack-orca/config.json`。设置了 `XDG_CONFIG_HOME` 时改用 `$XDG_CONFIG_HOME/pstack-orca/config.json`。
+- 激活时，若随包新增文件、版本变化或已跟踪的内容发生变化，`main.mjs` 可自动同步此前安装过的宿主。自动和手动同步都会写入上表所列目录。路由配置保存在 `~/.config/pstack-orca/config.json`，安装文件哈希清单保存在 `~/.config/pstack-orca/install-state.json`；设置了 `XDG_CONFIG_HOME` 时改用 `$XDG_CONFIG_HOME/pstack-orca/` 下同名文件。
 - 工作进程调用 `statusBar.update` 更新状态栏，通过 `orca` CLI 查询已安装的代理和模型、打开或复用指南标签页。复制命令会启动剪贴板子进程（PowerShell、`pbcopy`、`wl-copy` 或 `xclip`）。
 - 打开离线指南时，只读服务在 `127.0.0.1` 上监听临时端口，校验 HTTP `Host` 请求头，仅接受 GET 和 HEAD 请求。
 - 调用 `watch-pr` 时，脚本可能在 `poteto-mode/scripts/` 内运行 `bun install --frozen-lockfile`，联网下载依赖到 `node_modules/`，并通过 `gh` 查询 GitHub。
@@ -79,7 +79,7 @@ node scripts/install.mjs remove --hosts codex
 ## 卸载
 
 1. 在 **pstack setup** 中打开 **设置**，在 **安装** 下对每个已安装的宿主分别点击 **移除**。
-2. 核对共享技能、用户修改的文件、可选的 Bun 依赖和 `config.json`。Codex 与 Antigravity 共用的技能会保留到最后一个宿主移除。保留需要的设置和修改。
+2. 核对共享技能、用户修改的文件、可选的 Bun 依赖、`config.json` 和 `install-state.json`。Codex 与 Antigravity 共用的技能会保留到最后一个宿主移除。保留需要的设置和修改。
 3. 执行 `orca plugin uninstall parkth1026.parkth1026-pstack-orca` 卸载 Orca 插件。外部目录仍可能保留文件。
 
 ## 试跑样例

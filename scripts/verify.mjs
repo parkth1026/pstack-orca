@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { orcaLaunch } from '../main.mjs'
 import { buildTree } from './build-tree.mjs'
 import { readPinnedVersion } from './upstream.mjs'
-import { openConfigFile } from './config-store.mjs'
+import { CONFIG_FILE, INSTALL_STATE_FILE, openConfigFile } from './config-store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const INSTALL_CLI = join(ROOT, 'scripts', 'install.mjs')
@@ -168,8 +168,10 @@ function stepIsolatedE2e(skip) {
   }
   try {
     for (const rel of ['.claude', '.codex', join('.gemini', 'config')]) mkdirSync(join(home, rel), { recursive: true })
+    const cfgPath = join(home, '.config', 'pstack-orca', CONFIG_FILE)
+    const statePath = join(home, '.config', 'pstack-orca', INSTALL_STATE_FILE)
     const st0 = cli(home, 'status')
-    assert.deepEqual([st0.status, st0.data.legacy.detected, existsSync(join(home, '.config', 'pstack-orca', 'config.json'))], [0, false, false])
+    assert.deepEqual([st0.status, st0.data.legacy.detected, existsSync(cfgPath), existsSync(statePath)], [0, false, false, false])
     const st0ById = Object.fromEntries(st0.data.firstClassHosts.map((h) => [h.id, h]))
     for (const id of ['claude', 'codex', 'antigravity']) {
       assert.deepEqual([st0ById[id]?.installed, st0ById[id]?.fileCount], [false, 0])
@@ -177,6 +179,12 @@ function stepIsolatedE2e(skip) {
 
     const synced = cli(home, 'sync', '--hosts', 'codex,antigravity,claude')
     assert.deepEqual([synced.status, synced.data.skipped], [0, []])
+    const syncedCfgRaw = readFileSync(cfgPath, 'utf8')
+    const syncedCfg = JSON.parse(syncedCfgRaw)
+    const syncedState = JSON.parse(readFileSync(statePath, 'utf8'))
+    assert.deepEqual(Object.keys(syncedCfg), ['version', 'routing'])
+    assert.ok(Buffer.byteLength(syncedCfgRaw) < 1024)
+    assert.deepEqual(Object.keys(syncedState), ['version', 'pluginVersion', 'installed'])
     const byId = Object.fromEntries(cli(home, 'status').data.firstClassHosts.map((h) => [h.id, h]))
     assert.ok(byId.claude.fileCount > 0)
     assert.equal(byId.claude.fileCount, byId.antigravity.fileCount)
@@ -189,11 +197,13 @@ function stepIsolatedE2e(skip) {
     assert.equal(rm.data.deletedFiles + rm.data.keptSharedFiles, byId.codex.fileCount)
     assert.equal(synced.data.writtenFiles, byId.claude.fileCount + byId.codex.fileCount + (byId.antigravity.fileCount - rm.data.keptSharedFiles))
 
-    const cfgPath = join(home, '.config', 'pstack-orca', 'config.json')
     const [validFile, badFile] = [join(home, 'valid.json'), join(home, 'bad.json')]
     writeFileSync(validFile, JSON.stringify({ code: { agent: 'codex', model: 'gpt-5.4', effort: 'high' } }))
     writeFileSync(badFile, JSON.stringify({ code: { agent: 'claude', effort: 'high' } }))
+    const stateBeforeRouting = readFileSync(statePath, 'utf8')
     assert.equal(cli(home, 'save-routing', '--routing-file', validFile).status, 0)
+    assert.equal(readFileSync(statePath, 'utf8'), stateBeforeRouting)
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(cfgPath, 'utf8'))), ['version', 'routing'])
     const beforeBad = readFileSync(cfgPath, 'utf8')
     const bad = cli(home, 'save-routing', '--routing-file', badFile)
     assert.deepEqual([bad.status, bad.data.code, readFileSync(cfgPath, 'utf8')], [1, 'invalid_config', beforeBad])
@@ -227,8 +237,10 @@ function main(argv) {
     return
   }
   const { opts } = parsed
-  const userConfigPath = openConfigFile('config.json').path
-  const beforeHash = fileHash(userConfigPath)
+  const userConfigPath = openConfigFile(CONFIG_FILE).path
+  const userStatePath = openConfigFile(INSTALL_STATE_FILE).path
+  const beforeConfigHash = fileHash(userConfigPath)
+  const beforeStateHash = fileHash(userStatePath)
   let changelogRes
   try {
     changelogRes = checkChangelogPolicy({ changelogText: readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), pluginVersion: PLUGIN_VERSION, releaseVersion: opts.release })
@@ -243,7 +255,7 @@ function main(argv) {
     stepPanelBrowser(),
     stepIsolatedE2e(opts.skipE2e),
   ]
-  const userConfigUnchanged = beforeHash === fileHash(userConfigPath)
+  const userConfigUnchanged = beforeConfigHash === fileHash(userConfigPath) && beforeStateHash === fileHash(userStatePath)
   const counts = { pass: 0, fail: 0, skipped: 0 }
   for (const s of steps) counts[s.status] += 1
   const ok = counts.fail === 0 && userConfigUnchanged

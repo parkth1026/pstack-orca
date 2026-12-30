@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, un
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
-import { openConfigFile } from './config-store.mjs'
+import { CONFIG_FILE, INSTALL_STATE_FILE, openConfigFile } from './config-store.mjs'
 import { DEFAULT_ROUTING, FIRST_CLASS_HOSTS, formatRoutingSummary, validateRouting } from './routing.mjs'
 import { CASE_INSENSITIVE, foldPath, lstatOrNull, pathConflict, resolveHome, writeFileAtomic } from './user-files.mjs'
 
@@ -63,6 +63,7 @@ const PLUGIN_VERSION = JSON.parse(readFileSync(join(REPO_ROOT, 'orca-plugin.json
 
 const toPosix = (p) => p.replaceAll('\\', '/')
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/
 
 export function hostPaths(hostId, home) {
   const root = resolveHome(home)
@@ -108,21 +109,86 @@ export function findExistingCaseAlias(filePath, { stopRoot, caseInsensitive = CA
   return cur
 }
 
-function emptyConfig() {
+function isPlainObject(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function validateInstalledMap(installed, fileName) {
+  const invalid = (message) => ({ ok: false, code: 'invalid_config', message: `Malformed ${fileName}: ${message}` })
+  if (!isPlainObject(installed)) return invalid('installed must be a JSON object')
+  for (const [hostId, entry] of Object.entries(installed)) {
+    if (!isPlainObject(entry)) return invalid(`installed.${hostId} must be a JSON object`)
+    if (entry.skillsDir !== undefined && typeof entry.skillsDir !== 'string') {
+      return invalid(`installed.${hostId}.skillsDir must be a string`)
+    }
+    if (entry.agentsDir !== undefined && typeof entry.agentsDir !== 'string') {
+      return invalid(`installed.${hostId}.agentsDir must be a string`)
+    }
+    if (!isPlainObject(entry.files)) return invalid(`installed.${hostId}.files must be a JSON object`)
+    for (const [filePath, digest] of Object.entries(entry.files)) {
+      if (typeof digest !== 'string' || !SHA256_HEX_RE.test(digest)) {
+        return invalid(`installed.${hostId}.files["${filePath}"] must be a 64-character lowercase hex SHA-256 digest`)
+      }
+    }
+  }
+  return { ok: true, installed }
+}
+
+function validateInstallState(rawState) {
+  const invalid = (message) => ({ ok: false, code: 'invalid_config', message: `Malformed ${INSTALL_STATE_FILE}: ${message}` })
+  if (rawState.version !== undefined && rawState.version !== 1) return invalid('version must be 1')
+  if (rawState.pluginVersion !== undefined && typeof rawState.pluginVersion !== 'string') {
+    return invalid('pluginVersion must be a string')
+  }
+  if (!Object.hasOwn(rawState, 'installed')) return invalid('missing installed object')
+  const checked = validateInstalledMap(rawState.installed, INSTALL_STATE_FILE)
+  if (!checked.ok) return checked
   return {
-    version: 1,
-    pluginVersion: PLUGIN_VERSION,
+    ok: true,
+    pluginVersion: typeof rawState.pluginVersion === 'string' ? rawState.pluginVersion : PLUGIN_VERSION,
+    installed: checked.installed,
+  }
+}
+
+function hasLegacyStateKeys(raw) {
+  return Boolean(raw && (Object.hasOwn(raw, 'installed') || Object.hasOwn(raw, 'pluginVersion')))
+}
+
+function emptyStore() {
+  return {
     routing: { ...DEFAULT_ROUTING },
+    pluginVersion: PLUGIN_VERSION,
     installed: {},
   }
 }
 
-function readConfig(file) {
-  const loaded = file.read()
-  if (!loaded.ok) return loaded
-  if (!loaded.value) return { ok: true, config: null }
-  const parsed = loaded.value
-  let { routing = { ...DEFAULT_ROUTING } } = parsed
+function openStoreFiles(explicitHome) {
+  return {
+    configFile: openConfigFile(CONFIG_FILE, { home: explicitHome }),
+    stateFile: openConfigFile(INSTALL_STATE_FILE, { home: explicitHome }),
+  }
+}
+
+function readStore(configFile, stateFile) {
+  const loadedConfig = configFile.read()
+  if (!loadedConfig.ok) return loadedConfig
+  const loadedState = stateFile.read()
+  if (!loadedState.ok) return loadedState
+
+  const rawConfig = loadedConfig.value
+  const rawState = loadedState.value
+  if (!rawConfig && !rawState) {
+    return {
+      ok: true,
+      store: null,
+      hasConfig: false,
+      hasState: false,
+      hasLegacyState: false,
+      migratedLegacyRouting: false,
+    }
+  }
+
+  let routing = rawConfig && rawConfig.routing !== undefined ? rawConfig.routing : { ...DEFAULT_ROUTING }
   let migratedLegacyRouting = false
   if (routing?.worker !== undefined) {
     const checked = validateRouting(routing)
@@ -131,25 +197,60 @@ function readConfig(file) {
       migratedLegacyRouting = true
     }
   }
+
+  const hasLegacyState = hasLegacyStateKeys(rawConfig)
+  let pluginVersion = PLUGIN_VERSION
+  let installed = {}
+  if (rawState) {
+    const checkedState = validateInstallState(rawState)
+    if (!checkedState.ok) return checkedState
+    pluginVersion = checkedState.pluginVersion
+    installed = checkedState.installed
+  } else if (hasLegacyState) {
+    if (rawConfig.pluginVersion !== undefined && typeof rawConfig.pluginVersion !== 'string') {
+      return { ok: false, code: 'invalid_config', message: `Malformed ${CONFIG_FILE}: pluginVersion must be a string` }
+    }
+    if (Object.hasOwn(rawConfig, 'installed')) {
+      const checkedInstalled = validateInstalledMap(rawConfig.installed, CONFIG_FILE)
+      if (!checkedInstalled.ok) return checkedInstalled
+      installed = checkedInstalled.installed
+    }
+    pluginVersion = typeof rawConfig.pluginVersion === 'string' ? rawConfig.pluginVersion : PLUGIN_VERSION
+  }
+
   return {
     ok: true,
+    hasConfig: Boolean(rawConfig),
+    hasState: Boolean(rawState),
+    hasLegacyState,
     migratedLegacyRouting,
-    config: {
-      version: 1,
-      pluginVersion: typeof parsed.pluginVersion === 'string' ? parsed.pluginVersion : PLUGIN_VERSION,
+    store: {
       routing,
-      installed: parsed.installed && typeof parsed.installed === 'object' && !Array.isArray(parsed.installed) ? parsed.installed : {},
+      pluginVersion,
+      installed,
     },
   }
 }
 
-function writeConfig(file, config) {
-  file.write({
-    version: 1,
-    pluginVersion: config.pluginVersion,
-    routing: config.routing,
-    installed: config.installed,
-  })
+function assertStoreWritable({ stateFile, configFile, writeState, writeConfig }) {
+  if (writeState) stateFile.assertWritable()
+  if (writeConfig) configFile.assertWritable()
+}
+
+function persistStore({ stateFile, configFile, state, routing }) {
+  if (state !== undefined) {
+    stateFile.write({
+      version: 1,
+      pluginVersion: state.pluginVersion,
+      installed: state.installed,
+    })
+  }
+  if (routing !== undefined) {
+    configFile.write({
+      version: 1,
+      routing,
+    })
+  }
 }
 
 function normalizeAgentEntry(entry) {
@@ -446,13 +547,13 @@ function buildKnownManifest(installed) {
 export function statusReport({ home: explicitHome, agents, availableAgents } = {}) {
   try {
     const home = resolveHome(explicitHome)
-    const configFile = openConfigFile('config.json', { home: explicitHome })
-    const loaded = readConfig(configFile)
+    const { configFile, stateFile } = openStoreFiles(explicitHome)
+    const loaded = readStore(configFile, stateFile)
     if (!loaded.ok) return loaded
-    const config = loaded.config
+    const store = loaded.store
     const legacy = detectLegacy(home, { includeAdvisories: true })
-    const checked = validateRouting(config ? config.routing : DEFAULT_ROUTING)
-    const installed = config?.installed || {}
+    const checked = validateRouting(store ? store.routing : DEFAULT_ROUTING)
+    const installed = store?.installed || {}
     const firstClassHosts = FIRST_CLASS_HOSTS.map((id) => {
       const paths = hostPaths(id, home)
       const entry = installed[id]
@@ -506,12 +607,13 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
         paths: legacy.paths,
       }
     }
-    const configFile = openConfigFile('config.json', { home: explicitHome })
-    const loaded = readConfig(configFile)
+    const { configFile, stateFile } = openStoreFiles(explicitHome)
+    const loaded = readStore(configFile, stateFile)
     if (!loaded.ok) return loaded
-    const config = loaded.config || emptyConfig()
-    configFile.assertWritable()
-    const known = buildKnownManifest(config.installed)
+    const store = loaded.store || emptyStore()
+    const writeConfig = !loaded.hasConfig || loaded.hasLegacyState || loaded.migratedLegacyRouting
+    assertStoreWritable({ stateFile, configFile, writeState: true, writeConfig })
+    const known = buildKnownManifest(store.installed)
     const refreshed = new Map()
     const retired = {}
     const writtenSet = new Set()
@@ -526,7 +628,7 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
 
     for (const hostId of checked.hosts) {
       const { skillsDir, agentsDir, files } = buildDesiredFiles(hostId, home)
-      const prevFiles = config.installed[hostId]?.files || {}
+      const prevFiles = store.installed[hostId]?.files || {}
       const previous = indexFiles(prevFiles)
       const desired = new Set()
       const nextFiles = {}
@@ -554,23 +656,22 @@ export function syncHosts({ home: explicitHome, hosts } = {}) {
       }
 
       retired[hostId] = Object.fromEntries(Object.entries(prevFiles).filter(([path]) => !desired.has(foldPath(path))))
-      config.installed[hostId] = {
+      store.installed[hostId] = {
         skillsDir: toPosix(skillsDir),
         agentsDir: toPosix(agentsDir),
         files: nextFiles,
       }
     }
 
-    for (const entry of Object.values(config.installed)) {
+    for (const entry of Object.values(store.installed)) {
       for (const path of Object.keys(entry?.files || {})) {
         const hash = refreshed.get(foldPath(path))
         if (hash) entry.files[path] = hash
       }
     }
-    removeUnreferencedFiles(retired, config.installed, home)
-    config.version = 1
-    config.pluginVersion = PLUGIN_VERSION
-    writeConfig(configFile, config)
+    removeUnreferencedFiles(retired, store.installed, home)
+    store.pluginVersion = PLUGIN_VERSION
+    persistStore({ stateFile, configFile, state: store, routing: writeConfig ? store.routing : undefined })
     return { ok: true, synced: checked.hosts, writtenFiles: writtenSet.size, skipped }
   } catch (err) {
     return { ok: false, code: 'io_error', message: err.message }
@@ -634,28 +735,29 @@ export function removeHosts({ home: explicitHome, hosts } = {}) {
   if (!checked.ok) return checked
   try {
     const home = resolveHome(explicitHome)
-    const configFile = openConfigFile('config.json', { home: explicitHome })
-    const loaded = readConfig(configFile)
+    const { configFile, stateFile } = openStoreFiles(explicitHome)
+    const loaded = readStore(configFile, stateFile)
     if (!loaded.ok) return loaded
-    const config = loaded.config
-    if (!config) {
+    const store = loaded.store
+    if (!store) {
       return { ok: false, code: 'not_installed', message: `Host is not installed: ${checked.hosts[0]}` }
     }
     for (const hostId of checked.hosts) {
-      if (!config.installed[hostId]) {
+      if (!store.installed[hostId]) {
         return { ok: false, code: 'not_installed', message: `Host is not installed: ${hostId}` }
       }
     }
 
-    configFile.assertWritable()
+    const writeConfig = loaded.hasLegacyState || loaded.migratedLegacyRouting
+    assertStoreWritable({ stateFile, configFile, writeState: true, writeConfig })
 
     const removing = {}
     for (const hostId of checked.hosts) {
-      removing[hostId] = config.installed[hostId].files || {}
-      delete config.installed[hostId]
+      removing[hostId] = store.installed[hostId].files || {}
+      delete store.installed[hostId]
     }
-    const result = removeUnreferencedFiles(removing, config.installed, home)
-    writeConfig(configFile, config)
+    const result = removeUnreferencedFiles(removing, store.installed, home)
+    persistStore({ stateFile, configFile, state: store, routing: writeConfig ? store.routing : undefined })
     return { ok: true, removed: checked.hosts, ...result }
   } catch (err) {
     return { ok: false, code: 'io_error', message: err.message }
@@ -674,12 +776,13 @@ export function saveRouting({ home: explicitHome, routing, worker, reviewers, ju
   const checked = validateRouting(candidate)
   if (!checked.ok) return checked
   try {
-    const configFile = openConfigFile('config.json', { home: explicitHome })
-    const loaded = readConfig(configFile)
+    const { configFile, stateFile } = openStoreFiles(explicitHome)
+    const loaded = readStore(configFile, stateFile)
     if (!loaded.ok) return loaded
-    const config = loaded.config || emptyConfig()
-    config.routing = checked.routing
-    writeConfig(configFile, config)
+    const store = loaded.store || emptyStore()
+    const writeState = loaded.hasLegacyState && !loaded.hasState
+    assertStoreWritable({ stateFile, configFile, writeState, writeConfig: true })
+    persistStore({ stateFile, configFile, state: writeState ? store : undefined, routing: checked.routing })
     return { ok: true, routing: checked.routing }
   } catch (err) {
     return { ok: false, code: 'io_error', message: err.message }
@@ -723,18 +826,26 @@ export function cleanupLegacy({ home: explicitHome, confirm } = {}) {
 export function autoResyncIfNeeded({ home: explicitHome } = {}) {
   try {
     const home = resolveHome(explicitHome)
-    const configFile = openConfigFile('config.json', { home: explicitHome })
-    const loaded = readConfig(configFile)
+    const { configFile, stateFile } = openStoreFiles(explicitHome)
+    const loaded = readStore(configFile, stateFile)
     if (!loaded.ok) return loaded
-    const config = loaded.config
-    if (!config) return { ok: true, synced: false, reason: 'not_installed' }
-    const hosts = Object.keys(config.installed).filter((h) => FIRST_CLASS_HOSTS.includes(h))
-    if (hosts.length === 0) return { ok: true, synced: false, reason: 'no_hosts' }
+    const store = loaded.store
+    if (!store) return { ok: true, synced: false, reason: 'not_installed' }
+    const hosts = Object.keys(store.installed).filter((h) => FIRST_CLASS_HOSTS.includes(h))
+    if (hosts.length === 0) {
+      if (loaded.hasLegacyState) {
+        const writeState = !loaded.hasState
+        assertStoreWritable({ stateFile, configFile, writeState, writeConfig: true })
+        persistStore({ stateFile, configFile, state: writeState ? store : undefined, routing: store.routing })
+        return { ok: true, synced: false, reason: 'no_hosts', migratedConfig: true }
+      }
+      return { ok: true, synced: false, reason: 'no_hosts' }
+    }
     if (detectLegacy(home).detected) return { ok: true, synced: false, reason: 'legacy_detected' }
 
-    const known = buildKnownManifest(config.installed)
-    const drifted = loaded.migratedLegacyRouting || config.pluginVersion !== PLUGIN_VERSION || hosts.some((hostId) => {
-      const recorded = indexFiles(config.installed[hostId].files)
+    const known = buildKnownManifest(store.installed)
+    const drifted = loaded.hasLegacyState || loaded.migratedLegacyRouting || store.pluginVersion !== PLUGIN_VERSION || hosts.some((hostId) => {
+      const recorded = indexFiles(store.installed[hostId].files)
       return buildDesiredFiles(hostId, home).files.some((file) => {
         const desiredHash = sha256(file.content)
         const folded = foldPath(file.dest)

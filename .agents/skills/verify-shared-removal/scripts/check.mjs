@@ -22,7 +22,7 @@ function* traces() {
   }
 }
 
-function seed(home, config) {
+function seed(home, state) {
   const installed = { codex: { files: {} }, antigravity: { files: {} } }
   const cases = []
   for (const codex of claims) {
@@ -45,14 +45,14 @@ function seed(home, config) {
       }
     }
   }
-  mkdirSync(dirname(config), { recursive: true })
-  writeFileSync(config, JSON.stringify({ version: 1, installed }))
+  mkdirSync(dirname(state), { recursive: true })
+  writeFileSync(state, JSON.stringify({ version: 1, installed }))
   return cases
 }
 
 function checkTrace(home, trace) {
-  const config = join(home, '.config', 'pstack-orca', 'config.json')
-  const cases = seed(home, config)
+  const state = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const cases = seed(home, state)
   const released = new Set()
   const steps = []
   for (const [action, targets] of trace) {
@@ -60,7 +60,7 @@ function checkTrace(home, trace) {
     const result = operations[action]({ home, hosts: targets })
     assert.equal(result.ok, true, JSON.stringify({ steps, result }))
     for (const host of targets) released.add(host)
-    const { installed } = JSON.parse(readFileSync(config, 'utf8'))
+    const { installed } = JSON.parse(readFileSync(state, 'utf8'))
     const claimsByPath = new Map()
     for (const host of hosts) {
       for (const [file, digest] of Object.entries(installed[host]?.files ?? {})) {
