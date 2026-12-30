@@ -215,10 +215,14 @@ function isLegacyGatewayFile(filePath, home) {
   if (pathConflict(filePath, home)) return false
   const st = lstatOrNull(filePath)
   if (!st?.isFile()) return false
-  return isLegacyGatewayTemplate(readFileSync(filePath, 'utf8'))
+  try {
+    return isLegacyGatewayTemplate(readFileSync(filePath, 'utf8'))
+  } catch {
+    return false
+  }
 }
 
-function detectLegacy(home) {
+function detectLegacy(home, { includeAdvisories = false } = {}) {
   const paths = []
   const advisoryPaths = []
   for (const dirName of ['.parkth1026-pstack-orca', '.pstack-orca']) {
@@ -243,7 +247,7 @@ function detectLegacy(home) {
           matchedMarker = true
         }
       }
-      if (!matchedMarker && name.toLowerCase() === LEGACY_GATEWAY_DIR) {
+      if (includeAdvisories && !matchedMarker && name.toLowerCase() === LEGACY_GATEWAY_DIR) {
         const gatewayPath = join(skillDir, 'SKILL.md')
         if (isLegacyGatewayFile(gatewayPath, home)) advisoryPaths.push(toPosix(gatewayPath))
       }
@@ -446,7 +450,7 @@ export function statusReport({ home: explicitHome, agents, availableAgents } = {
     const loaded = readConfig(configFile)
     if (!loaded.ok) return loaded
     const config = loaded.config
-    const legacy = detectLegacy(home)
+    const legacy = detectLegacy(home, { includeAdvisories: true })
     const checked = validateRouting(config ? config.routing : DEFAULT_ROUTING)
     const installed = config?.installed || {}
     const firstClassHosts = FIRST_CLASS_HOSTS.map((id) => {

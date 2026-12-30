@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -460,6 +460,89 @@ test('marked and directory-backed legacy installs still block sync and get remov
   assert.deepEqual(after.legacy.paths, [])
   assert.deepEqual(after.legacy.advisoryPaths, [orphanFile.replaceAll('\\', '/')])
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+})
+
+async function withUnreadableFile(t, filePath, fn) {
+  if (process.platform === 'win32') {
+    const child = spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        '$fs = [System.IO.File]::Open($env:LOCK_TARGET, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None); try { [Console]::Out.WriteLine("LOCKED"); [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null } finally { $fs.Dispose() }',
+      ],
+      { env: { ...process.env, LOCK_TARGET: filePath }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
+    )
+    t.after(() => {
+      if (child.exitCode === null) child.kill()
+    })
+    await new Promise((resolve, reject) => {
+      let out = ''
+      let err = ''
+      child.stdout.on('data', (chunk) => {
+        out += chunk.toString('utf8')
+        if (out.includes('LOCKED')) resolve()
+      })
+      child.stderr.on('data', (chunk) => { err += chunk.toString('utf8') })
+      child.once('error', reject)
+      child.once('exit', (code) => {
+        if (!out.includes('LOCKED')) reject(new Error(`lock helper exited ${code}: ${err.trim()}`))
+      })
+    })
+    try {
+      await fn()
+    } finally {
+      if (child.exitCode === null) {
+        const closed = new Promise((resolve) => child.once('exit', resolve))
+        child.stdin.end('\n')
+        await closed
+      }
+    }
+    return
+  }
+  if (process.getuid?.() === 0) return t.skip('root ignores chmod 000')
+  chmodSync(filePath, 0o000)
+  t.after(() => {
+    try { chmodSync(filePath, 0o644) } catch {}
+  })
+  try {
+    await fn()
+  } finally {
+    chmodSync(filePath, 0o644)
+  }
+}
+
+test('locked or unreadable unmarked pstack-orca/SKILL.md never breaks status, sync, or cleanup-legacy', async (t) => {
+  const home = makeTempHome(t)
+  const orphanFile = join(home, '.agents', 'skills', 'pstack-orca', 'SKILL.md')
+  const orphanBody = makeTemplate1Gateway('/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0')
+  mkdirSync(dirname(orphanFile), { recursive: true })
+  writeFileSync(orphanFile, orphanBody, 'utf8')
+
+  await withUnreadableFile(t, orphanFile, async () => {
+    assert.throws(() => readFileSync(orphanFile, 'utf8'), (err) => ['EBUSY', 'EACCES', 'EPERM'].includes(err.code))
+
+    const st = runInstallCli(home, 'status', '--json')
+    assert.equal(st.status, 0, st.stderr)
+    const stJson = JSON.parse(st.stdout)
+    assert.equal(stJson.ok, true)
+    assert.equal(stJson.legacy.detected, false)
+    assert.deepEqual(stJson.legacy.paths, [])
+    assert.deepEqual(stJson.legacy.advisoryPaths, [])
+
+    const synced = runInstallCli(home, 'sync', '--hosts', 'codex', '--json')
+    assert.equal(synced.status, 0, synced.stderr)
+    assert.equal(JSON.parse(synced.stdout).ok, true)
+
+    const cleaned = runInstallCli(home, 'cleanup-legacy', '--confirm', '--json')
+    assert.equal(cleaned.status, 0, cleaned.stderr)
+    const cleanedJson = JSON.parse(cleaned.stdout)
+    assert.equal(cleanedJson.ok, true)
+    assert.deepEqual(cleanedJson.removedPaths, [])
+  })
+
+  assert.equal(readFileSync(orphanFile, 'utf8'), orphanBody)
 })
 
 test('saveRouting validates sparse and legacy inputs, preserves key order, and rejects mixed or invalid arguments', (t) => {
