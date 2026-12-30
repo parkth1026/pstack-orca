@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>pstack for Orca setup screenshots</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; font: 34px/1.45 "Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei", sans-serif }
+  section {
+    --bg: #faf9f5; --ink: #141413; --muted: #5e5d59; --rule: #d6d2c4; --accent: #af5131;
+    --border: #e6e3d8; --surface: #fff; --shadow: rgb(31 30 29 / .04);
+    width: 1600px; height: 1000px; padding: 88px 104px; position: relative;
+    color: var(--ink); background: var(--bg);
+    display: flex; flex-direction: column; justify-content: center; align-items: start;
+  }
+  #dark {
+    --bg: #262624; --ink: #f5f4ee; --muted: #c3c1b8; --rule: #55534e; --accent: #d97757;
+    --border: #42413d; --surface: #30302e; --shadow: rgb(0 0 0 / .24);
+  }
+  header, footer { display: flex; align-items: center; gap: 22px }
+  header { position: absolute; top: 82px; font-weight: 600; letter-spacing: -.025em }
+  header img { width: 65px; height: 65px; object-fit: contain }
+  h2 { margin: 0; font: 118px/1.06 Georgia, SimSun, "Noto Serif CJK SC", serif; letter-spacing: -.024em }
+  em { color: var(--accent) }
+  p { margin: 34px 0 0; color: var(--muted); max-width: 668px; text-wrap: balance }
+  footer {
+    position: absolute; bottom: 80px; padding-top: 32px; width: 634px;
+    border-top: 1px solid var(--rule); color: var(--muted); font-size: 29px;
+  }
+  footer span:last-child { margin-left: auto }
+  b { font: 26px "Cascadia Mono", "SF Mono", Consolas, monospace; color: var(--accent) }
+  figure {
+    margin: 0; position: absolute; right: 104px; top: 50%; transform: translateY(-50%);
+    border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 1px 2px var(--shadow);
+    background: var(--surface); padding: 12px;
+  }
+  img { display: block; object-fit: none; object-position: top left; border-radius: 9px }
+</style>
+
+<section id="light">
+  <header><img src="../images/icon.png" alt="">pstack for Orca</header>
+  <h2>Choose<br><em>your CLIs</em></h2>
+  <p>Sync skills to Claude Code, Codex or Antigravity. Keep your local edits.</p>
+  <footer><b>01</b> pstack setup <span>Install</span></footer>
+  <figure><img width="630" height="870" alt="Install"></figure>
+</section>
+
+<section id="dark">
+  <header><img src="../images/icon.png" alt="">pstack for Orca</header>
+  <h2>Choose<br><em>who codes</em></h2>
+  <p>Pick a primary agent, add a backup and choose who reviews the work.</p>
+  <footer><b>02</b> pstack setup <span>Role Overrides</span></footer>
+  <figure><img width="630" height="944" alt="Role Overrides"></figure>
+</section>
+</html>

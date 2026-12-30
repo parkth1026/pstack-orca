@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +10,17 @@ import { checkCapabilities, checkOrca } from '../scripts/verify-store-readiness.
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const manifestFile = 'orca-plugin.json'
+
+test('the store listing ships the approved copy, poteto portrait and dark cover', () => {
+  const manifest = JSON.parse(readFileSync(join(root, manifestFile)))
+  assert.equal(manifest.description,
+    "Native pstack for Claude Code, Codex and Antigravity, with blind-reviewed Bot Autopilot and a bilingual workbench. Community port of @poteto's pstack.")
+  assert.equal(manifest.cover.alt,
+    'pstack for Orca shows Claude Code, Codex and Antigravity routing, Bot autopilot with blind review, and Quick Start with an offline English and Chinese guide.')
+  const digest = path => createHash('sha256').update(readFileSync(join(root, path))).digest('hex')
+  assert.equal(digest(manifest.icon), '957d22061d6404aeebe723e43236e745cce7d37a28a86e353b8faba237568ef4')
+  assert.equal(digest(manifest.cover.path), 'de76735c2bb67ea0ac09268a8380a0d6dde9438a1643c724c6f331d250e86cb1')
+})
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'pstack-store-'))

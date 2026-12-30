@@ -35,13 +35,17 @@ bun test watch-pr
 
 ## Regenerate the store images
 
-Use Chrome, a global `playwright-core` or `@playwright/cli` installation, and Orca Desktop with `plugin shot --scenario` support. You can also set `PLAYWRIGHT_CORE` to the absolute path of the package directory. Maximize Orca, then minimize it before running the command in a separate terminal.
+Use Chrome and a global `playwright-core` or `@playwright/cli` installation. You can also set `PLAYWRIGHT_CORE` to the absolute path of the package directory. The renderer uses Playwright's bundled PNG codec. The approved cover used Chrome 159 on Windows with Segoe UI Variable Display, Cascadia Mono and Microsoft YaHei.
 
 ```sh
 node scripts/render-store-assets.mjs ../store-assets-preview.html
 ```
 
-The script renders [the artwork](scripts/store-art.html), captures the real setup panel with the [fresh and normal scenarios](ui/panel.check.ts), and opens [the guide](guide/index.html) in Chrome. It writes the PNGs to `images/` and embeds them in the optional preview file. Check the panel crops and guide text before committing. Fonts, display scaling, and Orca and Chrome versions can affect rendering.
+The script renders [the cover](scripts/store-art.html) offline at 2× and averages each 2×2 block into one pixel. Chrome can round text edges differently between runs. The script tries up to 20 fresh browser processes and writes `images/cover.png` only when the RGB pixels match the approved hash. It reads and validates the 512×512 avatar and four screenshots without rewriting them. Omit the HTML path to skip the preview.
+
+To replace the screenshots too, add `--screenshots`. This requires Orca Desktop with `plugin shot --scenario` support. Maximize Orca, then minimize it before running the command in a separate terminal. Check the [panel crops](scripts/store-panels.html) for the [fresh and normal scenarios](ui/panel.check.ts) and both [guide](guide/index.html) themes before committing.
+
+For a newly approved design, update `approvedCoverRGB` in the renderer with the SHA-256 of the approved cover's raw RGB bytes in row order. Update the PNG file hashes and copy in [the listing test](test/store-readiness.test.mjs) after approval.
 
 ## Rebuild the upstream tree
 

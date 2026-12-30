@@ -4,14 +4,14 @@
   "id": "parkth1026-pstack-orca",
   "name": "pstack for Orca",
   "version": "0.7.1",
-  "description": "Community port of Lauren Tan (@poteto)'s pstack. Route work across Claude Code, Codex and Antigravity. See the cross-vendor blind review benchmark.",
+  "description": "Native pstack for Claude Code, Codex and Antigravity, with blind-reviewed Bot Autopilot and a bilingual workbench. Community port of @poteto's pstack.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",
   "homepage": "https://github.com/parkth1026/pstack-orca#readme",
   "icon": "images/icon.png",
   "cover": {
     "path": "images/cover.png",
-    "alt": "pstack for Orca syncs 64 skills and 2 roles across Claude Code, Codex and Antigravity. Its offline English and Chinese guide uses zero Orca host APIs."
+    "alt": "pstack for Orca shows Claude Code, Codex and Antigravity routing, Bot autopilot with blind review, and Quick Start with an offline English and Chinese guide."
   },
   "screenshots": [
     {

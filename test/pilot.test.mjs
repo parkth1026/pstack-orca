@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { sha256Normalized } from '../scripts/upstream.mjs'
 import { buildTree, render, validate } from '../scripts/build-tree.mjs'
+import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
+import { quickStartIndex } from '../ui/catalog.mjs'
 import { createFixture } from './build-fixture.mjs'
 
 const files = new Map(readdirSync('tree', { recursive: true, withFileTypes: true })
@@ -24,14 +26,23 @@ const skills = [...files.keys()].filter(path => /^skills\/[^/]+\/SKILL\.md$/.tes
 const principles = skills.filter(path => path.startsWith('skills/principle-')).length
 const regular = skills.length - principles
 
-for (const [name, text] of [
-  ['cover alt text', JSON.parse(readFileSync('orca-plugin.json', 'utf8')).cover.alt],
-  ['cover artwork', readFileSync('scripts/store-art.html', 'utf8').match(/<section id="cover">.*?<\/section>/s)?.[0]],
-]) {
-  test('skill counts match the bundle in ' + name, () => {
-    assert.deepEqual([...text.matchAll(/(\d+) skills\b/g)].map(match => Number(match[1])), [skills.length])
-  })
-}
+test('cover alt text describes routing, blind review and the offline guide', () => {
+  const { cover } = JSON.parse(readFileSync('orca-plugin.json', 'utf8'))
+  assert.match(cover.alt, /Claude Code, Codex and Antigravity routing/)
+  assert.match(cover.alt, /Bot autopilot with blind review/)
+  assert.match(cover.alt, /Quick Start with an offline English and Chinese guide/)
+  assert.doesNotMatch(cover.alt, /\d+\s+skills\b/i)
+})
+
+test('cover artwork counts match Quick Start, bundled playbooks and copy-ready templates', () => {
+  const artwork = readFileSync('scripts/store-art.html', 'utf8').replace(/<[^>]+>/g, ' ')
+  const counts = pattern => [...artwork.matchAll(pattern)].map(match => Number(match[1]))
+  const playbooks = [...files.keys()].filter(path => /^skills\/poteto-mode\/playbooks\/[^/]+\.md$/.test(path))
+  assert.deepEqual(counts(/(\d+)\s+entries in the sidebar/g), [quickStartIndex('', 'en', '/').counts.all])
+  assert.deepEqual(counts(/(\d+)\s+Playbooks/g), [playbooks.length])
+  assert.deepEqual(counts(/(\d+)\s+Copy-ready templates/g), [BUILTIN_PROMPTS.length])
+  assert.doesNotMatch(artwork, /\d+\s+skills\b/i)
+})
 
 for (const [path, totals, groups] of [
   ['README.md', 1, 1],
