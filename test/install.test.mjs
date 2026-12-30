@@ -249,38 +249,74 @@ test('legacy directories and markers block sync until confirmed cleanup', (t) =>
 
 test('detectLegacy and cleanupLegacy remove orphaned legacy pstack-orca/SKILL.md gateways without touching unrelated skills', (t) => {
   const home = makeTempHome(t)
-  const gatewayBody = [
+  const makeGateway = (command) => [
     '---',
     'name: pstack-orca',
     'description: "In Orca, use the community pstack port when explicitly asked for pstack-orca."',
     'disable-model-invocation: true',
     '---',
     '',
-    'Run node "/Users/test/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" <actual-host> <skill-name> from the task directory.',
+    command,
     '',
   ].join('\n')
+  const gatewayBody = makeGateway(
+    'Run node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" <actual-host> <skill-name> from the task directory.'
+  )
+  const apostropheGatewayBody = makeGateway(
+    'Run node "X:/O\'Connor/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" <actual-host> <skill-name> from the task directory.'
+  )
+  const singleQuotedPosixGatewayBody = makeGateway(
+    "Run node '/tmp/O'\\''Connor/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs' <actual-host> <skill-name> from the task directory."
+  )
 
   const orphanDir = join(home, '.agents', 'skills', 'pstack-orca')
   const orphanFile = join(orphanDir, 'SKILL.md')
   mkdirSync(orphanDir, { recursive: true })
-  writeFileSync(orphanFile, gatewayBody, 'utf8')
+  writeFileSync(orphanFile, apostropheGatewayBody, 'utf8')
 
   const portableDir = join(home, '.kiro', 'skills', 'pstack-orca')
   const portableFile = join(portableDir, 'SKILL.md')
   const portableSibling = join(portableDir, 'notes.md')
   mkdirSync(portableDir, { recursive: true })
-  writeFileSync(portableFile, gatewayBody, 'utf8')
+  writeFileSync(portableFile, apostropheGatewayBody, 'utf8')
   writeFileSync(portableSibling, '# keep my notes\n', 'utf8')
+
+  const standardDir = join(home, '.continue', 'skills', 'pstack-orca')
+  const standardFile = join(standardDir, 'SKILL.md')
+  mkdirSync(standardDir, { recursive: true })
+  writeFileSync(standardFile, gatewayBody, 'utf8')
+
+  const posixDir = join(home, '.augment', 'skills', 'pstack-orca')
+  const posixFile = join(posixDir, 'SKILL.md')
+  mkdirSync(posixDir, { recursive: true })
+  writeFileSync(posixFile, singleQuotedPosixGatewayBody, 'utf8')
 
   const customSameNameDir = join(home, '.claude', 'skills', 'pstack-orca')
   const customSameNameFile = join(customSameNameDir, 'SKILL.md')
+  const customSameNameText = '---\nname: pstack-orca\ndescription: custom user notes\n---\n\nRun node "./runtime/check.mjs" codex why\n'
   mkdirSync(customSameNameDir, { recursive: true })
-  writeFileSync(customSameNameFile, '---\nname: pstack-orca\ndescription: custom user notes\n---\n\n# My notes\n', 'utf8')
+  writeFileSync(customSameNameFile, customSameNameText, 'utf8')
+
+  const customMapSuffixDir = join(home, '.trae-cn', 'skills', 'pstack-orca')
+  const customMapSuffixFile = join(customMapSuffixDir, 'SKILL.md')
+  const customMapSuffixText = [
+    '---',
+    'name: pstack-orca',
+    'description: custom source map reference',
+    '---',
+    '',
+    'Run node "./runtime/check.mjs.map" codex why',
+    'Inspect node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs.map" codex why',
+    '',
+  ].join('\n')
+  mkdirSync(customMapSuffixDir, { recursive: true })
+  writeFileSync(customMapSuffixFile, customMapSuffixText, 'utf8')
 
   const unrelatedDir = join(home, '.agents', 'skills', 'my-audit')
   const unrelatedFile = join(unrelatedDir, 'SKILL.md')
+  const unrelatedText = '---\nname: my-audit\n---\n\nRun node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" codex why\n'
   mkdirSync(unrelatedDir, { recursive: true })
-  writeFileSync(unrelatedFile, '---\nname: my-audit\n---\n\nExample: node "/tmp/runtime/check.mjs" codex why\n', 'utf8')
+  writeFileSync(unrelatedFile, unrelatedText, 'utf8')
 
   const extDir = join(home, 'external-gateway')
   const linkedDir = join(home, '.codex', 'skills', 'pstack-orca')
@@ -292,7 +328,10 @@ test('detectLegacy and cleanupLegacy remove orphaned legacy pstack-orca/SKILL.md
   const st = statusReport({ home })
   assert.equal(st.ok, true)
   assert.equal(st.legacy.detected, true)
-  assert.deepEqual(st.legacy.paths.sort(), [orphanFile, portableFile].map((p) => p.replaceAll('\\', '/')).sort())
+  assert.deepEqual(
+    st.legacy.paths.sort(),
+    [orphanFile, portableFile, standardFile, posixFile].map((p) => p.replaceAll('\\', '/')).sort()
+  )
 
   const blocked = syncHosts({ home, hosts: ['codex'] })
   assert.equal(blocked.ok, false)
@@ -306,13 +345,37 @@ test('detectLegacy and cleanupLegacy remove orphaned legacy pstack-orca/SKILL.md
   assert.equal(existsSync(orphanFile), false)
   assert.equal(existsSync(orphanDir), false)
   assert.equal(existsSync(portableFile), false)
+  assert.equal(existsSync(standardFile), false)
+  assert.equal(existsSync(standardDir), false)
+  assert.equal(existsSync(posixFile), false)
+  assert.equal(existsSync(posixDir), false)
   assert.equal(readFileSync(portableSibling, 'utf8'), '# keep my notes\n')
-  assert.equal(readFileSync(customSameNameFile, 'utf8'), '---\nname: pstack-orca\ndescription: custom user notes\n---\n\n# My notes\n')
-  assert.equal(readFileSync(unrelatedFile, 'utf8'), '---\nname: my-audit\n---\n\nExample: node "/tmp/runtime/check.mjs" codex why\n')
+  assert.equal(readFileSync(customSameNameFile, 'utf8'), customSameNameText)
+  assert.equal(readFileSync(customMapSuffixFile, 'utf8'), customMapSuffixText)
+  assert.equal(readFileSync(unrelatedFile, 'utf8'), unrelatedText)
   assert.equal(readFileSync(join(extDir, 'SKILL.md'), 'utf8'), gatewayBody)
 
   assert.equal(statusReport({ home }).legacy.detected, false)
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+})
+
+test('detectLegacy preserves custom .agents/skills/pstack-orca skills referencing ./runtime/check.mjs or .mjs.map', (t) => {
+  for (const body of [
+    'Run node "./runtime/check.mjs" <actual-host> <skill-name> from the task directory.',
+    'Run node "./runtime/check.mjs.map" <actual-host> <skill-name> from the task directory.',
+    'Run node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs.map" <actual-host> <skill-name>',
+  ]) {
+    const home = makeTempHome(t)
+    const dir = join(home, '.agents', 'skills', 'pstack-orca')
+    const file = join(dir, 'SKILL.md')
+    const content = `---\nname: pstack-orca\ndescription: custom user skill\n---\n\n${body}\n`
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(file, content, 'utf8')
+
+    assert.equal(statusReport({ home }).legacy.detected, false)
+    assert.deepEqual(cleanupLegacy({ home, confirm: true }).removedPaths, [])
+    assert.equal(readFileSync(file, 'utf8'), content)
+  }
 })
 
 test('saveRouting validates sparse and legacy inputs, preserves key order, and rejects mixed or invalid arguments', (t) => {

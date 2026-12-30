@@ -18,7 +18,11 @@ const LEGACY_SCAN_ROOTS = [
   '.continue', '.trae-cn', '.augment', '.codebuddy', '.kiro', '.openclaude',
 ]
 const LEGACY_GATEWAY_DIR = 'pstack-orca'
-const LEGACY_GATEWAY_CHECK_RE = /\bnode\s+["']?[^\r\n"']*[\\/]runtime[\\/]check\.mjs["']?/i
+const LEGACY_GATEWAY_PATH_SUFFIX = String.raw`[\\/]\.(?:parkth1026-)?pstack-orca[\\/]releases[\\/][^\\/\r\n"']+[\\/]runtime[\\/]check\.mjs`
+const LEGACY_GATEWAY_CHECK_RE = new RegExp(
+  String.raw`\bnode\s+(?:"[^\r\n"]*${LEGACY_GATEWAY_PATH_SUFFIX}"|'(?:[^'\r\n]|'\\'')*${LEGACY_GATEWAY_PATH_SUFFIX}'|[^\s"'\x60]*${LEGACY_GATEWAY_PATH_SUFFIX})\s+(?:<actual-host>|[a-z0-9][a-z0-9-]*)\s+(?:<skill-name>|[a-z0-9][a-z0-9-]*)(?=$|[\s\x60])`,
+  'i',
+)
 const MAX_DESCRIPTION = 1024
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
