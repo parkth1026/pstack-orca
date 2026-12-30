@@ -11,7 +11,9 @@ const preview = process.argv[2]
 const viewport = { width: 1600, height: 1000 }
 const dataUrl = png => `data:image/png;base64,${png.toString('base64')}`
 const images = []
-const PANEL_WIDTH = 420
+const PANEL_WIDTH = { light: 420, dark: 450 }
+const CLEARANCE = 6
+const CANVAS = { light: '#faf9f5', dark: '#262624' }
 
 function collect(entry, png, limitKB) {
   assert.match(entry.path, /^images\/[a-z-]+\.png$/)
@@ -22,6 +24,32 @@ function collect(entry, png, limitKB) {
   assert(bytes <= limitKB * 1024, `${entry.path} exceeds ${limitKB} KB`)
   images.push({ ...entry, png, size: `${width} × ${height} · ${bytes} bytes` })
 }
+
+async function stableFrame(page) {
+  let previous = await page.screenshot()
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const png = await page.screenshot()
+    if (png.equals(previous)) return png
+    previous = png
+  }
+  throw new Error('The panel kept changing between captures')
+}
+
+const readPixels = (page, png, edgeRows) => page.evaluate(async ([src, rows]) => {
+  const img = new Image()
+  img.src = src
+  await img.decode()
+  const canvas = new OffscreenCanvas(img.width, img.height)
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(img, 0, 0)
+  const colors = (...area) => {
+    const { data } = ctx.getImageData(...area)
+    const found = new Set()
+    for (let i = 0; i < data.length; i += 4) found.add('#' + [...data.subarray(i, i + 3)].map((channel) => channel.toString(16).padStart(2, '0')).join(''))
+    return [...found]
+  }
+  return { corner: colors(0, 0, 1, 1)[0], edge: colors(0, img.height - rows, img.width, rows) }
+}, [dataUrl(png), edgeRows])
 
 async function capturePanel(browser, theme, { width, height, scale }) {
   const light = theme === 'light'
@@ -36,27 +64,42 @@ async function capturePanel(browser, theme, { width, height, scale }) {
   else {
     await ui.getByRole('tab', { name: 'Setup' }).click()
     await ui.getByText('Primary: Claude · Opus · high').waitFor()
-    await ui.getByRole('heading', { name: 'Single roles' }).evaluate((el) => el.scrollIntoView())
-    await ui.locator('#setup').evaluate((el) => { el.scrollTop -= 60 })
+    await ui.getByText('Antigravity · Gemini 4 Neon · high').waitFor()
+  }
+  const last = ui.locator(light ? '#copy' : '#role-judge')
+  if (!light) {
+    await last.evaluate((el, clearance) => {
+      el.closest('#setup').scrollTop += Math.ceil(el.getBoundingClientRect().bottom - innerHeight + clearance)
+    }, CLEARANCE)
+    const [head, first] = await ui.locator('#roles-head, #single h3').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })))
+    assert(first.top >= head.bottom, 'The dark panel hides Single roles under its header')
   }
   await page.mouse.move(0, 0)
-  const png = await page.screenshot()
+  const png = await stableFrame(page)
+  const { top, bottom } = await last.evaluate((el) => el.getBoundingClientRect().toJSON())
+  assert(top >= 0 && bottom <= height - CLEARANCE, `The ${theme} panel content ends at ${bottom}px, less than ${CLEARANCE}px above the ${height}px capture edge`)
   assert.deepEqual(problems, [])
   await close()
-  return dataUrl(png)
+  return png
 }
 
 async function panelImage(browser, page, theme) {
   const section = page.locator(`#${theme}`)
   const img = section.locator('img')
   const [width, height] = await img.evaluate((el) => [el.width, el.height])
-  const scale = width / PANEL_WIDTH
+  const scale = width / PANEL_WIDTH[theme]
+  const capture = await capturePanel(browser, theme, { width: PANEL_WIDTH[theme], height: height / scale, scale })
+  const { corner, edge } = await readPixels(page, capture, Math.floor(CLEARANCE * scale))
+  assert.equal(corner, CANVAS[theme], `The ${theme} panel has the wrong canvas color`)
+  assert.equal(edge.length, 1, `The ${theme} panel content reaches the bottom capture edge`)
   await img.evaluate(async (el, src) => {
     el.src = src
     await el.decode()
     if (el.naturalWidth !== el.width || el.naturalHeight !== el.height) throw new Error('The panel capture does not match its frame in store-art.html')
-  }, await capturePanel(browser, theme, { width: PANEL_WIDTH, height: height / scale, scale }))
-  return section.screenshot()
+  }, dataUrl(capture))
+  const png = await section.screenshot()
+  assert.equal((await readPixels(page, png, 1)).corner, CANVAS[theme], `The ${theme} store image has the wrong canvas color`)
+  return png
 }
 
 async function guideImage(browser, theme) {
