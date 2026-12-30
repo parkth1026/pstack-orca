@@ -110,14 +110,11 @@ export function createFixture() {
     ].join('\n'))
   }
   writeFileSync(join(source, 'pstack/skills/poteto-mode/playbooks/authoring-a-skill.md'), '### Authoring\n')
-  writeFileSync(join(source, 'pstack/skills/how/SKILL.md'), [
-    '---', 'name: how', '---', '', '# How', '',
-    'Uses AskQuestion, todolist, poteto-agent, comment-sicko, generalPurpose,',
-    'environment: "cloud", cloud_base_branch, `resume`, file_attachments, pstack-models.mdc,',
-    'inherit-parent, .cursor/skills, agent-transcripts, create-skill, /deslop, control-ui,',
-    'control-cli, `/loop`, and Cursor Automations.',
-    '# Bugbot triage',
-  ].join('\n'))
+  for (const path of [
+    'how/SKILL.md', 'automate-me/SKILL.md', 'poteto-mode/playbooks/babysit.md', 'poteto-mode/references/bugbot-triage.md',
+    'poteto-mode/scripts/worktree-audit.sh', 'poteto-mode/scripts/watch-pr/cli.ts',
+    'statechart/scripts/run.ts', 'show-me-your-work/scripts/log.sh',
+  ]) copyFiltered(join(ROOT, 'tree/skills', path), join(source, 'pstack/skills', path))
   writeFileSync(
     join(source, 'pstack', 'skills', 'setup-pstack', 'SKILL.md'),
     '---\nname: setup-pstack\ndescription: upstream setup\n---\n\n# Setup pstack\n'

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { skillGroups, principleGroups } from '../ui/catalog.mjs'
-import { catalogProblems, DEFAULT_GUIDE_OUT, DATA_SLOT, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
+import { catalogProblems, DEFAULT_GUIDE_OUT, DATA_SLOT, renderGuide, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
 import { buildTree, readPinnedVersion, render, sha256Normalized, UPSTREAM_ANCHORS, validate } from '../scripts/build-tree.mjs'
 import { createFixture, HOSTILE_TEXT } from './build-fixture.mjs'
 import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
@@ -539,4 +539,24 @@ test('REPLACE drift and stale or duplicate transform matches block writes', (t) 
   rmSync(path)
   assert.ok(build().problems.some(p => p.includes('Missing transform source')))
   assert.equal(existsSync(outDir), false)
+})
+
+test('D1i the standalone guide checks titled links even after translation review', t => {
+  const f = guideFixture(t)
+  const path = f.chapter('01-setup.md')
+  writeFileSync(path, readFileSync(path, 'utf8') + '\n[x](./99-missing.md "title")\n')
+  writeTranslations(f.source, f.guideDir)
+  const guide = renderGuide({ source: f.source, templatePath: f.guideTemplate })
+  assert.match(guide.problems.join('\n'), /Invalid link .*01-setup.*99-missing/)
+})
+
+test('C4 a changed README cannot replace the tree or the guide', t => {
+  const f = guideFixture(t)
+  const path = join(f.source, 'pstack/README.md')
+  writeFileSync(path, readFileSync(path, 'utf8') + '\nChanged\n')
+  const result = f.build()
+  assert.equal(result.code, 'validation_failed')
+  assert.match(result.problems.join('\n'), /git -C .* diff .* -- pstack\/README.md/)
+  assert.equal(existsSync(f.outDir), false)
+  assert.equal(existsSync(f.guideOut), false)
 })
