@@ -5,7 +5,7 @@ description: Verify pstack-orca v1 CLI and Orca plugin behavior in this repo. Us
 
 # Verify pstack-orca
 
-Verify the CLI in `scripts/install.mjs` and the only sidebar panel, **pstack setup**. The worker in `main.mjs` exposes seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`), the commands `parkth1026-pstack.status` and `parkth1026-pstack.guide`, and the `parkth1026-pstack` status bar item. The manifest requests no additional capabilities. Test Quick Start search, group expansion, command copying and guide navigation in `ui/panel.tsx`. Check both catalogs against `tree/skills/*/SKILL.md` with `node --test test/build-sync.test.mjs`. Only live desktop testing can verify actual sidebar clicks.
+Verify the CLI in `scripts/install.mjs` and the only sidebar panel, **pstack setup**. The worker in `main.mjs` exposes seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`), the commands `parkth1026-pstack.status` and `parkth1026-pstack.guide`, and the `parkth1026-pstack` status bar item. The manifest requests no additional capabilities. Test the default view, Quick Start search, category filters, in-place details, command copying and guide navigation in `ui/panel.tsx`. Check both catalogs against `tree/skills/*/SKILL.md` with `node --test test/build-sync.test.mjs`. Only live desktop testing can verify actual sidebar clicks.
 
 ## Launch
 

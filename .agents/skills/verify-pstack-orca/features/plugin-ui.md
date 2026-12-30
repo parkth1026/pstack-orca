@@ -1,12 +1,12 @@
 # Validate Orca plugin manifest, worker, and UI panel
 
-The only panel, `pstack setup`, offers Install, Role Overrides and Quick Start. Check that `orca-plugin.json` declares no additional capabilities, two commands (`parkth1026-pstack.status` and `parkth1026-pstack.guide`) and one status bar item. The seven panel handlers are `status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`.
+The only panel, `pstack setup`, has two views, Quick Start and Setup (Install and Role Overrides). Check that `orca-plugin.json` declares no additional capabilities, two commands (`parkth1026-pstack.status` and `parkth1026-pstack.guide`) and one status bar item. The seven panel handlers are `status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`.
 
 ## Sub-features
 
 - `plugin-validate` checks `orca-plugin.json` schema, manifest version, command IDs, panel entry, and status bar item declaration.
 - `plugin-check` runs static plugin compatibility and API checks on the repository.
-- `plugin-ui-test` runs the repository and UI component tests from the plugin root. Use `orca plugin test ./ui --json` for the panel alone. The tests compare commands rendered by `ui/panel.tsx` with all 62 skill files and cover search, expansion, clearing, prefix selection, copying, failure feedback, language and the guide callback. The worker test checks 300 copies across 62 commands, 13 examples, two languages and both prefixes with a simulated clipboard.
+- `plugin-ui-test` runs the repository and UI component tests from the plugin root. Use `orca plugin test ./ui --json` for the panel alone. The tests compare commands rendered by `ui/panel.tsx` with all 62 skill files and cover the default view, category filters, spoken queries, ranking, Enter to copy, details, prefix selection, overlapping copies, failure feedback, language and the guide callback. The worker test checks 304 copies across 62 commands, 14 examples, two languages and both prefixes with a simulated clipboard.
 - `plugin-release-entry` verifies the release package entry metadata for distribution.
 - `plugin-worker-unit` verifies `main.mjs` activation, `autoResyncIfNeeded`, status bar updates, async `detectAgents` / `listAgentModels` (with normalized `efforts` strings), commands, and all seven panel handlers via Node tests.
 - `guide-page-unit` runs `node --test test/guide-page.test.mjs`, which executes the real `guide/index.html` script against `startGuideServer` in the test DOM from `test/guide-dom.mjs`. It covers placeholder previews, copy and its fallbacks, URL language and section changes, offline mode, corrupted storage, tabs, chapter rendering, filters, cross-category search hints, scene marks, chapter guides above the complete chapter text in Chinese and English, the in-chapter language switch, links to sections of other chapters in both languages, the readiness gate, and escaping. It does not cover layout, CSS, or a real browser.
@@ -16,9 +16,9 @@ The only panel, `pstack setup`, offers Install, Role Overrides and Quick Start. 
 
 - Run `orca plugin validate . --json`, `orca plugin inspect . --json`, `orca plugin check . --json`, `orca plugin test . --json`, and `orca plugin release-entry . --json` from the repository root.
 - Run `node --test test/plugin-worker.test.mjs` for isolated worker unit tests.
-- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, single-page **1. Install** / **2. Role Overrides** / **3. Quick Start** flow), click the `pstack` status bar item, or run `pstack: Show installed status`.
+- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, **Quick Start** and **Setup** views), click the `pstack` status bar item, or run `pstack: Show installed status`.
 
-In Quick Start, check that only the first group opens by default. Search for `/deslop`, `委派`, `principle-model-the-domain` and a missing term. Clear the search and check the counts of 38 regular skills, 24 principles and 13 examples. At narrow widths check wrapping on long commands. Switch between `/` and `$`, copy a command and paste it into a scratch editor. Switch language and open the Visual Guide twice. Check tab reuse, the requested language and the same reading and copying behavior as the standalone `guide/index.html`.
+With a host installed and no conflicts, check that the panel opens on Quick Start. With no host, legacy files or an invalid routing block, it opens on Setup. In Quick Start, check the counts of 14 tasks, 38 skills and 24 principles. Search for `修bug`, `pr`, `I'm going to bed`, `/deslop`, `委派` and a missing term. At 360, 390 and 420 px, check that the details and copy buttons stay in one right-hand column. Open details on a long command and check that it wraps. Switch between `/` and `$`, copy a command and paste it into a scratch editor. Switch language and open the Visual Guide twice. Check tab reuse, the requested language and the same reading and copying behavior as the standalone `guide/index.html`.
 
 ## Driving it with CLI
 

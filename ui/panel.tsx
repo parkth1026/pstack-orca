@@ -1,5 +1,5 @@
 import {
-  atom, Badge, Box, Button, Callout, Card, Code, CodeView, Collapsible, derived, EmptyState, env, Grid,
+  atom, Badge, Box, Button, Callout, Card, Code, CodeView, derived, EmptyState, env, Grid,
   Heading, IconButton, Input, plugin, read, Row, Select, Separator, set, Spinner, Stack, Text, update,
 } from 'orca'
 import { quickStartIndex } from './catalog.mjs'
@@ -28,6 +28,10 @@ type Catalog = Model[] | 'loading' | 'failed'
 type PresetTier = 'large' | 'medium' | 'small'
 type PresetMap = Record<SingleRole, Seat> & Record<ListRole, Seat[]>
 type ResolvedPresetSeat = { seat: Seat, skipReason: string }
+type View = 'quick' | 'setup'
+type Prefix = '/' | '$'
+type Filter = keyof typeof strings.zh.quickFilters
+type QuickItem = { id: string, code: string, title: string, body: string }
 
 declare module 'orca' {
   interface PluginRequests {
@@ -99,6 +103,7 @@ const seatsOf = (role: Role, source: Routing = read(routing)): Seat[] => {
 const PRESET_AGENTS = [...new Set(ALL_ROLES.flatMap((role) => seatsOf(role, PRESET_LARGE)).map((s) => s.agent))]
 
 const langChoice = atom<Lang | ''>('lang', '', { persist: 'plugin' })
+const view = atom<View | null>(null)
 const installChoice = atom<boolean | null>(null)
 const rolesOpen = atom(false)
 const status = atom<Status | null>(null)
@@ -117,6 +122,7 @@ const lang = derived<Lang>(() => read(langChoice) || (env.locale.toLowerCase().s
 const t = () => strings[read(lang)]
 const changedCount = derived(() => Object.keys(read(routing)).length)
 
+const needsSetup = (data: Status) => data.legacy.detected || Boolean(data.routingError) || !data.firstClassHosts.some((h) => h.installed)
 const isListRole = (role: Role): role is ListRole => role === 'reviewers' || role === 'judge'
 const joinList = (items: string[]) => items.join(read(lang) === 'zh' ? '、' : ', ')
 const agentName = (id: string) => read(status)?.agents.find((a) => a.id === id)?.name ?? KNOWN_NAMES[id] ?? id
@@ -153,6 +159,7 @@ async function loadStatus(clearError = true) {
       }
       if (!opened) {
         opened = true
+        update(view, (chosen) => chosen ?? (needsSetup(res) ? 'setup' : 'quick'))
         set(rolesOpen, Object.keys(res.routing).length > 0 || Boolean(res.routingError))
       }
       for (const role of ALL_ROLES) for (const seat of seatsOf(role, res.routing)) if (seat.model) void loadModels(seat.agent)
@@ -712,22 +719,16 @@ function RolesStep({ data }: { data: Status }) {
   const count = read(changedCount)
   const open = read(rolesOpen)
   const ready = data.firstClassHosts.some((h) => h.installed)
+  const state = read(saveState)
   return (
     <Stack gap="sm">
       <StepHeader title="2. Role Overrides" optional action={open ? s.collapse : s.customizeRoles} onPress={() => set(rolesOpen, !open)} />
+      {state && <Text size="sm" muted>{state === 'saving' ? s.saving : s.saved}</Text>}
       <Text size="sm" muted>{count > 0 ? s.rolesCount(count) : s.rolesDefault}</Text>
       <Text size="sm" muted>{s.sharedRouting}</Text>
       {open && (
         <Stack gap="md">
           {!ready && <Text size="sm" tone="warning">{s.rolesNeedInstall}</Text>}
-          {data.routingError && (
-            <Callout tone="warning" title={s.routingErrorTitle}>
-              <Stack gap="xs">
-                <Code>{data.routingError}</Code>
-                <Text size="sm">{s.routingErrorHint}</Text>
-              </Stack>
-            </Callout>
-          )}
           <RoleGroup title="Single roles" description={s.singleGroupDesc} roles={SINGLE} />
           <RoleGroup title="Panel roles" description={s.panelGroupDesc} roles={LISTS} />
           {read(previewPreset) ? <PresetPreview data={data} /> : (
@@ -743,37 +744,66 @@ function RolesStep({ data }: { data: Status }) {
 }
 
 const quickQuery = atom('')
-const expandedGroups = atom<Record<string, boolean>>({ start: true })
-const searchGroups = atom<Record<string, boolean>>({})
-const prefixChoice = atom<'/' | '$' | null>(null)
-const copyResult = atom<{ command: string, ok: boolean } | null>(null)
+const quickFilter = atom<Filter>('all')
+const prefixChoice = atom<Prefix | null>(null)
+const detailId = atom('')
+const copyResult = atom<{ id: string, ok: boolean } | null>(null)
 
-async function copyCommand(command: string) {
-  if (read(busy)) return
-  const gen = mountGen
-  set(busy, 'copy-command')
+const prefix = derived<Prefix>(() => {
+  const installed = read(status)?.firstClassHosts.filter((h) => h.installed) ?? []
+  return read(prefixChoice) ?? (installed.length === 1 && installed[0].id === 'codex' ? '$' : '/')
+})
+
+let copySeq = 0
+let feedbackEpoch = 0
+let copies: Promise<void> = Promise.resolve()
+
+function clearCopyFeedback() {
+  feedbackEpoch += 1
   set(copyResult, null)
-  const res = await plugin.request('open-guide', { action: 'copy-command', command }).catch(() => null)
-  if (gen !== mountGen) return
-  set(copyResult, { command, ok: Boolean(res?.ok && 'copied' in res && res.copied) })
-  set(busy, '')
 }
 
-function Command({ code, body }: { code: string, body: string }) {
+function copyItem({ id, code }: QuickItem) {
+  clearCopyFeedback()
+  const seq = ++copySeq
+  const epoch = feedbackEpoch
+  copies = copies.then(async () => {
+    if (seq !== copySeq) return
+    const res = await plugin.request('open-guide', { action: 'copy-command', command: code }).catch(() => null)
+    if (epoch !== feedbackEpoch) return
+    const ok = Boolean(res?.ok && 'copied' in res && res.copied)
+    set(copyResult, { id, ok })
+    if (!ok) set(detailId, id)
+  })
+  return copies
+}
+
+function QuickRow({ item }: { item: QuickItem }) {
   const s = t()
   const result = read(copyResult)
-  const copied = result?.command === code && result.ok
+  const outcome = result?.id === item.id ? (result.ok ? 'copied' : 'failed') : ''
+  const open = read(detailId) === item.id
   return (
     <Stack gap="xs">
-      <CodeView code={code} wrap />
-      <Row wrap justify="between" gap="xs">
-        <Text size="sm" muted>{body}</Text>
-        <Button size="sm" variant="outline" icon={copied ? 'check' : 'copy'} tooltip={code}
-          disabled={read(busy) !== ''} onPress={() => copyCommand(code)}>
-          {copied ? s.copied : s.copy}
-        </Button>
-      </Row>
-      {result?.command === code && !result.ok && <Text size="sm" tone="danger">{s.copyFailed}</Text>}
+      <Box direction="row" align="center" gap="xs" wrap={false}>
+        <Box grow minWidth={0}>
+          <Text weight="medium" truncate>{item.title}</Text>
+          <Text size="xs" muted truncate={!open}>{item.body}</Text>
+        </Box>
+        <Box direction="row" shrink={false} gap="xs" wrap={false}>
+          <IconButton icon={open ? 'collapse' : 'info'} label={open ? s.hideDetails(item.title) : s.details(item.title)}
+            onPress={() => set(detailId, open ? '' : item.id)} />
+          <IconButton icon={outcome === 'copied' ? 'check' : 'copy'} label={outcome === 'copied' ? s.copied(item.title) : s.copy(item.title)}
+            onPress={() => copyItem(item)} />
+        </Box>
+      </Box>
+      {open && (
+        <Stack gap="xs">
+          {outcome === 'failed' && <Text size="sm" tone="danger">{s.copyFailed}</Text>}
+          <CodeView code={item.code} wrap />
+          <Text size="xs" muted>{s.quickUse[read(prefix)]}</Text>
+        </Stack>
+      )}
     </Stack>
   )
 }
@@ -793,81 +823,183 @@ async function openVisualGuide() {
   }
 }
 
-function QuickStartStep({ data }: { data: Status }) {
+function QuickStart() {
   const s = t()
-  const installed = data.firstClassHosts.filter((h) => h.installed)
-  const prefix = read(prefixChoice) ?? (installed.length === 1 && installed[0].id === 'codex' ? '$' : '/')
   const query = read(quickQuery)
-  const searching = Boolean(query.trim())
-  const expanded = searching ? searchGroups : expandedGroups
-  const isOpen = (id: string) => read(expanded)[id] ?? searching
-  const toggle = (id: string) => (open: boolean) => update(expanded, (state) => ({ ...state, [id]: open }))
-  const { groups, skills, examples } = quickStartIndex(query, read(lang), prefix)
+  const filter = read(quickFilter)
+  const { groups, counts, searching } = quickStartIndex(query, read(lang), read(prefix), filter)
   const search = (value: string) => {
     set(quickQuery, value)
-    set(searchGroups, {})
-    set(copyResult, null)
+    clearCopyFeedback()
+  }
+  const submit = (value: string) => {
+    const { groups: found, searching: typed } = quickStartIndex(value, read(lang), read(prefix), filter)
+    const items = found.flatMap((group) => group.items)
+    if (typed && items.length === 1) return copyItem(items[0])
   }
   return (
     <Stack gap="sm">
-      <StepHeader title={`3. ${s.quickTitle}`} />
-      <Card>
-        <Stack gap="sm">
-          <Button variant="solid" icon="book" disabled={read(busy) !== ''} onPress={openVisualGuide}>
-            {read(busy) === 'open-guide' ? s.openGuideOpening : s.openGuide}
-          </Button>
-          <Text size="sm" muted>{s.openGuideHint}</Text>
-        </Stack>
-      </Card>
-      <Text size="sm">{s.quickIntro(prefix)}</Text>
-      <Text size="sm" muted>{s.quickPrefix}</Text>
-      <Row gap="xs" wrap>
-        {(['/', '$'] as const).map((choice) => (
-          <Button key={choice} size="sm" variant={prefix === choice ? 'solid' : 'outline'}
-            onPress={() => {
-              set(prefixChoice, choice)
-              set(copyResult, null)
-            }}
-          >
-            {choice === '/' ? '/ Claude · Antigravity' : '$ Codex'}
+      <Box direction="row" align="center" gap="xs" wrap={false}>
+        <Box grow minWidth={0}>
+          <Input type="search" label={s.quickSearch} placeholder={s.quickSearch} labelHidden value={query} onChange={search} onSubmit={submit} />
+        </Box>
+        <Box direction="row" shrink={false} gap="xs" wrap={false}>
+          {(['/', '$'] as const).map((choice) => (
+            <Button key={choice} variant={read(prefix) === choice ? 'solid' : 'ghost'} tooltip={s.quickPrefix[choice]}
+              onPress={() => {
+                set(prefixChoice, choice)
+                clearCopyFeedback()
+              }}
+            >
+              {choice}
+            </Button>
+          ))}
+        </Box>
+      </Box>
+      <Box direction="row" gap="xs" wrap={false} scroll="x">
+        {(Object.keys(s.quickFilters) as Filter[]).map((id) => (
+          <Button key={id} size="xs" variant={filter === id ? 'solid' : 'outline'} onPress={() => set(quickFilter, id)}>
+            {`${s.quickFilters[id]} ${counts[id]}`}
           </Button>
         ))}
-      </Row>
-      <Input type="search" label={s.quickSearch} placeholder={s.quickSearch} labelHidden value={query} onChange={search} />
-      <Row wrap justify="between" gap="xs">
-        <Text size="sm" muted>{s.quickCount(skills, examples)}</Text>
-        {searching && <Button size="sm" variant="ghost" onPress={() => search('')}>{s.quickClear}</Button>}
-      </Row>
-      {!groups.length && <EmptyState title={s.quickEmpty} />}
+      </Box>
+      {!groups.length && (
+        <EmptyState title={s.quickEmpty} icon="search">
+          {counts.all > 0 && <Button onPress={() => set(quickFilter, 'all')}>{s.quickShowAll(counts.all)}</Button>}
+          <Button onPress={() => search('')}>{s.quickClear}</Button>
+          <Button icon="book" disabled={read(busy) !== ''} onPress={openVisualGuide}>{s.openGuide}</Button>
+        </EmptyState>
+      )}
       {groups.map((group) => (
-        <Collapsible key={group.id} title={`${group.title} · ${group.count}`} open={isOpen(group.id)} onChange={toggle(group.id)}>
-          {isOpen(group.id) && group.sections.map((section) => {
-            const title = `${section.title} · ${section.items.length}`
-            const commands = section.items.map((item) => <Command key={item.code} code={item.code} body={item.body} />)
-            if (section.id === 'advanced') return (
-              <Collapsible key={section.id} title={title} open={isOpen(section.id)} onChange={toggle(section.id)}>
-                {isOpen(section.id) && <Stack gap="sm">{commands}</Stack>}
-              </Collapsible>
-            )
-            return (
-              <Stack key={section.id} gap="sm">
-                {section.id !== 'skills' && <Heading level={3}>{title}</Heading>}
-                {commands}
-              </Stack>
-            )
-          })}
-        </Collapsible>
+        <Stack key={group.id} gap="sm">
+          {!searching && <Heading level={3}>{group.title}</Heading>}
+          {group.items.map((item) => <QuickRow key={item.id} item={item} />)}
+        </Stack>
       ))}
     </Stack>
   )
 }
 
+function SetupView({ data }: { data: Status | null }) {
+  const s = t()
+  const message = read(notice)
+  const kept = read(skipped)
+  return (
+    <Stack gap="md">
+      {read(error) && (
+        <Callout tone="danger" title={s.failed}>
+          <Stack gap="sm">
+            <Text size="sm">{read(error)}</Text>
+            <Row><Button size="sm" variant="outline" icon="refresh" onPress={() => loadStatus()}>{s.retry}</Button></Row>
+          </Stack>
+        </Callout>
+      )}
+      {data?.legacy.detected && (
+        <Callout tone="warning" title={s.legacyTitle}>
+          <Stack gap="sm">
+            <Text size="sm">{s.legacyBody}</Text>
+            {data.legacy.paths.map((path) => <Code key={path}>{path}</Code>)}
+            <Row><Button size="sm" tone="danger" disabled={read(busy) !== ''} onPress={cleanup}>{s.cleanup}</Button></Row>
+          </Stack>
+        </Callout>
+      )}
+      {data?.routingError && (
+        <Callout tone="warning" title={s.routingErrorTitle}>
+          <Stack gap="xs">
+            <Code>{data.routingError}</Code>
+            <Text size="sm">{s.routingErrorHint}</Text>
+          </Stack>
+        </Callout>
+      )}
+      {message && <Callout tone="success">{message}</Callout>}
+      {kept.length > 0 && (
+        <Callout tone="warning" title={s.skipped(kept.length)}>
+          <Stack gap="xs">
+            <Text size="sm">{s.skippedBody}</Text>
+            {kept.slice(0, 20).map((item) => <Code key={item.path}>{item.path}</Code>)}
+          </Stack>
+        </Callout>
+      )}
+      {data && <InstallStep data={data} />}
+      {data && <Separator />}
+      {data && <RolesStep data={data} />}
+    </Stack>
+  )
+}
+
+function Alerts({ data }: { data: Status | null }) {
+  const s = t()
+  const failure = read(error)
+  const kept = read(skipped).length
+  const issues = [
+    failure && `${s.failed}: ${failure}`,
+    data?.legacy.detected && s.legacyTitle,
+    data?.routingError && s.routingErrorTitle,
+    kept > 0 && s.skipped(kept),
+  ].filter((issue) => typeof issue === 'string' && issue !== '')
+  if (!issues.length) return null
+  return (
+    <Callout tone={failure ? 'danger' : 'warning'}>
+      <Box direction="row" align="center" gap="xs" wrap={false}>
+        <Box grow minWidth={0}>{issues.map((issue) => <Text key={issue} size="xs">{issue}</Text>)}</Box>
+        <Box shrink={false}>
+          <Button size="xs" onPress={() => {
+            if (data?.routingError) set(rolesOpen, true)
+            set(view, 'setup')
+          }}
+          >
+            {s.goSetup}
+          </Button>
+        </Box>
+      </Box>
+    </Callout>
+  )
+}
+
+function Header({ data, current }: { data: Status | null, current: View }) {
+  const s = t()
+  const hosts = data?.firstClassHosts.filter((h) => h.installed).map((h) => HOST_NAMES[h.id]) ?? []
+  return (
+    <Stack gap="xs">
+      <Row justify="between" gap="xs">
+        <Row gap="none">
+          {([['quick', s.viewQuick], ['setup', s.viewSetup]] as const).map(([id, label]) => (
+            <Button key={id} variant={current === id ? 'solid' : 'ghost'} onPress={() => set(view, id)}>{label}</Button>
+          ))}
+        </Row>
+        <Row gap="xs">
+          <Button variant="solid" tone="accent" icon="book" tooltip={s.openGuide} disabled={read(busy) !== ''} onPress={openVisualGuide}>{s.guide}</Button>
+          <Button
+            variant="ghost"
+            onPress={() => {
+              set(notice, '')
+              clearCopyFeedback()
+              set(langChoice, read(lang) === 'zh' ? 'en' : 'zh')
+            }}
+          >
+            {s.language}
+          </Button>
+        </Row>
+      </Row>
+      {data && (
+        <Row gap="xs">
+          <Text size="xs" muted>{`pstack v${data.version}`}</Text>
+          <Badge tone={hosts.length ? 'success' : 'neutral'}>{hosts.join(' · ') || s.noHosts}</Badge>
+        </Row>
+      )}
+    </Stack>
+  )
+}
+
 export function setup() {
+  copySeq += 1
+  copies = Promise.resolve()
+  clearCopyFeedback()
+  set(view, null)
   set(quickQuery, '')
-  set(expandedGroups, { start: true })
-  set(searchGroups, {})
+  set(quickFilter, 'all')
   set(prefixChoice, null)
-  set(copyResult, null)
+  set(detailId, '')
   mountGen += 1
   saveEpoch += 1
   confirmedRouting = {}
@@ -890,64 +1022,14 @@ export function setup() {
 }
 
 export default function Panel() {
-  const s = t()
   const data = read(status)
-  const message = read(notice)
-  const state = read(saveState)
-  const kept = read(skipped)
+  const current = read(view) ?? 'setup'
   return (
-    <Stack gap="md">
-      <Row justify="between" gap="sm">
-        <Row gap="xs">
-          <Heading level={1}>pstack</Heading>
-          {data?.version && <Text size="sm" muted>{`v${data.version}`}</Text>}
-          {state && <Text size="sm" muted>{`· ${state === 'saving' ? s.saving : s.saved}`}</Text>}
-        </Row>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon="globe"
-          onPress={() => {
-            set(notice, '')
-            set(copyResult, null)
-            set(langChoice, read(lang) === 'zh' ? 'en' : 'zh')
-          }}
-        >
-          {s.language}
-        </Button>
-      </Row>
-      {read(error) && (
-        <Callout tone="danger" title={s.failed}>
-          <Stack gap="sm">
-            <Text size="sm">{read(error)}</Text>
-            <Row><Button size="sm" variant="outline" icon="refresh" onPress={() => loadStatus()}>{s.retry}</Button></Row>
-          </Stack>
-        </Callout>
-      )}
-      {!data && !read(error) && <Spinner label={s.loading} />}
-      {data?.legacy.detected && (
-        <Callout tone="warning" title={s.legacyTitle}>
-          <Stack gap="sm">
-            <Text size="sm">{s.legacyBody}</Text>
-            {data.legacy.paths.map((path) => <Code key={path}>{path}</Code>)}
-            <Row><Button size="sm" tone="danger" disabled={read(busy) !== ''} onPress={cleanup}>{s.cleanup}</Button></Row>
-          </Stack>
-        </Callout>
-      )}
-      {message && <Callout tone="success">{message}</Callout>}
-      {kept.length > 0 && (
-        <Callout tone="warning" title={s.skipped(kept.length)}>
-          <Stack gap="xs">
-            <Text size="sm">{s.skippedBody}</Text>
-            {kept.slice(0, 20).map((item) => <Code key={item.path}>{item.path}</Code>)}
-          </Stack>
-        </Callout>
-      )}
-      {data && <InstallStep data={data} />}
-      {data && <Separator />}
-      {data && <RolesStep data={data} />}
-      {data && <Separator />}
-      {data && <QuickStartStep data={data} />}
+    <Stack gap="sm">
+      <Header data={data} current={current} />
+      {!data && !read(error) && <Spinner label={t().loading} />}
+      {current === 'quick' && <Alerts data={data} />}
+      {current === 'quick' ? <QuickStart /> : <SetupView data={data} />}
     </Stack>
   )
 }

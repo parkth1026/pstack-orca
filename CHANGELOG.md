@@ -6,11 +6,13 @@ All notable changes to `pstack-orca` are documented in this file.
 
 ### Added
 - Manual sessions and project Bots can use `pstack-autopilot` with the same role settings and a single cross-vendor blind reviewer.
-- Quick Start searches all 38 skills and 24 callable principles in English and Chinese. The first group includes 13 copyable workflow examples.
+- Quick Start lists 14 task examples, 38 skills and 24 callable principles in English and Chinese. Everyday phrases such as `slow`, `修bug` or `换会话` find the right entry, and `pr` lists pull request workflows first.
 - The Visual Guide includes `/deslop` and Chinese scenarios. The build checks both catalogs against the merged skill tree and reports missing, extra or duplicate commands.
 - Full Chinese translation of the upstream guide (overview and 10 chapters) in the Visual Guide. Chapters follow the page language, and a button in each chapter swaps the original and the translation. Links to a section land on the same heading in both languages. `guide/chapters-zh/` holds the translations, and the build fails when one is missing, incomplete, or older than its upstream chapter.
 
 ### Changed
+- **pstack setup** opens on Quick Start when a CLI is installed and nothing needs attention, otherwise on Setup. Category filters replace the collapsed groups. Copy and details buttons stay in a fixed column, and details show the full command in place.
+- Examples follow their playbooks more closely. Merging a stack requires an independent verifier's pass, the no-merge queue verifies each change independently, and worktree cleanup only previews. The overnight template now names `figure-it-out`.
 - Activation picks up new files in the same version without repeatedly retrying conflicts.
 - Consolidated the sidebar into **pstack setup**. Quick Start copies commands with the selected CLI prefix and opens the same offline guide that colleagues can read from disk. The guide includes 23 fill-and-copy templates.
 - Removed the separate launcher and direct delivery controls. Existing personal templates on disk are left untouched. The manifest requests no additional capabilities.

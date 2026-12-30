@@ -38,6 +38,12 @@ const openGuide = (input: { action?: string, section?: string }) => input.action
   : { ok: true as const, url: 'http://127.0.0.1/' }
 
 export default defineCheck({
+  statusFailed: {
+    requests: {
+      status: { ok: false, code: 'io_error', message: 'config.json is unreadable' },
+      'open-guide': openGuide,
+    },
+  },
   fresh: {
     requests: {
       status: () => ({

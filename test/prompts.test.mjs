@@ -12,3 +12,12 @@ test('23 unique bilingual prompts belong to the five workbench filters', () => {
     }
   }
 })
+
+test('the overnight template names the workflow poteto-mode routes it to and keeps its exit rules', () => {
+  const overnight = BUILTIN_PROMPTS.find((p) => p.id === 'overnight-task')
+  assert.equal(overnight.skill, '/poteto-mode · figure-it-out')
+  for (const lang of ['zh', 'en']) {
+    assert.match(overnight[lang].when, /figure-it-out/)
+    for (const rule of [/done means/, /decision log/, /stuck/, /stop and write up why/]) assert.match(overnight[lang].template, rule)
+  }
+})

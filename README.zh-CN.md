@@ -19,15 +19,15 @@
 orca plugin install parkth1026/pstack-orca
 ```
 
-打开唯一的侧栏面板 **pstack setup**。
+打开唯一的侧栏面板 **pstack setup**。装好任一 CLI 后默认显示 **速查**。首次安装、发现旧版文件或配置有误时，默认显示 **设置**。
 
 1. **安装** 会检测本机 CLI（命令行工具）。选择 Codex、Antigravity 或 Claude Code 同步技能。
 2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色选择主备 Agent。设置优先保存在 `$XDG_CONFIG_HOME/pstack-orca/config.json`，未设置该变量时使用 `~/.config/pstack-orca/config.json`。
-3. **Quick Start（快速入门）** 收录 38 个普通技能、24 条可手动调用的工程原则，另列 13 条流程示例。输入命令名、中英文场景或分类，匹配的分组会自动展开。Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再一键复制命令。
+3. **速查（Quick Start）** 平铺列出 14 条场景示例、38 个普通技能和 24 条可手动调用的工程原则。可按分类筛选，也可直接搜口语，例如“修bug”“慢”“换会话”。Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再一键复制命令。只剩一条结果时，按回车即可复制。
 
 手动运行 `/pstack-autopilot`（Codex 用 `$pstack-autopilot`），或让项目 Bot 使用[四行模板](docs/orca-bot-contract.md)。两者共用上述角色设置，默认由另一模型厂商独立盲审代码改动，完成验证后停在本地分支。
 
-点击 **打开完整可视化指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 23 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
+点击 **指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 23 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
 
 也可以在仓库目录运行安装 CLI：
 
@@ -60,7 +60,7 @@ node scripts/install.mjs remove --hosts codex
 
 ## 从 v0.7.1 升级
 
-当前代码已移除 `pstack prompts`、快捷键 `Mod+Alt+P` 和四项授权（`workspace:read`、`agent:read`、`terminal:send`、`agent:launch`）。可在 **快速入门** 复制提示词。
+当前代码已移除 `pstack prompts`、快捷键 `Mod+Alt+P` 和四项授权（`workspace:read`、`agent:read`、`terminal:send`、`agent:launch`）。可在 **速查** 复制提示词。
 
 可以直接升级。三个 `watch-pr` 测试在仓库中使用 `.spec.ts`，安装时沿用 v0.7.1 的 `.test.ts` 文件名。同步会保留文件归属记录，移除最后一个宿主时会删除未修改的副本，不会留下重复测试文件。
 

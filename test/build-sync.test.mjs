@@ -599,6 +599,7 @@ test('catalog validation names duplicate, misplaced, malformed and untranslated 
   regular[0].items.push({ ...regular[0].items[0], en: ' ' })
   regular[1].id = 'unknown'
   regular[1].items[0].zh = ''
+  regular[1].items[1].keywords = ['sharpen']
   rules[0].items[0].name = 'laziness-protocol'
   data.skills.push(data.skills[0])
   data.skills[1].name = '$poteto-help'
@@ -606,7 +607,7 @@ test('catalog validation names duplicate, misplaced, malformed and untranslated 
   data.skills.find(({ name }) => name === '/deslop').zh = ''
   const problems = catalogProblems(data, { regular, rules }).join('\n')
   for (const pattern of [
-    /Quick Start duplicate: poteto-mode/, /bilingual scenario: poteto-mode/, /bilingual scenario: in-your-own-words/,
+    /Quick Start duplicate: poteto-mode/, /bilingual scenario: poteto-mode/, /bilingual scenario: in-your-own-words/, /bilingual search aliases: sharpen/,
     /Invalid Quick Start group unknown: in-your-own-words/, /Invalid Quick Start command in core: laziness-protocol/,
     /Invalid guide skill: \/deslop/, /Visual Guide duplicate: poteto-mode/, /Invalid guide skill: \$poteto-help/, /Invalid guide principle: invalid\/foundational-thinking/,
   ]) assert.match(problems, pattern)

@@ -52,9 +52,9 @@
 - `node scripts/install.mjs save-routing --reset`
 - 旧参数 `--worker <current|cli> --reviewers <csv> --judge <auto|cli>` 仍兼容转换（禁止与 `--routing-file` 或 `--reset` 混用）。
 
-## Quick Start（快速入门）目录
+## 速查（Quick Start）目录
 
-侧栏按场景列出 38 个普通技能，另设独立折叠组收录全部 24 条 `principle-*` 命令。第一组另有 4 条日常示例和 9 条进阶示例。检索时同时匹配中英文并展开命中分组，清空后恢复原来的展开状态。仅安装 Codex 时默认用 `$`，其他情况用 `/`。切换前缀也会更新示例内部的技能命令。
+侧栏先列 14 条场景示例，再列 38 个普通技能和全部 24 条 `principle-*` 命令。分类筛选会显示实时命中数。搜索同时匹配中英文和每个条目的 `keywords` 别名。排序时，命令名或别名完全一致的在最前，其后依次是别名、标题、说明和分组命中。一两个字母的缩写优先按整词匹配。仅安装 Codex 时默认用 `$`，其他情况用 `/`。切换前缀也会更新示例内部的技能命令。
 
 构建时按名称逐项比对合并后的 `tree/skills/*/SKILL.md`、[侧栏目录](../ui/catalog.mjs) 和可视化指南。指南包含 38 个普通技能（含 `/deslop`）、22 个手册和 24 条原则。示例和手册不计入技能总数。运行 `node scripts/build-tree.mjs <upstream> --check` 可校验两份产物。
 
@@ -62,7 +62,7 @@
 
 唯一侧栏 **pstack setup** 使用 7 个面板接口（`status`、`agent-models`、`sync`、`remove`、`save-routing`、`cleanup-legacy`、`open-guide`）。清单声明 `capabilities: []`，受信任工作进程仍以当前用户身份运行。
 
-- Quick Start（快速入门）以 `{ action: 'copy-command', command }` 调用 `open-guide`，通过系统剪贴板工具复制命令。成功返回 `copied: true`，失败时可选中命令手动复制。
+- 速查（Quick Start）以 `{ action: 'copy-command', command }` 调用 `open-guide`，通过系统剪贴板工具复制命令。成功返回 `copied: true`，失败时会展开该条的完整命令，供选中后手动复制。
 - 以 `{ section, lang }` 调用 `open-guide` 可打开或复用标签页，默认区块为 `autonomy`。复用时返回 `reused: true`，若只能聚焦、未能定位到目标区块，则返回 `navigated: false`。
 - 只读服务在 `127.0.0.1` 随机端口监听，精确匹配 Host 请求头，只接受 `/` 和 `/index.html` 的 `GET` 与 `HEAD`，返回 `Cache-Control: no-store`。同一份 `guide/index.html` 也可离线打开。用 `#autonomy?lang=zh`、`#autonomy?lang=en` 或 `#prompts` 指定语言或区块。11 章中英双语全文和 23 条填空复制模板均无需接口请求。
 

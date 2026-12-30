@@ -243,6 +243,9 @@ export function catalogProblems({ skills, principles }, { treeNames = builtSkill
           problems.push('Invalid Quick Start command in ' + group.id + ': ' + item.name)
         }
         if (!bilingual(item)) problems.push('Missing bilingual scenario: ' + item.name)
+        if (!item.keywords.some((word) => /\p{Script=Han}/u.test(word)) || !item.keywords.some((word) => /^[a-z]/.test(word))) {
+          problems.push('Missing bilingual search aliases: ' + item.name)
+        }
         names.push(item.name)
         if (isRule) principleCategories.set(item.name, group.id)
       }

@@ -19,15 +19,15 @@ Requirements: **Orca 1.4.248+** and **Node.js 22+**.
 orca plugin install parkth1026/pstack-orca
 ```
 
-Open **pstack setup**, the only sidebar panel.
+Open **pstack setup**, the only sidebar panel. It opens on **Quick Start** once a CLI is installed. A first install, legacy files or an invalid config open **Setup** instead.
 
 1. **Install** detects local CLIs. Sync skills to Codex, Antigravity or Claude Code.
 2. **Role Overrides** optionally sets the five roles in `$XDG_CONFIG_HOME/pstack-orca/config.json` or, by default, `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles.
-3. **Quick Start** indexes 38 skills and 24 callable principles, plus 13 workflow examples. Search by command, scenario or group in English or Chinese. Matching groups expand as you type. Select `$` for Codex or `/` for Claude Code and Antigravity, then copy the command.
+3. **Quick Start** lists 14 task examples, 38 skills and 24 callable principles in one flat list. Filter by category, or search in everyday English or Chinese (`slow`, `修bug`, `换会话`). Select `$` for Codex or `/` for Claude Code and Antigravity, then copy the command. Enter copies the result when only one matches.
 
 Use `/pstack-autopilot` (`$pstack-autopilot` in Codex) or the [project Bot template](docs/orca-bot-contract.md) to run the same workflow. Both use these role settings and stop at a verified local branch. Code changes need an independent reviewer from another model vendor by default.
 
-Select **Open full Visual Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 23 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
+Select **Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 23 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
 
 Or run the direct installer CLI from a checkout:
 
