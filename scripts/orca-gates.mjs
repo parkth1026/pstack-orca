@@ -1,55 +1,58 @@
-import { sha256Normalized } from './build-guide.mjs'
+import { sha256Normalized } from './upstream.mjs'
 import { REPLACE, transforms } from './orca-transforms.mjs'
 import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 
-const reviewedTaskLines = [
-  '4d1542bf8420752b02f3553749cef2ee86b5e0941fc470fc687295d13b626232',
-  'f8646ed85c8a159678221a48aa4ada79960c948d461fe74a49ab32c2f67d5a26',
-  'e0065a2510cb09f33599ec73e68c9a8d797d5a1a6aa9f43ae93bfbff446256a0',
-  'a58adc5488ce299718d3d9e53e3033b0c1d8baa9fe37a35aefd335e2941c1efa',
-  '180c90dd526b2231c4570fae2697a46a00c138a31c11f4f91331231b1f773c54',
-  '3f4f27741369f199a8a529502977e7527b92f1887f3fd5108cb59a42a86c835b',
-  '88f38a30b2bb7db9eddb6966777937686eedd13b2598ac44f21589e467f8dab1',
-  '0753d7b8daac79719059d85bb603f4678795794b24aa70a57f2dd7beb7d66fba',
-  'd0aae5b2aecc516ef8bb0d6e2c1daf4bfd1b767566b53d764aaa11dab8309c2d',
-  'e9989c27bd587f4cd02b3e7bcbb7745810325c3b8a046bc72d9077453f4a5923',
-  '38caa6e05f80f50985f1372af2f415ac3d35b57b7eec73708df563056528cf65',
-]
-
-const reviewedBugbotLines = [
-  '43fbf0431204a6ff94af31ff556ccefb96b9a52b8a08ad0f5acd05444eec5f82',
-  'fbb30276c7e00776b0ef535f51687b3eb9957cd0ca6f2970bbc9c8d1e7fa1895',
-  '5c03eeaeb4dc5c767e9c989d3dae24c09b93fb3a87fd7e64b7f1e76f408095c0',
-  'b26652a395c41143c48a3c66f910854eed74fc9244e710bfe0bb283e22a2823d',
-  '8205ce2e826cd0b192904220ddcf6c04f1cc7cf338e4b70b21ef626635f07a8f',
-  '004ccf2be92d7377bbbd40724a7237326ca88e3a17c59078f8060f8237223e05',
-  '7585e77a77fdca02e4185955405abb9a9f0c77cb4d2d8c39505914357dd1c785',
-  '1d07f9b6cc98d78a67ca6703db6a0b939afecfdf47189db5897e2a4479baa243',
-  'ce0e8741c0bf18a5b0426e44e9dc34c90925b46094a7ed20216786509753d06d',
-  'c64c255c8ad37b7653f4c2a4e00c30e7e7c17a144b972e5b236ffa7f23fe5167',
-  'a9c04b685f2a4dc78b0961dc281593f97f5634ee3d090440aad31237f7c118eb',
-  'b3244aa35e7e1f3d09e9357ac90d9f5c5afac2bb032e0d8ad0e33b00f85ee499',
-  'a575b39a504f6721ee90eae299ead00ccdd766ff4164a38a268f70644e10c50c',
-]
-
-const banned = [
-  /cursor|\.mdc\b|inherit-parent|Fable|claude-(?:opus|sonnet|haiku)-\d|gemini-\d|# defaults:|readonly strips MCP/i,
-  /`Task`|Task (?:tool|subagent|call)|AskQuestion|SendToUser|subagent_type|run_in_background|cloud_base_branch|cloud agent|agent-transcripts|file_attachments|update_state|\bCanvas\b|Bugbot|create-skill|`\/loop`/i,
+const compiledOnly = /cursor|\.mdc\b|inherit-parent|Fable|# defaults:|readonly strips MCP/i
+const directives = [
+  /`Task`|Task (?:tool|subagent|call)|Bug\s*bot|\bCanvas\b|update_state|AskQuestion|SendToUser|subagent_type|run_in_background|cloud_base_branch|environment:\s*["']?cloud|cloud agent|agent-transcripts|file_attachments|create-skill|Cursor Automations?|`\/loop`|~\/\.cursor|claude-(?:opus|sonnet|haiku|fable)-\d|gemini-\d/i,
   /git\s+worktree\s+remove\b[^\n]*--force|worktree-audit\.sh|when installed|Skipped in Orca|Custom Mode|Plan Mode|Option\+Enter|Alt\+Enter|cost paragraph/i,
 ]
 
-export function checkPilot(files, corpus, adapter, problems) {
-  const remainingTasks = new Set(reviewedTaskLines)
-  const remainingBugbot = new Set(reviewedBugbotLines)
-  for (const line of corpus.split(/\r?\n/)) {
-    if (/\bCanvas\b|\bupdate_state\b/.test(line) && ![
-      'Call `update_state` with target `routine` and action `create`. Set these fields:',
-      'If `update_state` shows a confirm card, wait for the user to confirm.',
-    ].includes(line)) problems.push('Unmapped upstream tool: ' + line)
-    if (/\bTask\b/.test(line) && !remainingTasks.delete(sha256Normalized(line))) problems.push('Unreviewed Task instruction: ' + line)
-    if (/Bugbot/i.test(line) && !remainingBugbot.delete(sha256Normalized(line))) problems.push('Unreviewed Bugbot instruction: ' + line)
-    for (const [name] of line.matchAll(/\bcontrol-[a-z-]+/g)) {
-      if (name !== 'control-notes' && !files.has('skills/' + name + '/SKILL.md')) problems.push('Unmapped verification skill: ' + name)
+const reviewedBindings = {
+  'agents/poteto-agent.md': '4d1542bf8420752b02f3553749cef2ee86b5e0941fc470fc687295d13b626232',
+  'skills/arena/SKILL.md': '53a06a41f9b3e8062e293f1326c8d0c5aec7c82b0f6e2111e545074a994282fd',
+  'skills/automate-me/SKILL.md': 'f2eff5f82a9d23690f7a3c1db87f1efae9665057d28d5844b1f7dc17ab51d8c1',
+  'skills/how/SKILL.md': 'a58adc5488ce299718d3d9e53e3033b0c1d8baa9fe37a35aefd335e2941c1efa',
+  'skills/make-bot-ui/SKILL.md': '5c20442c071f843ec2c0627b0debc00e995a6e97361ff5a3c7e468b09ac8a9ac',
+  'skills/no-comments/SKILL.md': 'cd2d40809a67f4f3064b192fdbdc5c13f667a6c74100a949e50618dcff857114',
+  'skills/poteto-help/references/guide/01-setup.md': '9a821517e240d0f97b6ea085db1de68e693ed1586cd759f05d84c49971b7643c',
+  'skills/poteto-help/references/guide/02-poteto-mode.md': 'e43026298cc75ca44b9628a1a66c630030e32b2ee5a95500afb0b69d96021674',
+  'skills/poteto-help/references/guide/07-overnight.md': '7cbaa9d8621bb5a6ce6a4df15ccf4d64b2b9be7a2f838a020f899669bcd3813e',
+  'skills/poteto-help/references/guide/09-make-it-yours.md': '5744d257fade7d180c588bc2ca47dbc4b73425ef2230726d8f5bb084341bc910',
+  'skills/poteto-help/references/guide/10-recipes-and-pitfalls.md': '7ff7a8e6ab7a11dbd30790b5ea8d61e97ea146201be177301303d8464d89770c',
+  'skills/poteto-help/references/prompting.md': 'a782ef91fd61f5637f8a92ab00c1d9af149833cac54dc51981475412e57ac162',
+  'skills/poteto-mode/playbooks/autonomous-run.md': '50c86a46d548a0e3428a5d0303052a3d610ec8cbed0fa95a1df581b03461ccfe',
+  'skills/poteto-mode/playbooks/autopilot-full.md': '820899ef2c715254823b1cf60859a4653b8ffb4981a5d1d6d54d14d1c1a45e8c',
+  'skills/poteto-mode/playbooks/babysit.md': '9f86390ce5ff9c28abcad108be2ae3a3bdd0fc124461b9ec118d92b3d5db5402',
+  'skills/poteto-mode/playbooks/eval.md': '4b3a91c19dd608c640da7bc52fe29eeda88e8e2c9d5c8ec5ae0035831306bdfb',
+  'skills/poteto-mode/playbooks/hillclimb.md': '5f3c6010f16d3e2147789d2b8a789e087a910d74a37a4756f3d75f6f9dbf3842',
+  'skills/poteto-mode/playbooks/perf-issue.md': '24dfd1c37044a36b25df40a649dda5f9b4f7abe9db01497f9eada527b3c7e362',
+  'skills/poteto-mode/playbooks/refactoring.md': '55759f69fe201fa4550326762b531f71e2584debd0186cbf9dbbc39588e90115',
+  'skills/poteto-mode/playbooks/session-pickup.md': 'e77d1c224f992a72e7b1a71fc8d1109c8db0481f37affcd74ec5040546b89ff4',
+  'skills/poteto-mode/playbooks/visual-parity.md': '242a24b2d0e78ee68c6a924d8281eecaa5dec6034b2b0294ce7f1d1bb7a6405c',
+  'skills/poteto-mode/playbooks/worktree-cleanup.md': 'c72b63d4bc70b7f4256a94e39023dc759a95a221df2eda067f346108cf94a40a',
+  'skills/poteto-mode/poteto-agent.md': '4d1542bf8420752b02f3553749cef2ee86b5e0941fc470fc687295d13b626232',
+  'skills/poteto-mode/references/bugbot-triage.md': 'adf62cfc38033292b92db03d634643fb6d03fb57e32e29f17109b436d6267980',
+  'skills/recall/SKILL.md': 'b0b24cde22bed1d2de89c6d52f3236a1ec1b40014c953a2a1554e304ccfd7a12',
+  'skills/reflect/SKILL.md': '08d70818a9ad1d65ba6d5a6b50316dd96c3c63ed1c54275f65d8a18586bac1cb',
+  'skills/show-me-your-work/SKILL.md': '22d6f51492086b26e2bb848bb0c17ba1855ee05e073acf22828f90968d71f6c7',
+  'skills/swarm/SKILL.md': '7e559451f761f1fd1640854f076a0759b164b4bdf239fe39d9fda33ea42287db'
+}
+
+function bindingText(text) {
+  return text.replace(/\n+$/, '').split(/\n[ \t]*\n/).filter(block =>
+    /\bTask\b/.test(block) || directives.some(pattern => pattern.test(block))
+  ).join('\n\n')
+}
+
+export function checkPilot(files, markdown, adapter, problems) {
+  for (const [path, text] of markdown) {
+    const bindings = bindingText(text)
+    if (bindings && reviewedBindings[path] !== sha256Normalized(bindings)) {
+      problems.push(path + ': Unmapped upstream tool or unreviewed host instruction: ' + bindings)
+    }
+    for (const [name] of text.matchAll(/\bcontrol-[a-z-]+/g)) {
+      if (name !== 'control-notes' && !files.has('skills/' + name + '/SKILL.md')) problems.push(path + ': Unmapped verification skill: ' + name)
     }
   }
 
@@ -60,13 +63,13 @@ export function checkPilot(files, corpus, adapter, problems) {
   for (const name of targets) {
     if (!files.has('skills/' + name + '/SKILL.md')) problems.push('Missing bundled target: ' + name)
   }
-  for (const path of [...Object.keys(transforms), ...Object.keys(REPLACE), 'skills/control-ui/SKILL.md', 'skills/control-cli/SKILL.md']) {
-    const text = files.get(path)?.toString()
+  for (const path of [...Object.keys(transforms), ...Object.keys(REPLACE), 'skills/setup-pstack/SKILL.md', 'skills/control-ui/SKILL.md', 'skills/control-cli/SKILL.md']) {
+    const text = markdown.get(path)
     if (!text) {
       problems.push('Missing compiled output: ' + path)
       continue
     }
-    for (const pattern of banned) {
+    for (const pattern of [compiledOnly, ...directives]) {
       const leak = text.match(pattern)
       if (leak) problems.push(path + ': banned host binding or behavior: ' + leak[0])
     }

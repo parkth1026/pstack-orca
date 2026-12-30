@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { buildTree, validate } from '../scripts/build-tree.mjs'
+import { sha256Normalized } from '../scripts/upstream.mjs'
+import { buildTree, render, validate } from '../scripts/build-tree.mjs'
 import { createFixture } from './build-fixture.mjs'
 
 const files = new Map(readdirSync('tree', { recursive: true, withFileTypes: true })
@@ -51,7 +52,7 @@ for (const [name, addition, expected] of [
   ['unbundled control', 'Verify with `control-mobile`.', /control-mobile/],
 ]) {
   test('reject upstream mutation: ' + name, () => {
-    assert.match(validate(files, { upstreamSkillMarkdown: addition }).join('\n'), expected)
+    assert.match(validate(change('skills/how/SKILL.md', text => text + '\n' + addition)).join('\n'), expected)
   })
 }
 
@@ -81,17 +82,17 @@ for (const [line, expected] of mutations) {
 }
 
 test('buildTree blocks unreviewed upstream changes before writing output', async t => {
-  const { base, source, anchors } = createFixture()
+  const { base, source, inputHashes } = createFixture()
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const path = join(source, 'pstack', babysit)
   const original = existsSync(path) ? readFileSync(path, 'utf8') : '### Babysit\n'
-  const clean = buildTree({ source, outDir: join(base, 'clean'), anchors, dryRun: true })
+  const clean = buildTree({ source, outDir: join(base, 'clean'), inputHashes, dryRun: true })
   assert.equal(clean.ok, true, clean.problems?.join('\n'))
   for (const [index, [line, expected]] of mutations.entries()) {
     await t.test(line, () => {
       const outDir = join(base, 'blocked-' + index)
       writeFileSync(path, original + '\n' + line + '\n')
-      const result = buildTree({ source, outDir, anchors })
+      const result = buildTree({ source, outDir, inputHashes })
       assert.equal(result.code, 'validation_failed')
       assert.match(result.problems.join('\n'), expected)
       assert.equal(existsSync(outDir), false)
@@ -100,11 +101,14 @@ test('buildTree blocks unreviewed upstream changes before writing output', async
 })
 
 test('guide links keep their titles when the build rewrites their destinations', t => {
-  const { base, source, anchors } = createFixture()
+  const { base, source, inputHashes } = createFixture()
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const outDir = join(base, 'tree')
-  writeFileSync(join(source, 'pstack/docs/guide/titled.md'), '[mode](../../skills/poteto-mode/SKILL.md "Start here")')
-  const result = buildTree({ source, outDir, anchors })
+  const link = '[mode](../../skills/poteto-mode/SKILL.md "Start here")'
+  const rel = 'pstack/docs/guide/titled.md'
+  writeFileSync(join(source, rel), link)
+  inputHashes[rel] = sha256Normalized(link)
+  const result = buildTree({ source, outDir, inputHashes })
   assert.equal(result.ok, true, result.problems?.join('\n'))
   assert.equal(readFileSync(join(outDir, 'skills/poteto-help/references/guide/titled.md'), 'utf8'),
     '[mode](../../../poteto-mode/SKILL.md "Start here")')
@@ -141,7 +145,7 @@ const escalation = 'Never merge if that automated review has not approved the PR
 const agentTools = 'Require Bugbot approval. Call `Task` and `Canvas`.'
 
 test('Set C and D input changes stop before replacing either output', async t => {
-  const { base, source, anchors } = createFixture()
+  const { base, source, inputHashes } = createFixture()
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const outDir = join(base, 'tree')
   const book = 'pstack/' + babysit
@@ -168,7 +172,7 @@ test('Set C and D input changes stop before replacing either output', async t =>
     ['removed', 'cursor-team-kit/skills/deslop/SKILL.md', null],
     ['malformed', 'pstack/plugin.json', () => '{'],
   ]
-  assert.equal(buildTree({ source, outDir, anchors, dryRun: true }).ok, true)
+  assert.equal(buildTree({ source, outDir, inputHashes, dryRun: true }).ok, true)
   for (const [id, rel, edit] of probes) {
     await t.test(id + ' ' + rel, t => {
       const outDir = join(base, 'blocked-' + id + '-' + dirname(rel).replaceAll('/', '-'))
@@ -184,7 +188,7 @@ test('Set C and D input changes stop before replacing either output', async t =>
         writeFileSync(how, append(triage)(text))
         t.after(() => writeFileSync(how, text))
       }
-      const result = buildTree({ source, outDir, anchors })
+      const result = buildTree({ source, outDir, inputHashes })
       assert.equal(result.code, 'validation_failed')
       const review = 'git -C ' + source.replaceAll('\\', '/') + ' diff '
       assert.ok(result.problems.some(p => p.includes(review) && p.includes('..HEAD -- ' + rel)), result.problems.join('\n'))
@@ -241,5 +245,29 @@ test('C1 both copies of a role enforce the same output checks', () => {
     const changed = change(path, text => text.replace('---\n', '---\nmodel: forbidden\n') + agentTools + ' Use control-mobile.')
     const problems = validate(changed).join('\n')
     for (const term of ['model:', 'Task', 'Bugbot', 'Canvas', 'control-mobile']) assert.ok(problems.includes(term), problems)
+  }
+})
+
+test('a reviewed input hash cannot bypass emitted Markdown checks', t => {
+  const { base, source, inputHashes } = createFixture()
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const outDir = join(base, 'tree')
+  for (const [path, addition] of [
+    ['pstack/agents/comment-sicko.md', agentTools],
+    ['cursor-team-kit/skills/deslop/references/extra.md', 'Call Canvas.'],
+    ['pstack/docs/guide/sub/extra.md', 'control-mobile'],
+    ['pstack/' + babysit, 'SendToUser'],
+  ]) {
+    const file = join(source, path)
+    mkdirSync(dirname(file), { recursive: true })
+    const text = (existsSync(file) ? readFileSync(file, 'utf8') : '') + '\n' + addition
+    writeFileSync(file, text)
+    inputHashes[path] = sha256Normalized(text)
+    const problems = validate(render({ source }).files)
+    assert.ok(problems.some(p => p.includes(addition)), addition)
+    const result = buildTree({ source, outDir, inputHashes })
+    assert.equal(result.code, 'validation_failed')
+    assert.deepEqual(result.problems, problems)
+    assert.equal(existsSync(outDir), false)
   }
 })

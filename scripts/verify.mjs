@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { orcaLaunch } from '../main.mjs'
-import { buildTree, readPinnedVersion } from './build-tree.mjs'
+import { buildTree } from './build-tree.mjs'
+import { readPinnedVersion } from './upstream.mjs'
 import { openConfigFile } from './config-store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')

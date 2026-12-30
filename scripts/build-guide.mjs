@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { readInputs, sha256Normalized } from './upstream.mjs'
+import { destinations } from './markdown-links.mjs'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve as resolvePath } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 import { skillGroups, principleGroups } from '../ui/catalog.mjs'
@@ -26,8 +26,6 @@ const DIAGRAM_RULES = [
 const TECHNICAL_TOKEN = /\b[\w.-]+\/(?:[\w.-]+\/)*[\w-]*|\/[a-z][\w-]*|--[a-z][\w-]*|<[^>\n]+>|\b[\w-]+\.[a-z]{2,4}\b/g
 
 const readText = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
-
-export const sha256Normalized = (text) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex')
 
 const headingSlug = (text) => text.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')
 
@@ -148,9 +146,11 @@ function parseTranslations(dir, chapters) {
   return { chapters: translated, problems }
 }
 
-function parseGuideChapters(guideDir) {
+function parseGuideChapters(upstream) {
   const problems = []
-  const names = readdirSync(guideDir).filter((name) => name.endsWith('.md')).sort()
+  const prefix = 'pstack/docs/guide/'
+  const names = [...upstream.keys()].filter(path => path.startsWith(prefix))
+    .map(path => path.slice(prefix.length)).filter(name => !name.includes('/') && name.endsWith('.md')).sort()
   const files = [
     { number: '00', matches: names.filter((name) => name === 'README.md'), label: 'README.md' },
     ...CHAPTER_NUMBERS.map((number) => ({ number, matches: names.filter((name) => name.startsWith(`${number}-`)), label: `${number}-*.md` })),
@@ -163,7 +163,7 @@ function parseGuideChapters(guideDir) {
   for (const name of names) if (!known.has(name)) problems.push(`Unexpected upstream guide chapter: pstack/docs/guide/${name}`)
 
   const chapters = files.flatMap(({ number, matches }) => matches.map((file) => {
-    const markdown = readText(join(guideDir, file))
+    const markdown = upstream.get(prefix + file).toString()
     const title = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim()
     if (!title) problems.push(`Guide chapter has no title: pstack/docs/guide/${file}`)
     const diagrams = [...markdown.matchAll(/^```mermaid\n([\s\S]*?)^```/gm)].map(([, code]) => {
@@ -186,9 +186,9 @@ function linkProblems(chapters) {
     if (chapter) return anchors.has(chapter[1]) && (!chapter[2] || anchors.get(chapter[1]).has(chapter[2]))
     return href.startsWith('https://') || (/^\.\.?\//.test(href) && new URL(href, guideUrl).href.startsWith('https://upstream.invalid/pstack/'))
   }
-  return chapters.flatMap(({ file, markdown }) => [...withoutFences(markdown).matchAll(/\]\(([^)\s]+)\)/g)]
-    .filter(([, href]) => !isValid(href))
-    .map(([, href]) => `Invalid link in pstack/docs/guide/${file}: ${href}`))
+  return chapters.flatMap(({ file, markdown }) => destinations(markdown)
+    .filter(({ href }) => !isValid(href))
+    .map(({ href }) => `Invalid link in pstack/docs/guide/${file}: ${href}`))
 }
 
 function templateProblems(template) {
@@ -262,23 +262,18 @@ export function catalogProblems({ skills, principles }, { treeNames = builtSkill
   return problems.concat(nameProblems('Visual Guide', expected, guide))
 }
 
-export function renderGuide({ source, treeNames, templatePath = DEFAULT_GUIDE_TEMPLATE, outFile = DEFAULT_GUIDE_OUT }) {
-  const resolvedSource = resolvePath(source)
-  const pstackDir = join(resolvedSource, 'pstack')
-  const guideDir = join(pstackDir, 'docs', 'guide')
-  const readmePath = join(pstackDir, 'README.md')
-  const problems = []
-
-  if (!existsSync(guideDir)) problems.push('Missing upstream guide directory: pstack/docs/guide/')
-  if (!existsSync(readmePath)) problems.push('Missing upstream README: pstack/README.md')
-  if (!existsSync(templatePath)) problems.push(`Missing guide template: ${templatePath}`)
+export function renderGuide({ source, inputs = readInputs(source), treeNames, templatePath = DEFAULT_GUIDE_TEMPLATE, outFile = DEFAULT_GUIDE_OUT }) {
+  const { files, version, commit } = inputs
+  const problems = [...inputs.problems]
+  const readme = files.get('pstack/README.md')?.toString()
+  if (!readme) problems.push('Missing upstream README: pstack/README.md')
+  if (!existsSync(templatePath)) return { problems: [...problems, `Missing guide template: ${templatePath}`] }
   if (existsSync(join(dirname(outFile), 'generated'))) problems.push('Leftover guide/generated/ directory: the guide is a single file now, delete it')
-  if (problems.length > 0) return { problems }
+  if (!readme) return { problems }
 
   const template = readText(templatePath)
   problems.push(...templateProblems(template))
 
-  const readme = readText(readmePath)
   const playbooks = parseDetailsTable(readme, 'the twenty-two playbooks').map(([name, desc]) => ({
     name: stripMdLinks(name),
     description: stripMdLinks(desc),
@@ -303,12 +298,10 @@ export function renderGuide({ source, treeNames, templatePath = DEFAULT_GUIDE_TE
   for (const row of principles) row.zh = scenarios.get('principle-' + row.name)?.zh
   problems.push(...catalogProblems({ skills, principles }, { treeNames }))
 
-  const parsed = parseGuideChapters(guideDir)
+  const parsed = parseGuideChapters(files)
   const translated = parseTranslations(join(dirname(templatePath), TRANSLATIONS_DIR), parsed.chapters)
   problems.push(...parsed.problems, ...translated.problems)
 
-  const version = JSON.parse(readFileSync(join(pstackDir, 'plugin.json'), 'utf8')).version
-  const commit = execFileSync('git', ['-C', resolvedSource, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   const payload = { version, commit, playbooks, skills, principles, chapters: translated.chapters, builtinPrompts: BUILTIN_PROMPTS }
 
   return { problems, html: Buffer.from(renderTemplate(template, payload), 'utf8'), chapterCount: parsed.chapters.length }

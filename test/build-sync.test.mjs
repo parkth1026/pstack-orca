@@ -6,7 +6,8 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { skillGroups, principleGroups } from '../ui/catalog.mjs'
 import { catalogProblems, DEFAULT_GUIDE_OUT, DATA_SLOT, renderGuide, renderTemplate, SOURCE_HASHES, TRANSLATIONS_DIR } from '../scripts/build-guide.mjs'
-import { buildTree, readPinnedVersion, render, sha256Normalized, UPSTREAM_ANCHORS, validate } from '../scripts/build-tree.mjs'
+import { readInputs, readPinnedVersion, sha256Normalized } from '../scripts/upstream.mjs'
+import { buildTree, render, validate } from '../scripts/build-tree.mjs'
 import { createFixture, HOSTILE_TEXT } from './build-fixture.mjs'
 import { BUILTIN_PROMPTS } from '../scripts/prompts.mjs'
 
@@ -47,16 +48,18 @@ test('clean build + --check + sync-upstream dry-run pass against isolated fixtur
   try {
     mkdirSync(source, { recursive: true })
     writeFileSync(join(source, 'sample.test.ts'), 'import "bun:test"\n')
-    const built = buildTree({ source: fixture.source, outDir, anchors: fixture.anchors })
+    fixture.inputHashes['pstack/' + watch + '/sample.test.ts'] = sha256Normalized('import "bun:test"\n')
+    const built = buildTree({ source: fixture.source, outDir, inputHashes: fixture.inputHashes })
     assert.equal(built.ok, true, built.problems?.join('\n'))
     assert.equal(existsSync(join(outDir, 'VERSION')), true)
     assert.equal(existsSync(join(outDir, watch, 'sample.test.ts')), false)
     assert.equal(readFileSync(join(outDir, watch, 'sample.spec.ts'), 'utf8'), 'import "bun:test"\n')
 
-    const checked = buildTree({ source: fixture.source, outDir, check: true, anchors: fixture.anchors })
+    const checked = buildTree({ source: fixture.source, outDir, check: true, inputHashes: fixture.inputHashes })
     assert.equal(checked.ok, true)
 
     if (fixture.usesRealUpstream) {
+      rmSync(join(source, 'sample.test.ts'))
       const cliDry = runNode(BUILD_SCRIPT, [fixture.source, '--dry-run'])
       assert.equal(cliDry.status, 0, cliDry.stderr)
 
@@ -80,9 +83,9 @@ test('mutating pstack/skills/setup-pstack/SKILL.md triggers anchor-drift failure
     const mutated = readFileSync(targetAbs, 'utf8') + '\nUpstream drift line.\n'
     writeFileSync(targetAbs, mutated)
     const actualHash = sha256Normalized(mutated)
-    const expectedHash = fixture.anchors[targetRel]
+    const expectedHash = fixture.inputHashes[targetRel]
 
-    const res = buildTree({ source: fixture.source, dryRun: true, anchors: fixture.anchors })
+    const res = buildTree({ source: fixture.source, dryRun: true, inputHashes: fixture.inputHashes })
     assert.equal(res.ok, false)
     assert.equal(res.code, 'validation_failed')
     const driftMsg = res.problems.find((p) => p.includes(targetRel))
@@ -113,7 +116,7 @@ test('adding pstack/agents/new-role.md triggers unexpected-agent failure', () =>
       '---\nname: new-role\ndescription: extra role\n---\n\n# New role\n'
     )
 
-    const res = buildTree({ source: fixture.source, dryRun: true, anchors: fixture.anchors })
+    const res = buildTree({ source: fixture.source, dryRun: true, inputHashes: fixture.inputHashes })
     assert.equal(res.ok, false)
     assert.ok(
       res.problems.some((p) => p.includes('Unexpected upstream agent') && p.includes('new-role.md')),
@@ -138,7 +141,7 @@ test('mutating pstack/agents/poteto-agent.md catches anchor drift and leaked Cur
     const leaked = readFileSync(agentPath, 'utf8') + '\nFallback: ~/.cursor/plugins/pstack/skills/poteto-mode/SKILL.md\n'
     writeFileSync(agentPath, leaked)
 
-    const res = buildTree({ source: fixture.source, dryRun: true, anchors: fixture.anchors })
+    const res = buildTree({ source: fixture.source, dryRun: true, inputHashes: fixture.inputHashes })
     assert.equal(res.ok, false)
     assert.ok(res.problems.some((p) => p.includes('Upstream anchor drifted: pstack/agents/poteto-agent.md')))
     assert.ok(res.problems.some((p) => p.includes('tree/agents/poteto-agent.md') && p.includes('~/.cursor/plugins/')))
@@ -149,10 +152,7 @@ test('mutating pstack/agents/poteto-agent.md catches anchor drift and leaked Cur
       'agents/poteto-agent.md',
       Buffer.from('---\nname: poteto-agent\nmodel: claude-opus-5-5-xhigh-fast\nis_background: true\n---\n\nRun claude-opus-5-5-xhigh-fast.\n')
     )
-    const postProblems = validate(rendered.files, {
-      adapterText: rendered.adapterText,
-      upstreamSkillMarkdown: rendered.upstreamSkillMarkdown,
-    })
+    const postProblems = validate(rendered.files)
     assert.ok(postProblems.some((p) => p.includes('agents/poteto-agent.md') && p.includes('model:')))
     assert.ok(postProblems.some((p) => p.includes('agents/poteto-agent.md') && p.includes('is_background:')))
     assert.ok(postProblems.some((p) => p.includes('agents/poteto-agent.md') && p.includes('Cursor model slug')))
@@ -181,7 +181,7 @@ test('incomplete adapter fails closed on missing Cursor-term coverage and real a
       source: fixture.source,
       adapterPath: altAdapterPath,
       dryRun: true,
-      anchors: fixture.anchors,
+      inputHashes: fixture.inputHashes,
     })
     assert.equal(res.ok, false)
     assert.ok(
@@ -214,7 +214,7 @@ function guideFixture(t) {
     translation: (name) => join(translationsDir, name),
     guideOut: join(guideDir, 'index.html'),
     chapter: (name) => join(fixture.source, 'pstack', 'docs', 'guide', name),
-    build: (options) => buildTree({ source: fixture.source, outDir, guideOut: join(guideDir, 'index.html'), guideTemplate, anchors: fixture.anchors, ...options }),
+    build: (options) => buildTree({ source: fixture.source, outDir, guideOut: join(guideDir, 'index.html'), guideTemplate, inputHashes: fixture.inputHashes, ...options }),
   }
 }
 
@@ -245,7 +245,7 @@ test('the guide builds to one file, twice the same, and keeps its template and n
 
 test('a custom tree output leaves the guide alone unless a guide output is named', (t) => {
   const f = guideFixture(t)
-  assert.equal(buildTree({ source: f.source, outDir: f.outDir, anchors: f.anchors }).ok, true)
+  assert.equal(buildTree({ source: f.source, outDir: f.outDir, inputHashes: f.inputHashes }).ok, true)
   assert.equal(existsSync(f.guideOut), false)
 })
 
@@ -319,6 +319,7 @@ test('a Chinese chapter that is missing, extra, incomplete, or older than its so
   append('## Prune 精简\n\nCovers `.cursor/rules/**` and `.cursor/skills/**`, 见 [setup 配置](./01-setup.md).\n\n- First 一\n- Second 二\n\n```text\n/verify-<app> 检查 check.sh --json\n```')
   const recordHashes = () => {
     const hashes = Object.fromEntries(readdirSync(f.translation('')).filter((n) => n.endsWith('.md')).map((n) => [n, sha256Normalized(readFileSync(f.chapter(n), 'utf8'))]))
+    f.inputHashes['pstack/docs/guide/' + ninth] = hashes[ninth]
     writeFileSync(f.translation(SOURCE_HASHES), JSON.stringify(hashes))
   }
   recordHashes()
@@ -378,6 +379,7 @@ test('the six translation regressions stop dry run, write and check before eithe
       }
     }
     hashes[name] = sha256Normalized(readFileSync(f.chapter(name), 'utf8'))
+    f.inputHashes['pstack/docs/guide/' + name] = hashes[name]
   }
   writeFileSync(f.translation(SOURCE_HASHES), JSON.stringify(hashes))
   const baseline = f.build({ dryRun: true })
@@ -481,9 +483,7 @@ test('the build and sync commands regenerate the guide, and --check names a stal
   }
   writeTranslations(fixture.source, join(repo, 'guide'))
   const script = join(repo, 'scripts', 'build-tree.mjs')
-  let source = readFileSync(script, 'utf8')
-  for (const [rel, hash] of Object.entries(UPSTREAM_ANCHORS)) source = source.replace(hash, fixture.anchors[rel])
-  writeFileSync(script, source)
+  writeFileSync(join(repo, 'scripts/upstream-hashes.json'), JSON.stringify(fixture.inputHashes))
 
   const sync = () => runNode(join(repo, 'scripts', 'sync-upstream.mjs'), ['--source', fixture.source, '--no-fetch', '--skip-tests', '--json'])
   const nested = join('pstack-autopilot', 'references', 'details.md')
@@ -517,10 +517,10 @@ test('the build and sync commands regenerate the guide, and --check names a stal
 })
 
 test('REPLACE drift and stale or duplicate transform matches block writes', (t) => {
-  const { base, source, anchors } = createFixture()
+  const { base, source, inputHashes } = createFixture()
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const outDir = join(base, 'blocked')
-  const build = () => buildTree({ source, outDir, anchors })
+  const build = () => buildTree({ source, outDir, inputHashes })
   for (const rel of ['cursor-team-kit/skills/deslop/SKILL.md', 'pstack/skills/poteto-mode/playbooks/authoring-a-skill.md']) {
     const path = join(source, rel)
     const original = readFileSync(path)
@@ -533,7 +533,7 @@ test('REPLACE drift and stale or duplicate transform matches block writes', (t) 
   const original = readFileSync(path, 'utf8')
   for (const text of [original.replace("with Cursor's `/loop` command", ''), original + "\nwith Cursor's `/loop` command"]) {
     writeFileSync(path, text)
-    const result = buildTree({ source, outDir, anchors: { ...anchors, [rel]: sha256Normalized(text) } })
+    const result = buildTree({ source, outDir, inputHashes: { ...inputHashes, [rel]: sha256Normalized(text) } })
     assert.ok(result.problems.some(p => p.includes('bug-fix.md: expected exactly one hit')))
   }
   rmSync(path)
@@ -546,7 +546,10 @@ test('D1i the standalone guide checks titled links even after translation review
   const path = f.chapter('01-setup.md')
   writeFileSync(path, readFileSync(path, 'utf8') + '\n[x](./99-missing.md "title")\n')
   writeTranslations(f.source, f.guideDir)
-  const guide = renderGuide({ source: f.source, templatePath: f.guideTemplate })
+  f.inputHashes['pstack/docs/guide/01-setup.md'] = sha256Normalized(readFileSync(path, 'utf8'))
+  const inputs = readInputs(f.source, f.inputHashes)
+  const guide = renderGuide({ inputs, templatePath: f.guideTemplate })
+  assert.equal(guide.problems.length, 1, guide.problems.join('\n'))
   assert.match(guide.problems.join('\n'), /Invalid link .*01-setup.*99-missing/)
 })
 

@@ -25,16 +25,17 @@ node scripts/sync-upstream.mjs
 
 When `scripts/build-tree.mjs` aborts, inspect the upstream change before updating any gate:
 
-- **Anchor drift** (`UPSTREAM_ANCHORS` mismatch for any compiled or replaced source):
+- **Input drift** covers every upstream file used by either builder, including new or removed files in bundled directories.
   1. Read the upstream diff with `git -C <source> diff <old>..HEAD -- <file>` (`<old>` is the commit in `tree/VERSION`).
+     Also check local edits and untracked files with `git -C <source> status --short`.
   2. Preserve responsibilities, triggers, order, authorization and verification per [ADR-0002](../../../docs/adr/0002-build-time-orca-compilation.md). Port changes to `scripts/orca-transforms.mjs`, `adapter/replacements/` or the existing renderer in `scripts/build-tree.mjs`. Review every span, section and `dropBlocks` paragraph against the upstream source. Each must match exactly once.
-  3. Update the file's SHA-256 in `UPSTREAM_ANCHORS` inside `scripts/build-tree.mjs` after review. Re-run the dry run before writing outputs.
+  3. After review, add, remove or update only the affected paths in [scripts/upstream-hashes.json](../../../scripts/upstream-hashes.json). Use the reported SHA-256 for LF-normalized UTF-8 text or unchanged binary bytes. Re-run the dry run before writing outputs.
 - **New or removed upstream role** (`EXPECTED_AGENTS` mismatch under `pstack/agents/`):
   1. Inspect the added or removed role in `<source>/pstack/agents/`.
-  2. Update `EXPECTED_AGENTS` and role rendering in `scripts/build-tree.mjs`, update `ROLE_NAMES` in `scripts/install.mjs` when shipping or dropping the role, and add or update tests in `test/`.
+  2. Update `EXPECTED_AGENTS` in `scripts/upstream.mjs` and role rendering in `scripts/build-tree.mjs`, update `ROLE_NAMES` in `scripts/install.mjs` when shipping or dropping the role, and add or update tests in `test/`.
 - **Unmapped Cursor mechanism** (`ADAPTER_COVERAGE_RULES` failure):
   1. Inspect the unmapped Cursor tool, path, or rule reported in upstream skills.
-  2. Compile pilot host bindings at build time. Keep `adapter/orca.md` readable and limited to runtime behavior. For a changed `Task` line, inspect every field and its Orca equivalent before updating the normalized line digest in `scripts/orca-gates.mjs`. Never accept an unmapped tool or convert a mandatory gate to an optional step.
+  2. Compile pilot host bindings at build time. Keep `adapter/orca.md` readable and limited to runtime behavior. Review each field and its Orca equivalent before updating a path’s `reviewedBindings` digest of emitted instruction paragraphs in `scripts/orca-gates.mjs`. Never accept an unmapped tool or convert a mandatory gate to an optional step.
   3. Rerun `node scripts/sync-upstream.mjs`.
 - **Post-compile gate**: Inspect `validate()` errors for full-tree links, skill names, missing targets, exact adapter pointers, forbidden host behavior and independent shipping verification. Fix the source, regenerate and run `node --test test/pilot.test.mjs`. A missing mandatory check, independent reviewer or permission means `BLOCKED`.
 - **Guide structure** (missing, duplicate, or unexpected chapter, invalid link, or unmapped Mermaid diagram):
@@ -80,5 +81,5 @@ node scripts/install.mjs sync --hosts codex,antigravity,claude
 ## Guardrails
 
 - Never edit `tree/` or `guide/index.html` by hand (edit `guide/template.html` or `guide/chapters-zh/` instead); always regenerate via `scripts/sync-upstream.mjs` or `scripts/build-tree.mjs`.
-- Never update `UPSTREAM_ANCHORS` without inspecting the upstream diff first.
+- Never update `scripts/upstream-hashes.json` without inspecting the upstream diff first.
 - Never auto-commit, auto-push, or auto-publish a release without explicit user confirmation.

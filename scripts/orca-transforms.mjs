@@ -103,19 +103,18 @@ export const transforms = {
   },
 }
 
-export function compile(files, problems, anchors) {
+export function compile(files, problems) {
   for (const [path, replacement] of Object.entries(REPLACE)) {
-    const source = path.startsWith('skills/deslop/') ? 'cursor-team-kit/' : 'pstack/'
-    if (!files.has(path) || !anchors[source + path]) {
-      problems.push('Missing REPLACE source or anchor: ' + path)
+    if (!files.has(path)) {
+      problems.push('Missing REPLACE source: ' + path)
       continue
     }
     const text = readFileSync(new URL('../adapter/replacements/' + replacement, import.meta.url), 'utf8')
     files.set(path, Buffer.from(text.replace(/\r\n/g, '\n')))
   }
   for (const [path, rules] of Object.entries(transforms)) {
-    if (!files.has(path) || !anchors['pstack/' + path]) {
-      problems.push('Missing transform source or anchor: ' + path)
+    if (!files.has(path)) {
+      problems.push('Missing transform source: ' + path)
       continue
     }
     let text = files.get(path).toString()

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LOCAL_SKILLS, TEAM_KIT_SKILLS } from '../bundle-sources.mjs'
 import { skillGroups, principleGroups } from '../ui/catalog.mjs'
-import { sha256Normalized, UPSTREAM_ANCHORS } from '../scripts/build-tree.mjs'
+import { readInputs, INPUT_HASHES } from '../scripts/upstream.mjs'
 import { transforms } from '../scripts/orca-transforms.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -55,7 +55,7 @@ export function createFixture() {
     copyFiltered(join(localUpstream, 'cursor-team-kit', 'LICENSE'), join(source, 'cursor-team-kit', 'LICENSE'))
     copyFiltered(join(localUpstream, 'cursor-team-kit', 'skills', 'deslop'), join(source, 'cursor-team-kit', 'skills', 'deslop'))
     initGitRepo(source)
-    return { base, source, anchors: UPSTREAM_ANCHORS, usesRealUpstream: true }
+    return { base, source, inputHashes: { ...INPUT_HASHES }, usesRealUpstream: true }
   }
 
   mkdirSync(join(source, 'pstack', 'skills', 'poteto-mode'), { recursive: true })
@@ -140,10 +140,6 @@ export function createFixture() {
     '---\nname: comment-sicko\ndescription: comments\n---\n\n# Comment Sicko\n'
   )
 
-  const anchors = {}
-  for (const rel of Object.keys(UPSTREAM_ANCHORS)) {
-    anchors[rel] = sha256Normalized(readFileSync(join(source, rel), 'utf8'))
-  }
   initGitRepo(source)
-  return { base, source, anchors, usesRealUpstream: false }
+  return { base, source, inputHashes: readInputs(source).hashes, usesRealUpstream: false }
 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { EXPECTED_AGENTS, readPinnedVersion, sha256Normalized, UPSTREAM_ANCHORS } from './build-tree.mjs'
+import { EXPECTED_AGENTS, readInputs, readPinnedVersion } from './upstream.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const LOCAL_UPSTREAM = join(ROOT, '.references', 'upstream')
@@ -53,13 +53,7 @@ function prepareSource(source, noFetch) {
 }
 
 function inspectDelta(source, pinned) {
-  const version = JSON.parse(readFileSync(join(source, 'pstack', 'plugin.json'), 'utf8')).version
-  const commit = execFileSync('git', ['-C', source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  const anchorsChanged = Object.entries(UPSTREAM_ANCHORS)
-    .filter(([rel, hash]) => !existsSync(join(source, rel)) || sha256Normalized(readFileSync(join(source, rel), 'utf8')) !== hash)
-    .map(([rel]) => rel)
-  const agentsDir = join(source, 'pstack', 'agents')
-  const actualAgents = existsSync(agentsDir) ? readdirSync(agentsDir).filter((n) => n !== '.DS_Store').sort() : []
+  const { version, commit, changes: anchorsChanged, agents: actualAgents } = readInputs(source)
   const agentsChanged = [
     ...actualAgents.filter((n) => !EXPECTED_AGENTS.includes(n)).map((n) => `+pstack/agents/${n}`),
     ...EXPECTED_AGENTS.filter((n) => !actualAgents.includes(n)).map((n) => `-pstack/agents/${n}`),

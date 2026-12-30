@@ -52,7 +52,7 @@ node scripts/sync-upstream.mjs --dry-run
 node scripts/sync-upstream.mjs
 ```
 
-`scripts/sync-upstream.mjs` fetches `cursor/plugins`, compares `HEAD` against [tree/VERSION](./tree/VERSION), and runs [scripts/build-tree.mjs](./scripts/build-tree.mjs) with fail-closed anchor (`UPSTREAM_ANCHORS`), role (`EXPECTED_AGENTS`), and adapter coverage (`ADAPTER_COVERAGE_RULES`) checks. See [.agents/skills/sync-upstream-pstack/SKILL.md](./.agents/skills/sync-upstream-pstack/SKILL.md) for gate resolution and local host installation.
+`scripts/sync-upstream.mjs` fetches `cursor/plugins`, compares `HEAD` against [tree/VERSION](./tree/VERSION), and runs [scripts/build-tree.mjs](./scripts/build-tree.mjs) with fail-closed input lock ([upstream-hashes.json](scripts/upstream-hashes.json)), role (`EXPECTED_AGENTS`), and adapter coverage (`ADAPTER_COVERAGE_RULES`) checks. See [.agents/skills/sync-upstream-pstack/SKILL.md](./.agents/skills/sync-upstream-pstack/SKILL.md) for gate resolution and local host installation.
 
 To inspect or rebuild manually against a pinned checkout outside this repository at the commit listed in [tree/VERSION](./tree/VERSION):
 
@@ -67,7 +67,7 @@ Edit [adapter/orca.md](./adapter/orca.md) or [scripts/build-tree.mjs](./scripts/
 ## Scope guidelines
 
 - Preserve workflow responsibilities, triggers, order, authorization boundaries and verification requirements. See [ADR-0002](docs/adr/0002-build-time-orca-compilation.md).
-- Compile host bindings via [exact transforms](scripts/orca-transforms.mjs) or reviewed replacement files. Pin normalized source SHA-256 in `UPSTREAM_ANCHORS`. Inspect the upstream diff before changing any hash. Never edit generated files by hand.
+- Compile host bindings via [exact transforms](scripts/orca-transforms.mjs) or reviewed replacement files. Pin every upstream input in `scripts/upstream-hashes.json`. Inspect the upstream diff before changing any hash. Never edit generated files by hand.
 - Check the generated tree for valid names, local links, bundled targets and adapter pointers. Run `node --test test/pilot.test.mjs` for negative cases, then the full suite. Missing mandatory verification, independent review or authorization means `BLOCKED`.
 - Keep `adapter/orca.md` readable and limited to runtime instructions. Use pure Node.js at build time. Add no Deno, new runtime dependencies or runtime control-plane scripts.
 - Never modify user global settings (`~/.claude/settings.json`, `~/.codex/config.toml`, or Orca **Settings > Agents**).
