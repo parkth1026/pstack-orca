@@ -11,7 +11,7 @@
   "icon": "images/icon.png",
   "cover": {
     "path": "images/cover.png",
-    "alt": "pstack for Orca syncs 62 skills and 2 roles across Claude Code, Codex and Antigravity. Its offline English and Chinese guide uses zero Orca host APIs."
+    "alt": "pstack for Orca syncs 64 skills and 2 roles across Claude Code, Codex and Antigravity. Its offline English and Chinese guide uses zero Orca host APIs."
   },
   "screenshots": [
     {

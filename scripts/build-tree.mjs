@@ -321,6 +321,24 @@ function validateAgentOutput(files, relPath, problems) {
   if (CURSOR_MODEL_SLUG_RE.test(body)) problems.push(`Sanitized tree/${relPath} body still contains Cursor model slug`)
 }
 
+function checkRelativeLinks(files, relPath, text, problems) {
+  for (const { href } of destinations(text)) {
+    if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) continue
+    if (relPath === 'skills/poteto-help/SKILL.md' && href.startsWith('../../')) {
+      problems.push('poteto-help/SKILL.md contains escaping ../../ link')
+    }
+    const target = posix.normalize(posix.join(posix.dirname(relPath), href.replace(/[#?].*/, ''))).replace(/\/$/, '')
+    if (target.startsWith('..')) {
+      problems.push(`Escaping relative link in tree/${relPath}: ${href}`)
+      continue
+    }
+    const exists = files.has(target) || [...files.keys()].some((k) => k.startsWith(`${target}/`))
+    if (!exists) {
+      problems.push(`Dangling relative link in tree/${relPath}: ${href} -> ${target}`)
+    }
+  }
+}
+
 export function validate(files) {
   const problems = []
   const adapterPath = 'skills/poteto-mode/orca.md'
@@ -333,7 +351,10 @@ export function validate(files) {
 
   const markdown = new Map()
   for (const [path, bytes] of files) {
-    if (path.endsWith('.md') && path !== adapterPath) markdown.set(path, bytes.toString())
+    if (!path.endsWith('.md')) continue
+    const text = bytes.toString()
+    checkRelativeLinks(files, path, text, problems)
+    if (path !== adapterPath) markdown.set(path, text)
   }
   checkPilot(files, markdown, resolvedAdapter, problems)
   const skillCorpus = [...markdown.values()].join('\n')
@@ -365,21 +386,6 @@ export function validate(files) {
     if (relPath === 'skills/setup-pstack/SKILL.md') {
       if (!/disable-model-invocation:\s*true/.test(text)) problems.push('setup-pstack missing disable-model-invocation: true')
       if (/~\/\.cursor\/rules\/pstack-models\.mdc/.test(text)) problems.push('setup-pstack references ~/.cursor/rules/pstack-models.mdc')
-    }
-    for (const { href } of destinations(text)) {
-      if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) continue
-      if (relPath === 'skills/poteto-help/SKILL.md' && href.startsWith('../../')) {
-        problems.push('poteto-help/SKILL.md contains escaping ../../ link')
-      }
-      const target = posix.normalize(posix.join(posix.dirname(relPath), href.replace(/[#?].*/, ''))).replace(/\/$/, '')
-      if (target.startsWith('..')) {
-        problems.push(`Escaping relative link in tree/${relPath}: ${href}`)
-        continue
-      }
-      const exists = files.has(target) || [...files.keys()].some((k) => k.startsWith(`${target}/`))
-      if (!exists) {
-        problems.push(`Dangling relative link in tree/${relPath}: ${href} -> ${target}`)
-      }
     }
   }
   return problems
