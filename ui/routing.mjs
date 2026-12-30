@@ -15,11 +15,19 @@ const PRESET_LARGE = {
 }
 
 export const isListRole = (role) => LIST_ROLES.includes(role)
+export const isSlotRole = (role) => role === 'reviewers'
 
 export function seatsOf(routing, role) {
   const value = routing[role]
   return value ? (Array.isArray(value) ? value : [value]) : []
 }
+
+export function reviewerSlotsOf(routing) {
+  const value = routing.reviewers
+  return Array.isArray(value) ? value.map((entry) => (Array.isArray(entry) ? entry : [entry])) : []
+}
+
+export const allSeatsOf = (routing, role) => (isSlotRole(role) ? reviewerSlotsOf(routing).flat() : seatsOf(routing, role))
 
 export function withSeats(routing, role, seats) {
   const next = { ...routing }
@@ -28,12 +36,35 @@ export function withSeats(routing, role, seats) {
   return next
 }
 
+export function withReviewerSlots(routing, slots) {
+  const cleaned = slots.filter((entry) => entry.length > 0).map((entry) => (entry.length === 1 ? entry[0] : entry))
+  const next = { ...routing }
+  if (cleaned.length === 0) delete next.reviewers
+  else next.reviewers = cleaned
+  return next
+}
+
 export const addSeat = (routing, role, added) => withSeats(routing, role, [...seatsOf(routing, role), added])
+export const addReviewerSlot = (routing, added) => withReviewerSlots(routing, [...reviewerSlotsOf(routing), [added]])
+
+export function addSlotBackup(routing, slotIndex, added) {
+  const slots = reviewerSlotsOf(routing)
+  if (slotIndex < 0 || slotIndex >= slots.length) return routing
+  return withReviewerSlots(routing, slots.map((entry, i) => (i === slotIndex ? [...entry, added] : entry)))
+}
 
 export function replaceSeat(routing, role, index, replacement) {
   const seats = [...seatsOf(routing, role)]
   seats[index] = replacement
   return withSeats(routing, role, seats)
+}
+
+export function replaceSlotSeat(routing, slotIndex, subIndex, replacement) {
+  const slots = reviewerSlotsOf(routing)
+  if (slotIndex < 0 || slotIndex >= slots.length || subIndex < 0 || subIndex >= slots[slotIndex].length) return routing
+  return withReviewerSlots(routing, slots.map((entry, i) => (
+    i === slotIndex ? entry.map((item, j) => (j === subIndex ? replacement : item)) : entry
+  )))
 }
 
 export function moveSeatUp(routing, role, index) {
@@ -42,10 +73,25 @@ export function moveSeatUp(routing, role, index) {
   return withSeats(routing, role, [...seats.slice(0, index - 1), seats[index], seats[index - 1], ...seats.slice(index + 1)])
 }
 
+export function moveSlotSeatUp(routing, slotIndex, subIndex) {
+  const slots = reviewerSlotsOf(routing)
+  const slot = slots[slotIndex]
+  if (!slot || subIndex <= 0 || subIndex >= slot.length) return routing
+  const reordered = [...slot.slice(0, subIndex - 1), slot[subIndex], slot[subIndex - 1], ...slot.slice(subIndex + 1)]
+  return withReviewerSlots(routing, slots.map((entry, i) => (i === slotIndex ? reordered : entry)))
+}
+
 export function removeSeat(routing, role, index) {
   const seats = seatsOf(routing, role)
   if (index < 0 || index >= seats.length) return routing
   return withSeats(routing, role, seats.filter((_, i) => i !== index))
+}
+
+export function removeSlotSeat(routing, slotIndex, subIndex) {
+  const slots = reviewerSlotsOf(routing)
+  const slot = slots[slotIndex]
+  if (!slot || subIndex < 0 || subIndex >= slot.length) return routing
+  return withReviewerSlots(routing, slots.map((entry, i) => (i === slotIndex ? entry.filter((_, j) => j !== subIndex) : entry)))
 }
 
 export const PRESET_AGENTS = [...new Set(ROLES.flatMap((role) => seatsOf(PRESET_LARGE, role)).map(({ agent }) => agent))]

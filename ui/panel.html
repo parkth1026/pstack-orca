@@ -171,6 +171,11 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .seat label{font-size:12px;color:var(--text-3);min-width:0}
 .seat select{display:block;width:100%;height:32px;margin-top:2px;padding:0 4px;border:1px solid var(--border-2);border-radius:8px;background:var(--surface);color:var(--text);font-size:13px;text-overflow:ellipsis}
 .seat-box{margin-top:8px;padding:4px 8px 9px 10px;border:1px solid var(--border);border-radius:8px}
+.slot-seat{margin-top:8px;padding-top:6px;border-top:1px solid var(--border)}
+.slot-seat:first-of-type{margin-top:4px}
+.slot-meta{font-size:11.5px;color:var(--text-3);flex:none}
+.slot-foot{margin-top:8px;display:flex;gap:6px}
+.slot-foot .btn{min-height:28px;font-size:12.5px}
 .preset{margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .preset .seg{margin:8px 0}
 .preset dl{margin:8px 0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;font-size:12.5px}
@@ -795,11 +800,19 @@ const PRESET_LARGE = {
 }
 
 const isListRole = (role) => LIST_ROLES.includes(role)
+const isSlotRole = (role) => role === 'reviewers'
 
 function seatsOf(routing, role) {
   const value = routing[role]
   return value ? (Array.isArray(value) ? value : [value]) : []
 }
+
+function reviewerSlotsOf(routing) {
+  const value = routing.reviewers
+  return Array.isArray(value) ? value.map((entry) => (Array.isArray(entry) ? entry : [entry])) : []
+}
+
+const allSeatsOf = (routing, role) => (isSlotRole(role) ? reviewerSlotsOf(routing).flat() : seatsOf(routing, role))
 
 function withSeats(routing, role, seats) {
   const next = { ...routing }
@@ -808,12 +821,35 @@ function withSeats(routing, role, seats) {
   return next
 }
 
+function withReviewerSlots(routing, slots) {
+  const cleaned = slots.filter((entry) => entry.length > 0).map((entry) => (entry.length === 1 ? entry[0] : entry))
+  const next = { ...routing }
+  if (cleaned.length === 0) delete next.reviewers
+  else next.reviewers = cleaned
+  return next
+}
+
 const addSeat = (routing, role, added) => withSeats(routing, role, [...seatsOf(routing, role), added])
+const addReviewerSlot = (routing, added) => withReviewerSlots(routing, [...reviewerSlotsOf(routing), [added]])
+
+function addSlotBackup(routing, slotIndex, added) {
+  const slots = reviewerSlotsOf(routing)
+  if (slotIndex < 0 || slotIndex >= slots.length) return routing
+  return withReviewerSlots(routing, slots.map((entry, i) => (i === slotIndex ? [...entry, added] : entry)))
+}
 
 function replaceSeat(routing, role, index, replacement) {
   const seats = [...seatsOf(routing, role)]
   seats[index] = replacement
   return withSeats(routing, role, seats)
+}
+
+function replaceSlotSeat(routing, slotIndex, subIndex, replacement) {
+  const slots = reviewerSlotsOf(routing)
+  if (slotIndex < 0 || slotIndex >= slots.length || subIndex < 0 || subIndex >= slots[slotIndex].length) return routing
+  return withReviewerSlots(routing, slots.map((entry, i) => (
+    i === slotIndex ? entry.map((item, j) => (j === subIndex ? replacement : item)) : entry
+  )))
 }
 
 function moveSeatUp(routing, role, index) {
@@ -822,10 +858,25 @@ function moveSeatUp(routing, role, index) {
   return withSeats(routing, role, [...seats.slice(0, index - 1), seats[index], seats[index - 1], ...seats.slice(index + 1)])
 }
 
+function moveSlotSeatUp(routing, slotIndex, subIndex) {
+  const slots = reviewerSlotsOf(routing)
+  const slot = slots[slotIndex]
+  if (!slot || subIndex <= 0 || subIndex >= slot.length) return routing
+  const reordered = [...slot.slice(0, subIndex - 1), slot[subIndex], slot[subIndex - 1], ...slot.slice(subIndex + 1)]
+  return withReviewerSlots(routing, slots.map((entry, i) => (i === slotIndex ? reordered : entry)))
+}
+
 function removeSeat(routing, role, index) {
   const seats = seatsOf(routing, role)
   if (index < 0 || index >= seats.length) return routing
   return withSeats(routing, role, seats.filter((_, i) => i !== index))
+}
+
+function removeSlotSeat(routing, slotIndex, subIndex) {
+  const slots = reviewerSlotsOf(routing)
+  const slot = slots[slotIndex]
+  if (!slot || subIndex < 0 || subIndex >= slot.length) return routing
+  return withReviewerSlots(routing, slots.map((entry, i) => (i === slotIndex ? entry.filter((_, j) => j !== subIndex) : entry)))
 }
 
 const PRESET_AGENTS = [...new Set(ROLES.flatMap((role) => seatsOf(PRESET_LARGE, role)).map(({ agent }) => agent))]
@@ -865,19 +916,19 @@ function evaluatePreset(tier, lookup) {
     empty: Object.keys(routing).length === 0,
   }
 }
-return { SINGLE_ROLES, LIST_ROLES, ROLES, FIRST_CLASS, PRESET_TIERS, isListRole, seatsOf, withSeats, addSeat, replaceSeat, moveSeatUp, removeSeat, PRESET_AGENTS, seatProblem, evaluatePreset }
+return { SINGLE_ROLES, LIST_ROLES, ROLES, FIRST_CLASS, PRESET_TIERS, isListRole, isSlotRole, seatsOf, reviewerSlotsOf, allSeatsOf, withSeats, withReviewerSlots, addSeat, addReviewerSlot, addSlotBackup, replaceSeat, replaceSlotSeat, moveSeatUp, moveSlotSeatUp, removeSeat, removeSlotSeat, PRESET_AGENTS, seatProblem, evaluatePreset }
 })()
 
 // ui/setup-view.mjs
 const module5 = (() => {
 const { esc, icon } = module2
-const { FIRST_CLASS, PRESET_AGENTS, PRESET_TIERS, ROLES, evaluatePreset, isListRole, seatProblem, seatsOf } = module4
+const { FIRST_CLASS, PRESET_AGENTS, PRESET_TIERS, ROLES, allSeatsOf, evaluatePreset, isListRole, isSlotRole, reviewerSlotsOf, seatProblem, seatsOf } = module4
 
 const HOST_NAMES = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' }
 
-const button = (label, { act, arg = '', index, key = `${act}:${arg}`, look = '', disabled = false, name = '', expanded }) =>
+const button = (label, { act, arg = '', index, sub, key = `${act}:${arg}`, look = '', disabled = false, name = '', expanded }) =>
   `<button class="btn ${look}" data-key="${esc(key)}" data-do="${act}" data-arg="${esc(arg)}"${index === undefined ? '' : ` data-index="${index}"`}`
-  + `${name ? ` aria-label="${esc(name)}"` : ''}${expanded === undefined ? '' : ` aria-expanded="${expanded}"`}${disabled ? ' disabled' : ''}>${label}</button>`
+  + `${sub === undefined ? '' : ` data-sub="${sub}"`}${name ? ` aria-label="${esc(name)}"` : ''}${expanded === undefined ? '' : ` aria-expanded="${expanded}"`}${disabled ? ' disabled' : ''}>${label}</button>`
 
 const callout = (tone, title, body) => `<div class="callout ${tone}">${title ? `<b>${esc(title)}</b>` : ''}${body}</div>`
 const paths = (list) => list.map((path) => `<code>${esc(path)}</code>`).join('')
@@ -978,15 +1029,15 @@ function seatSummary({ agent, model, effort }, { s, agentName, lookup }) {
   return [agentName(agent), label ?? s.orcaDefault, effort].filter(Boolean).join(' · ')
 }
 
-function select({ label, name, field, role, index, value, options }) {
-  const key = `seat:${role}:${index}:${field}`
-  return `<label>${label}<select aria-label="${esc(`${name} ${label}`)}" data-key="${key}" data-field="${field}" data-role="${role}" data-index="${index}">`
+function select({ label, name, field, role, index, sub, value, options }) {
+  const key = sub === undefined ? `seat:${role}:${index}:${field}` : `seat:${role}:${index}:${sub}:${field}`
+  return `<label>${label}<select aria-label="${esc(`${name} ${label}`)}" data-key="${key}" data-field="${field}" data-role="${role}" data-index="${index}"${sub === undefined ? '' : ` data-sub="${sub}"`}>`
     + options.map(([id, text]) => `<option value="${esc(id)}"${id === value ? ' selected' : ''}>${esc(text)}</option>`).join('') + '</select></label>'
 }
 
-function seatFields(role, index, seat, name, view) {
+function seatFields(role, index, seat, name, view, sub) {
   const { s, state, lookup, agentName } = view
-  const at = { role, index, name }
+  const at = { role, index, sub, name }
   const agents = (state.status?.agents ?? []).map((agent) => [agent.id, agent.name])
   if (seat && !lookup.isInstalled(seat.agent)) agents.unshift([seat.agent, s.notInstalled(agentName(seat.agent))])
   if (!isListRole(role) && seatsOf(state.routing, role).length <= 1) agents.unshift(['', s.followLead])
@@ -1016,12 +1067,49 @@ function seatBox(role, index, seat, view) {
   const name = `${role} ${label}`
   const tool = (act, text, glyph) => button(icon(glyph), { act, arg: role, index, key: `${act}:${role}:${index}`, look: 'bare tool', name: `${text} ${name}` })
   return `<div class="seat-box" role="group" aria-label="${esc(name)}" data-key="seat:${role}:${index}" tabindex="-1"><div class="line"><small>${label}</small>`
-    + (index > 0 && role !== 'reviewers' ? tool('move-up', s.moveUp, 'up') : '') + tool('remove-seat', s.remove, 'x')
+    + (index > 0 ? tool('move-up', s.moveUp, 'up') : '') + tool('remove-seat', s.remove, 'x')
     + `</div>${seatFields(role, index, seat, name, view)}</div>`
 }
 
-function roleEditor(role, seats, view) {
+function reviewerSlotBox(slotIndex, slot, view) {
   const { s } = view
+  const slotLabel = s.slot(slotIndex + 1)
+  const slotName = `reviewers ${slotLabel}`
+  const tool = (act, text, glyph, sub, targetName) => button(icon(glyph), {
+    act, arg: 'reviewers', index: slotIndex, sub, key: `${act}:reviewers:${slotIndex}:${sub}`, look: 'bare tool', name: `${text} ${targetName}`,
+  })
+  const footer = `<div class="slot-foot">${button(s.addBackup, {
+    act: 'add-backup', arg: 'reviewers', index: slotIndex, key: `add-backup:reviewers:${slotIndex}`, look: 'bare', name: `${s.addBackup} ${slotName}`,
+  })}</div>`
+  if (slot.length === 1) {
+    return `<div class="seat-box" role="group" aria-label="${esc(slotName)}" data-key="slot:reviewers:${slotIndex}" tabindex="-1">`
+      + `<div class="line"><small>${slotLabel}</small>${tool('remove-seat', s.remove, 'x', 0, slotName)}</div>`
+      + seatFields('reviewers', slotIndex, slot[0], slotName, view, 0)
+      + footer + '</div>'
+  }
+  const body = slot.map((seat, sub) => {
+    const candLabel = sub ? s.backupSeat(sub) : s.primarySeat
+    const candName = `${slotName} ${candLabel}`
+    return `<div class="slot-seat" role="group" aria-label="${esc(candName)}" data-key="seat:reviewers:${slotIndex}:${sub}" tabindex="-1">`
+      + `<div class="line"><small>${candLabel}</small>`
+      + (sub > 0 ? tool('move-up', s.moveUp, 'up', sub, candName) : '')
+      + tool('remove-seat', s.remove, 'x', sub, candName)
+      + `</div>${seatFields('reviewers', slotIndex, seat, candName, view, sub)}</div>`
+  }).join('')
+  return `<div class="seat-box" role="group" aria-label="${esc(slotName)}" data-key="slot:reviewers:${slotIndex}" tabindex="-1">`
+    + `<div class="line"><small>${slotLabel}</small><span class="slot-meta">${esc(s.slotFallbackBadge)}</span></div>`
+    + body + footer + '</div>'
+}
+
+function roleEditor(role, view) {
+  const { s, state } = view
+  if (isSlotRole(role)) {
+    const slots = reviewerSlotsOf(state.routing)
+    if (!slots.length) return `<div class="acts">${button(s.customize, { act: 'customize', arg: role })}</div>`
+    return slots.map((slot, index) => reviewerSlotBox(index, slot, view)).join('')
+      + `<div class="acts">${button(s.addSlot, { act: 'add-seat', arg: role })}${button(s.reset, { act: 'reset-role', arg: role, look: 'bare' })}</div>`
+  }
+  const seats = seatsOf(state.routing, role)
   const list = isListRole(role)
   if (list && !seats.length) return `<div class="acts">${button(s.customize, { act: 'customize', arg: role })}</div>`
   const body = !list && seats.length <= 1 ? seatFields(role, 0, seats[0], role, view) : seats.map((seat, index) => seatBox(role, index, seat, view)).join('')
@@ -1039,19 +1127,29 @@ function defaultLine(role, { s, lookup, agentName }) {
 function roleHtml(role, view) {
   const { s, state, lookup } = view
   const { name, hint } = s.roles[role]
-  const seats = seatsOf(state.routing, role)
+  const slotRole = isSlotRole(role)
+  const slots = slotRole ? reviewerSlotsOf(state.routing) : []
+  const seats = slotRole ? allSeatsOf(state.routing, role) : seatsOf(state.routing, role)
   const open = state.editing === role
   const list = isListRole(role)
-  const line = (seat, index) => {
-    const lead = seats.length <= 1 ? '' : list ? `${index + 1}. ` : (index ? s.backupShort(index) : s.primaryShort) + s.colon
-    return `<div class="val on">${esc(lead + seatSummary(seat, view))}</div>`
-  }
-  const values = open ? '' : seats.length ? seats.map(line).join('') : `<div class="val">${esc(defaultLine(role, view))}</div>`
+  const summaryLines = slotRole
+    ? slots.map((slot, index) => {
+      const lead = slots.length <= 1 ? '' : `${index + 1}. `
+      return `<div class="val on">${esc(lead + slot.map((seat) => seatSummary(seat, view)).join(' → '))}</div>`
+    }).join('')
+    : seats.map((seat, index) => {
+      const lead = seats.length <= 1 ? '' : list ? `${index + 1}. ` : (index ? s.backupShort(index) : s.primaryShort) + s.colon
+      return `<div class="val on">${esc(lead + seatSummary(seat, view))}</div>`
+    }).join('')
+  const hasOverrides = slotRole ? slots.length > 0 : seats.length > 0
+  const values = open ? '' : hasOverrides ? summaryLines : `<div class="val">${esc(defaultLine(role, view))}</div>`
   const problems = [...new Set(seats.map((seat) => reasonText(seatProblem(seat, lookup), seat, view)).filter(Boolean))]
-  const fallback = list ? s.fallbackList : seats.length > 1 ? s.fallbackChain : s.fallbackSingle
-  return `<div class="item"><div class="line"><div><b>${esc(name)}</b>${seats.length ? ` <span class="badge">${s.changed}</span>` : ''}<small>${esc(hint)}</small></div>`
+  const fallback = slotRole
+    ? (slots.some((slot) => slot.length > 1) ? s.fallbackReviewerSlots : s.fallbackList)
+    : list ? s.fallbackList : seats.length > 1 ? s.fallbackChain : s.fallbackSingle
+  return `<div class="item"><div class="line"><div><b>${esc(name)}</b>${hasOverrides ? ` <span class="badge">${s.changed}</span>` : ''}<small>${esc(hint)}</small></div>`
     + button(open ? s.done : s.edit, { act: 'edit-role', arg: role, look: 'bare', name: `${open ? s.done : s.edit} ${role}`, expanded: open })
-    + `</div>${values}${open ? roleEditor(role, seats, view) : ''}${problems.length ? callout('warning', problems.join(s.comma), `<p>${fallback}</p>`) : ''}</div>`
+    + `</div>${values}${open ? roleEditor(role, view) : ''}${problems.length ? callout('warning', problems.join(s.comma), `<p>${fallback}</p>`) : ''}</div>`
 }
 
 function presetHtml(view) {
@@ -1118,7 +1216,7 @@ const zh = {
   otherCliTitle: '其他本机已检测 CLI（透传可用）',
   otherCliBody: 'Orca 已检测到以下 CLI：无需单独安装器，在 Role Overrides 里可直接设为派工目标；读取 ~/.agents/skills 或 ~/.claude/skills 的 CLI 同步上方后即可见技能。',
   singleGroupDesc: '默认跟随主会话 CLI；自定义时支持主席位加备用顺延，防额度用完。',
-  panelGroupDesc: '每项可添加多个席位（并行派工或按顺序兜底）。',
+  panelGroupDesc: '每项可添加多个席位（reviewers 按席位并行并支持单席备用，judge 按顺序选跨厂商一席）。',
   rolesDefault: '不设置也能直接用，默认沿用 Orca Settings > Agents。',
   rolesCount: (n) => `已覆盖 ${n} 项，其余沿用 Orca Settings > Agents。改动自动保存。`,
   rolesNeedInstall: '安装至少一个 CLI 后，这里的设置才会生效。',
@@ -1169,7 +1267,10 @@ const zh = {
   noModelChoice: '这个 CLI 只能用 Orca 设置里的模型。',
   customize: '添加席位',
   add: '添加',
+  addSlot: '添加席位',
   addBackup: '添加备用',
+  slot: (n) => `席位 ${n}`,
+  slotFallbackBadge: '主备顺延',
   primarySeat: '主席位',
   backupSeat: (n) => `备用 ${n}`,
   primaryShort: '主',
@@ -1181,6 +1282,7 @@ const zh = {
   fallbackSingle: '运行时会改用默认，并在回复里说明。',
   fallbackChain: '启动或首轮额度不足时顺延下一备用；全部不可用时改用默认并说明。',
   fallbackList: '运行时会跳过它；全部不可用时改用默认，并在回复里说明。',
+  fallbackReviewerSlots: '每个席位不可用或额度不足时会顺延该席位备用；整席不可用则跳过，全部失败时改用默认并说明。',
   cancel: '取消',
   resetAll: '全部恢复默认',
   claudeTitle: 'Claude Code',
@@ -1204,7 +1306,7 @@ const zh = {
     code: { name: 'code', hint: 'feature · refactoring · bug-fix · perf-issue · hillclimb' },
     judgment: { name: 'judgment and prose', hint: '受委派的仓库只读查证、方案判断、文档和提交说明' },
     swarm: { name: 'swarm workers', hint: 'swarm、验证、机械修改、no-comments' },
-    reviewers: { name: 'arena runners, interrogate reviewers', hint: '并行多席位：列几个就同时派几个 worker（上限 4 并发）。' },
+    reviewers: { name: 'arena runners, interrogate reviewers', hint: '并行多席位：每席派 1 个 worker（上限 4 并发），单席可加备用防额度用完。' },
     judge: { name: 'judge · 单席盲审与 Arena 裁判', hint: '按顺序选择一席。盲审须与实际作者跨厂商，Arena 裁判须与主会话跨厂商。', auto: '默认：自动跨厂商选择' },
   },
 }
@@ -1249,7 +1351,7 @@ const en = {
   otherCliTitle: 'Other detected CLIs (passthrough ready)',
   otherCliBody: 'Orca already detected these CLIs. No separate installer is needed: select them directly under Role Overrides, and CLIs reading ~/.agents/skills or ~/.claude/skills pick up synced skills automatically.',
   singleGroupDesc: 'Follows main session by default; supports primary + ordered backups when quota runs out.',
-  panelGroupDesc: 'Multiple seats per role (parallel fan-out or ordered fallback).',
+  panelGroupDesc: 'Multiple seats per role (reviewers runs parallel slots with per-slot backups; judge picks one cross-vendor seat in order).',
   rolesDefault: 'Works without any setup. Defaults come from Orca Settings > Agents.',
   rolesCount: (n) => `${n} overridden. The rest use Orca Settings > Agents. Changes save automatically.`,
   rolesNeedInstall: 'These settings take effect after you install at least one CLI.',
@@ -1300,7 +1402,10 @@ const en = {
   noModelChoice: 'This CLI always uses the model from Orca settings.',
   customize: 'Add seats',
   add: 'Add',
+  addSlot: 'Add slot',
   addBackup: 'Add backup',
+  slot: (n) => `Slot ${n}`,
+  slotFallbackBadge: 'fallback chain',
   primarySeat: 'Primary',
   backupSeat: (n) => `Backup ${n}`,
   primaryShort: 'Primary',
@@ -1312,6 +1417,7 @@ const en = {
   fallbackSingle: 'The default is used instead, and the reply says so.',
   fallbackChain: 'Falls over to the next backup on startup or quota failure; falls back to default if all fail.',
   fallbackList: 'It is skipped. If none are available, the default is used and the reply says so.',
+  fallbackReviewerSlots: 'Each slot falls over to its next backup on unavailability or quota failure; exhausted slots are skipped and all-failed falls back to default.',
   cancel: 'Cancel',
   resetAll: 'Reset all',
   claudeTitle: 'Claude Code',
@@ -1335,7 +1441,7 @@ const en = {
     code: { name: 'code', hint: 'feature · refactoring · bug-fix · perf-issue · hillclimb' },
     judgment: { name: 'judgment and prose', hint: 'Delegated read-only repository lookups, design decisions, docs and commit messages' },
     swarm: { name: 'swarm workers', hint: 'swarm, verification, mechanical edits, no-comments' },
-    reviewers: { name: 'arena runners, interrogate reviewers', hint: 'Parallel list: runs one worker per entry (up to 4 concurrent).' },
+    reviewers: { name: 'arena runners, interrogate reviewers', hint: 'Parallel slots: runs one worker per slot (up to 4 concurrent); each slot supports ordered backups.' },
     judge: { name: 'judge · Blind review and Arena cross-judge', hint: 'Choose one seat in order. Its vendor must differ from the actual author for blind review or the lead for Arena.', auto: 'Default: automatic cross-vendor selection' },
   },
 }
@@ -1350,7 +1456,7 @@ const { quickStartIndex } = module0
 const { MAX_COMMAND, blanksLeft, cleanFill, commandParts, composeCommand } = module1
 const { $, esc, findKey, icon, keepVisible, paint, selectContents } = module2
 const { cardHtml, kindsHtml, listHtml, noteHtml, prefixHtml } = module3
-const { FIRST_CLASS, PRESET_AGENTS, ROLES, addSeat, evaluatePreset, moveSeatUp, removeSeat, replaceSeat, seatsOf, withSeats } = module4
+const { FIRST_CLASS, PRESET_AGENTS, ROLES, addReviewerSlot, addSeat, addSlotBackup, allSeatsOf, evaluatePreset, isSlotRole, moveSeatUp, moveSlotSeatUp, removeSeat, removeSlotSeat, replaceSeat, replaceSlotSeat, reviewerSlotsOf, seatsOf, withSeats } = module4
 const { HOST_NAMES, calloutsHtml, failuresOf, installBatch, installHtml, issuesHtml, needsSetup, presetHtml, roleGroupHtml, roleHtml, rolesHeadHtml, rolesIntroHtml } = module5
 const { strings } = module6
 
@@ -1571,7 +1677,7 @@ async function readStatus() {
       settled = true
       land(needsSetup(status) ? 'setup' : 'quick')
     }
-    for (const role of ROLES) for (const seat of seatsOf(status.routing, role)) if (seat.model) loadModels(seat.agent)
+    for (const role of ROLES) for (const seat of allSeatsOf(status.routing, role)) if (seat.model) loadModels(seat.agent)
   } catch (err) {
     state.errors.status = messageOf(err)
     if (!state.landing) land('setup')
@@ -1650,10 +1756,13 @@ function save(mutate) {
 
 const saveSeats = (role, seats) => save((base) => withSeats(base, role, seats))
 
-function editSeat({ role, index, field }, value) {
+function editSeat({ role, index, sub, field }, value) {
   const at = Number(index)
-  const seat = seatsOf(state.routing, role)[at]
-  if (field === 'agent' && !value) return saveSeats(role, [])
+  const slotRole = isSlotRole(role)
+  const subAt = Number(sub)
+  const seat = slotRole ? reviewerSlotsOf(state.routing)[at]?.[subAt] : seatsOf(state.routing, role)[at]
+  if (slotRole && !seat) return saves
+  if (!slotRole && field === 'agent' && !value) return saveSeats(role, [])
   const { agent, model } = seat ?? {}
   const next = {
     agent: () => ({ agent: value }),
@@ -1661,15 +1770,32 @@ function editSeat({ role, index, field }, value) {
     effort: () => (value ? { agent, model, effort: value } : { agent, model }),
   }[field]()
   loadModels(next.agent)
-  return save((base) => replaceSeat(base, role, at, next))
+  return save((base) => (slotRole ? replaceSlotSeat(base, at, subAt, next) : replaceSeat(base, role, at, next)))
 }
 
 function addToRole(role) {
-  const seats = seatsOf(state.routing, role)
+  const used = allSeatsOf(state.routing, role)
   const agents = state.status.agents.map((agent) => agent.id)
-  const agent = agents.find((id) => !seats.some((seat) => seat.agent === id)) ?? seats[0]?.agent ?? 'claude'
+  const agent = agents.find((id) => !used.some((seat) => seat.agent === id)) ?? used[0]?.agent ?? 'claude'
   loadModels(agent)
-  return save((base) => addSeat(base, role, { agent }))
+  return save((base) => (isSlotRole(role) ? addReviewerSlot(base, { agent }) : addSeat(base, role, { agent })))
+}
+
+function addBackupToSlot(role, { index }) {
+  if (!isSlotRole(role)) return saves
+  const slotIndex = Number(index)
+  const slots = reviewerSlotsOf(state.routing)
+  const slot = slots[slotIndex]
+  if (!slot) return saves
+  const inSlot = new Set(slot.map((seat) => seat.agent))
+  const usedElsewhere = new Set(slots.flatMap((entry, i) => (i === slotIndex ? [] : entry.map((seat) => seat.agent))))
+  const agents = state.status.agents.map((agent) => agent.id)
+  const agent = agents.find((id) => !inSlot.has(id) && !usedElsewhere.has(id))
+    ?? agents.find((id) => !inSlot.has(id))
+    ?? slot[0]?.agent
+    ?? 'claude'
+  loadModels(agent)
+  return save((base) => addSlotBackup(base, slotIndex, { agent }))
 }
 
 function customize(role) {
@@ -1883,12 +2009,13 @@ const actions = {
   'edit-role'(role) {
     state.editing = state.editing === role ? '' : role
     render()
-    if (state.editing) for (const seat of seatsOf(state.routing, role)) loadModels(seat.agent)
+    if (state.editing) for (const seat of allSeatsOf(state.routing, role)) loadModels(seat.agent)
   },
   customize,
   'add-seat': addToRole,
-  'move-up': (role, { index }) => save((base) => moveSeatUp(base, role, Number(index))),
-  'remove-seat': (role, { index }) => save((base) => removeSeat(base, role, Number(index))),
+  'add-backup': addBackupToSlot,
+  'move-up': (role, { index, sub }) => save((base) => (isSlotRole(role) ? moveSlotSeatUp(base, Number(index), Number(sub)) : moveSeatUp(base, role, Number(index)))),
+  'remove-seat': (role, { index, sub }) => save((base) => (isSlotRole(role) ? removeSlotSeat(base, Number(index), Number(sub)) : removeSeat(base, role, Number(index)))),
   'reset-role': (role) => saveSeats(role, []),
   'reset-all': () => save(() => ({})),
   'open-preset'() {

@@ -65,7 +65,7 @@ These exemptions bypass vendor checks. Never waive required tests.
    Compare against that vendor, even after backup or repair. Never infer it from the lead, requested seat or CLI name.
 2. Use **Arena Phase C** in the adapter with the writer as the comparison baseline.
    For single-seat blind review, try `routing.judge` in order, then auto selection if empty or exhausted. Skip unknown, same-vendor and unavailable seats.
-   Take the first verified cross-vendor seat. Reserve `routing.reviewers` for full Arena and Interrogate panels, never subset.
+   Take the first verified cross-vendor seat. Reserve `routing.reviewers` for full Arena and Interrogate panels, never subset; evaluate each reviewer slot independently and start at most one worker per slot—its first installed, configured (not `agent_unconfigured`), within-quota candidate, falling back within that slot only on unavailability or pre-edit quota/startup failure.
 3. If the writer vendor is unknown or fewer than two distinct verified vendors are available or no seat qualifies, fail closed.
    Stop and request another vendor or explicit fast-path authorization. Never substitute same-vendor self-review.
 4. Dispatch a fresh read-only judge without inherited context using `--worktree new-child --base-branch <author-branch>` (or a verified stable existing-worktree selector under the reuse rule above).

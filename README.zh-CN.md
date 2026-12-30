@@ -34,7 +34,7 @@ orca plugin install parkth1026/pstack-orca
 打开唯一的侧栏面板 **pstack setup**。装好任一 CLI 后默认显示 **速查**。首次安装、发现旧版文件或配置有误时，默认显示 **设置**。
 
 1. **安装** 会检测本机 CLI（命令行工具）。选择 Codex、Antigravity 或 Claude Code 同步技能。
-2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色选择主备 Agent。设置优先保存在 `$XDG_CONFIG_HOME/pstack-orca/config.json`，未设置该变量时使用 `~/.config/pstack-orca/config.json`。
+2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色和 `reviewers` 逐席位配置主备 Agent。设置优先保存在 `$XDG_CONFIG_HOME/pstack-orca/config.json`，未设置该变量时使用 `~/.config/pstack-orca/config.json`。
 3. **速查（Quick Start）** 列出 14 条带边界说明的场景示例、40 个普通技能和 24 条可手动调用的工程原则。可切换分类，也可直接搜口语，例如“修bug”“慢”“换会话”。直接在命令里填空，Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再点 **复制** 或按回车。写入剪贴板失败时，面板会选中整条命令，按 Ctrl/⌘+C 即可复制。
 
 手动运行 `/pstack-autopilot`（Codex 用 `$pstack-autopilot`），或让项目 Bot 使用[四行模板](docs/orca-bot-contract.md)。两者共用上述角色设置，默认由另一模型厂商独立盲审代码改动，完成验证后停在本地分支。

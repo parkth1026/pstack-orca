@@ -36,8 +36,11 @@
     "judgment": { "agent": "claude" },
     "swarm": { "agent": "claude", "model": "opus", "effort": "high" },
     "reviewers": [
-      { "agent": "claude", "model": "fable", "effort": "high" },
-      { "agent": "codex" }
+      { "agent": "codex" },
+      [
+        { "agent": "antigravity" },
+        { "agent": "claude", "model": "opus", "effort": "high" }
+      ]
     ],
     "judge": [
       { "agent": "antigravity" },
@@ -48,8 +51,9 @@
 ```
 
 - 单项职责（`code`、`judgment`、`swarm`）：单个席位 `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` 或非空有序主备数组 `[primary, backup, ...]`（仅 1 项的数组会规范化为单对象）。设置 `effort` 时必须同时提供 `model`。启动失败或第 1 轮未改文件前的模型/额度不可用会自动顺延下一备用席位，全部不可用再回退 Orca 默认。
-- `reviewers`：非空席位数组。缺省时取其余已安装一等宿主（`claude`、`codex`、`antigravity`）。支持同 CLI 多模型；同时最多 4 个 worker 并发，超出排队。
+- `reviewers`：非空并行席位数组，每个席位可以是单个席位对象，或非空有序主备数组 `[primary, backup, ...]`（仅 1 项的席位数组规范化为单对象）。缺省时取其余已安装一等宿主（`claude`、`codex`、`antigravity`）。每个席位独立按序选取首个已安装、已配置（非 `agent_unconfigured`）且额度可用的候选启动 1 个 worker，遇到不可用或未改文件前的启动/配额失败顺延该席位下一备用（绝不同时启动同一席位的主备）；支持同 CLI 多模型，同时最多 4 个 worker 并发，超出排队。
 - `judge`：有序非空席位数组。缺省时执行自动跨厂商校验。条目带 `model` 时先按 `resolvedModel || model` 判厂商，不带 `model` 时走两步目录检查；列表耗尽回退自动选择时同样不得落到同厂商默认。
+- Agent ID 仅按小写短横线标识语法（`^[a-z0-9]+(?:-[a-z0-9]+)*$`）严格校验，不硬编码静态 CLI 白名单，以保持配置跨机器可移植并向前兼容自定义或新增的 Orca CLI。
 - 旧版三字段配置（`worker`、`reviewers`、`judge`）在读取时按严格规则（fail-closed）自动转换；混合新旧键或非法类型返回 `invalid_config`。
 - 手工改坏的 `routing` 按 `{}` 运行并在 `status` 中报告 `routingError`，`sync` 与 `remove` 保留原损坏字段不动，直到重新 `save-routing` 覆盖。
 - `install-state.json` 中的 `installed.<host>.files`：逐文件绝对路径与 SHA-256 清单，用于未受管/已改动文件保护及共享目录引用计数移除。

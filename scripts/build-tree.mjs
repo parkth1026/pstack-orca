@@ -158,7 +158,7 @@ function buildSetupPstackSkill() {
     '1. Open **pstack setup** in the Orca sidebar to sync hosts (**1. Install**), configure optional per-role overrides or apply the upstream **pstack presets** (`large` / `medium` / `small`) in **2. Role Overrides**, and copy starter prompts from **3. Quick Start**, or edit the active `config.json` directly.',
     '2. Leave `routing` as `{}` to use Orca **Settings > Agents** defaults for every role, or add overrides only for the roles you want to change.',
     '3. Single roles (`code`, `judgment`, `swarm`) take one seat `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` or an ordered primary + backup array of seats (`effort` requires `model`).',
-    '4. List roles (`reviewers`, `judge`) take a non-empty array of seats `[{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }]`. Omitting `reviewers` picks the other installed first-class CLIs; omitting `judge` runs the cross-vendor check in `orca.md`.',
+    '4. Panel roles: `reviewers` takes a non-empty array of parallel slots where each slot is one seat or an ordered `[primary, backup, ...]` fallback array; `judge` takes an ordered non-empty array of seats `[{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }]`. Omitting `reviewers` picks the other installed first-class CLIs; omitting `judge` runs the cross-vendor check in `orca.md`.',
     '5. From a plugin checkout, run `node scripts/install.mjs save-routing --routing-file routing.json` to apply overrides or `node scripts/install.mjs save-routing --reset` to restore all defaults.',
     '6. Changes in the panel save immediately and never modify Orca **Settings > Agents**. Any role can be individually reset to default.',
     '',

@@ -3,7 +3,7 @@ import { MAX_COMMAND, blanksLeft, cleanFill, commandParts, composeCommand } from
 import { $, esc, findKey, icon, keepVisible, paint, selectContents } from './dom.mjs'
 import { cardHtml, kindsHtml, listHtml, noteHtml, prefixHtml } from './quick-view.mjs'
 import {
-  FIRST_CLASS, PRESET_AGENTS, ROLES, addSeat, evaluatePreset, moveSeatUp, removeSeat, replaceSeat, seatsOf, withSeats,
+  FIRST_CLASS, PRESET_AGENTS, ROLES, addReviewerSlot, addSeat, addSlotBackup, allSeatsOf, evaluatePreset, isSlotRole, moveSeatUp, moveSlotSeatUp, removeSeat, removeSlotSeat, replaceSeat, replaceSlotSeat, reviewerSlotsOf, seatsOf, withSeats,
 } from './routing.mjs'
 import {
   HOST_NAMES, calloutsHtml, failuresOf, installBatch, installHtml, issuesHtml, needsSetup, presetHtml, roleGroupHtml, roleHtml, rolesHeadHtml, rolesIntroHtml,
@@ -227,7 +227,7 @@ async function readStatus() {
       settled = true
       land(needsSetup(status) ? 'setup' : 'quick')
     }
-    for (const role of ROLES) for (const seat of seatsOf(status.routing, role)) if (seat.model) loadModels(seat.agent)
+    for (const role of ROLES) for (const seat of allSeatsOf(status.routing, role)) if (seat.model) loadModels(seat.agent)
   } catch (err) {
     state.errors.status = messageOf(err)
     if (!state.landing) land('setup')
@@ -306,10 +306,13 @@ function save(mutate) {
 
 const saveSeats = (role, seats) => save((base) => withSeats(base, role, seats))
 
-function editSeat({ role, index, field }, value) {
+function editSeat({ role, index, sub, field }, value) {
   const at = Number(index)
-  const seat = seatsOf(state.routing, role)[at]
-  if (field === 'agent' && !value) return saveSeats(role, [])
+  const slotRole = isSlotRole(role)
+  const subAt = Number(sub)
+  const seat = slotRole ? reviewerSlotsOf(state.routing)[at]?.[subAt] : seatsOf(state.routing, role)[at]
+  if (slotRole && !seat) return saves
+  if (!slotRole && field === 'agent' && !value) return saveSeats(role, [])
   const { agent, model } = seat ?? {}
   const next = {
     agent: () => ({ agent: value }),
@@ -317,15 +320,32 @@ function editSeat({ role, index, field }, value) {
     effort: () => (value ? { agent, model, effort: value } : { agent, model }),
   }[field]()
   loadModels(next.agent)
-  return save((base) => replaceSeat(base, role, at, next))
+  return save((base) => (slotRole ? replaceSlotSeat(base, at, subAt, next) : replaceSeat(base, role, at, next)))
 }
 
 function addToRole(role) {
-  const seats = seatsOf(state.routing, role)
+  const used = allSeatsOf(state.routing, role)
   const agents = state.status.agents.map((agent) => agent.id)
-  const agent = agents.find((id) => !seats.some((seat) => seat.agent === id)) ?? seats[0]?.agent ?? 'claude'
+  const agent = agents.find((id) => !used.some((seat) => seat.agent === id)) ?? used[0]?.agent ?? 'claude'
   loadModels(agent)
-  return save((base) => addSeat(base, role, { agent }))
+  return save((base) => (isSlotRole(role) ? addReviewerSlot(base, { agent }) : addSeat(base, role, { agent })))
+}
+
+function addBackupToSlot(role, { index }) {
+  if (!isSlotRole(role)) return saves
+  const slotIndex = Number(index)
+  const slots = reviewerSlotsOf(state.routing)
+  const slot = slots[slotIndex]
+  if (!slot) return saves
+  const inSlot = new Set(slot.map((seat) => seat.agent))
+  const usedElsewhere = new Set(slots.flatMap((entry, i) => (i === slotIndex ? [] : entry.map((seat) => seat.agent))))
+  const agents = state.status.agents.map((agent) => agent.id)
+  const agent = agents.find((id) => !inSlot.has(id) && !usedElsewhere.has(id))
+    ?? agents.find((id) => !inSlot.has(id))
+    ?? slot[0]?.agent
+    ?? 'claude'
+  loadModels(agent)
+  return save((base) => addSlotBackup(base, slotIndex, { agent }))
 }
 
 function customize(role) {
@@ -539,12 +559,13 @@ const actions = {
   'edit-role'(role) {
     state.editing = state.editing === role ? '' : role
     render()
-    if (state.editing) for (const seat of seatsOf(state.routing, role)) loadModels(seat.agent)
+    if (state.editing) for (const seat of allSeatsOf(state.routing, role)) loadModels(seat.agent)
   },
   customize,
   'add-seat': addToRole,
-  'move-up': (role, { index }) => save((base) => moveSeatUp(base, role, Number(index))),
-  'remove-seat': (role, { index }) => save((base) => removeSeat(base, role, Number(index))),
+  'add-backup': addBackupToSlot,
+  'move-up': (role, { index, sub }) => save((base) => (isSlotRole(role) ? moveSlotSeatUp(base, Number(index), Number(sub)) : moveSeatUp(base, role, Number(index)))),
+  'remove-seat': (role, { index, sub }) => save((base) => (isSlotRole(role) ? removeSlotSeat(base, Number(index), Number(sub)) : removeSeat(base, role, Number(index)))),
   'reset-role': (role) => saveSeats(role, []),
   'reset-all': () => save(() => ({})),
   'open-preset'() {

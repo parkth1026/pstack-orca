@@ -8,7 +8,9 @@ import {
   formatRoutingSummary,
   inferModelVendor,
   resolveCatalogVendor,
+  reviewerSlots,
   selectCrossVendorJudge,
+  selectReviewerPanel,
   validateRouting,
 } from '../scripts/routing.mjs'
 
@@ -144,13 +146,294 @@ test('validateRouting rejects invalid sparse role values and seat fields', () =>
     { code: [] },
     { code: [{ agent: 'claude' }, { agent: 'codex', effort: 'high' }] },
     { reviewers: [] },
+    { reviewers: [[]] },
+    { reviewers: [{ agent: 'codex' }, []] },
+    { reviewers: [[[{ agent: 'codex' }]]] },
+    { reviewers: [[{ agent: 'antigravity' }, { agent: 'claude', effort: 'high' }]] },
+    { reviewers: [[{ agent: 'Bad_ID' }]] },
+    { reviewers: { agent: 'codex' } },
+    { code: [[{ agent: 'codex' }]] },
     { judge: [] },
     { judge: { agent: 'claude' } },
+    { judge: [[{ agent: 'codex' }]] },
   ]) {
     const res = validateRouting(invalid)
     assert.equal(res.ok, false)
     assert.equal(res.code, 'invalid_config')
   }
+})
+
+test('validateRouting rejects empty-key-first unsupported fields across top-level, legacy, flat seats, and nested reviewer slots', () => {
+  const payloads = [
+    '{"":1}',
+    '{"":1,"bad":true}',
+    '{"":1,"__proto__":{}}',
+    '{"":1,"constructor":{}}',
+    '{"":1,"worker":"codex"}',
+    '{"code":{"":1,"agent":"claude"}}',
+    '{"code":{"":1,"bad":true,"agent":"claude"}}',
+    '{"code":{"":1,"__proto__":{},"agent":"claude"}}',
+    '{"code":{"":1,"constructor":{},"agent":"claude"}}',
+    '{"reviewers":[{"":1,"agent":"codex","__proto__":{}}]}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":true,"agent":"claude","__proto__":{}}]]}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":1,"agent":"claude"}]]}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":1,"bad":true,"agent":"claude"}]]}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":1,"constructor":{},"agent":"claude"}]]}',
+    '{"judge":[{"":1,"agent":"codex","__proto__":{}}]}',
+  ]
+  for (const raw of payloads) {
+    const res = validateRouting(JSON.parse(raw))
+    assert.equal(res.ok, false, raw)
+    assert.equal(res.code, 'invalid_config', raw)
+  }
+})
+
+test('validateRouting enforces slug syntax for agent IDs while keeping non-first-class slugs portable', () => {
+  const portable = validateRouting({
+    reviewers: [{ agent: 'codex' }, [{ agent: 'omp' }, { agent: 'custom-cli-2' }]],
+  })
+  assert.equal(portable.ok, true)
+  assert.deepEqual(portable.routing, {
+    reviewers: [{ agent: 'codex' }, [{ agent: 'omp' }, { agent: 'custom-cli-2' }]],
+  })
+
+  for (const badId of [
+    '',
+    'Codex',
+    'CLAUDE',
+    'Bad_ID',
+    'codex cli',
+    ' codex',
+    'codex ',
+    '../bad',
+    'a/b',
+    'a\\b',
+    '-codex',
+    'codex-',
+    'co--dex',
+    'codex;ls',
+    'codex&calc',
+    null,
+    123,
+    true,
+    {},
+    [],
+  ]) {
+    for (const candidate of [
+      { code: { agent: badId } },
+      { reviewers: [{ agent: 'codex' }, [{ agent: 'antigravity' }, { agent: badId }]] },
+    ]) {
+      const res = validateRouting(candidate)
+      assert.equal(res.ok, false, JSON.stringify(badId))
+      assert.equal(res.code, 'invalid_config', JSON.stringify(badId))
+    }
+  }
+})
+
+test('validateRouting rejects non-coercible objects without throwing TypeError across flat seats, nested slots, and legacy strings', () => {
+  const nonCoercibles = [
+    { toString: 0 },
+    { valueOf: 0, toString: null },
+    Object.create(null),
+  ]
+
+  for (const bad of nonCoercibles) {
+    const candidates = [
+      { code: { agent: bad } },
+      { code: { agent: 'codex', model: bad } },
+      { code: { agent: 'codex', model: 'gpt-5.4', effort: bad } },
+      { reviewers: [{ agent: bad }] },
+      { reviewers: [{ agent: 'codex' }, [{ agent: 'antigravity' }, { agent: bad }]] },
+      { reviewers: [{ agent: 'codex' }, [{ agent: 'antigravity' }, { agent: 'claude', model: bad }]] },
+      { reviewers: [{ agent: 'codex' }, [{ agent: 'antigravity' }, { agent: 'claude', model: 'opus', effort: bad }]] },
+      { judge: [{ agent: bad }] },
+      { worker: bad, reviewers: [], judge: 'auto' },
+      { worker: 'current', reviewers: [bad], judge: 'auto' },
+      { worker: 'current', reviewers: [], judge: bad },
+    ]
+    for (const candidate of candidates) {
+      const res = validateRouting(candidate)
+      assert.equal(res.ok, false)
+      assert.equal(res.code, 'invalid_config')
+      assert.equal(typeof res.message, 'string')
+      assert.ok(res.message.length > 0)
+    }
+  }
+})
+
+test('selectReviewerPanel and selectCrossVendorJudge ignore prototype properties while honoring explicit own keys', () => {
+  for (const name of ['constructor', 'toString', 'valueOf']) {
+    const selected = selectReviewerPanel({
+      reviewersConfig: [[{ agent: name }, { agent: 'claude' }]],
+      installedAgents: [name, 'claude'],
+      unavailable: {},
+    })
+    assert.equal(selected.ok, true, name)
+    assert.deepEqual(selected.seats, [{ agent: name }], name)
+    assert.deepEqual(selected.fallbacks, [], name)
+
+    const blockedOwn = selectReviewerPanel({
+      reviewersConfig: [[{ agent: name }, { agent: 'claude' }]],
+      installedAgents: [name, 'claude'],
+      unavailable: { [name]: 'quota_exhausted' },
+    })
+    assert.equal(blockedOwn.ok, true, name)
+    assert.deepEqual(blockedOwn.seats, [{ agent: 'claude' }], name)
+    assert.equal(blockedOwn.fallbacks.length, 1, name)
+    assert.match(blockedOwn.reasons[0], new RegExp(`${name}: quota_exhausted`))
+
+    const emptyCatalogJudge = selectCrossVendorJudge({
+      leadVendor: 'anthropic',
+      judgeConfig: [{ agent: name }, { agent: 'codex' }],
+      installedAgents: [name, 'codex'],
+      catalogs: { codex: codexCatalog },
+    })
+    assert.equal(emptyCatalogJudge.ok, true, name)
+    assert.equal(emptyCatalogJudge.judge, 'codex', name)
+
+    const ownCatalogJudge = selectCrossVendorJudge({
+      leadVendor: 'anthropic',
+      judgeConfig: [{ agent: name }],
+      installedAgents: [name],
+      catalogs: {
+        [name]: {
+          agent: name,
+          listingNamesConfiguredModel: true,
+          models: [{ id: 'gpt-5.6-luna', isDefault: true }],
+        },
+      },
+    })
+    assert.equal(ownCatalogJudge.ok, true, name)
+    assert.equal(ownCatalogJudge.judge, name, name)
+    assert.equal(ownCatalogJudge.vendor, 'openai', name)
+  }
+
+  const badSeatPanel = selectReviewerPanel({
+    reviewersConfig: [[{ agent: { toString: 0 } }, { agent: 'claude' }]],
+    installedAgents: ['claude'],
+    unavailable: { claude: null },
+  })
+  assert.equal(badSeatPanel.ok, true)
+  assert.deepEqual(badSeatPanel.seats, [{ agent: 'claude' }])
+
+  const badModelJudge = selectCrossVendorJudge({
+    leadVendor: 'anthropic',
+    judgeConfig: [{ agent: 'codex', model: { toString: 0 } }, { agent: 'codex' }],
+    installedAgents: ['codex'],
+    catalogs: { codex: codexCatalog },
+  })
+  assert.equal(badModelJudge.ok, true)
+  assert.equal(badModelJudge.judge, 'codex')
+})
+
+test('validateRouting accepts per-slot reviewer fallback chains, canonicalizes 1-seat slots, and formats summaries', () => {
+  const res = validateRouting({
+    judge: [{ agent: 'codex' }],
+    reviewers: [
+      [{ agent: 'codex', model: undefined }],
+      [
+        { agent: 'antigravity' },
+        { agent: 'claude', model: 'opus', effort: 'high' },
+      ],
+    ],
+  })
+  assert.equal(res.ok, true)
+  assert.deepEqual(res.routing, {
+    judge: [{ agent: 'codex' }],
+    reviewers: [
+      { agent: 'codex' },
+      [
+        { agent: 'antigravity' },
+        { agent: 'claude', model: 'opus', effort: 'high' },
+      ],
+    ],
+  })
+  assert.equal('model' in res.routing.reviewers[0], false)
+  assert.equal(
+    formatRoutingSummary(res.routing),
+    'reviewers=codex,antigravity>claude/opus/high | judge=codex | others default'
+  )
+  assert.deepEqual(reviewerSlots(res.routing.reviewers), [
+    [{ agent: 'codex' }],
+    [{ agent: 'antigravity' }, { agent: 'claude', model: 'opus', effort: 'high' }],
+  ])
+  assert.deepEqual(reviewerSlots(undefined), [])
+})
+
+test('selectReviewerPanel evaluates each slot independently without launching slot backups simultaneously', () => {
+  const reviewersConfig = [
+    { agent: 'codex' },
+    [{ agent: 'antigravity' }, { agent: 'claude' }],
+  ]
+
+  const allReady = selectReviewerPanel({
+    reviewersConfig,
+    installedAgents: ['codex', 'antigravity', 'claude'],
+  })
+  assert.equal(allReady.ok, true)
+  assert.equal(allReady.mode, 'configured')
+  assert.deepEqual(allReady.seats, [{ agent: 'codex' }, { agent: 'antigravity' }])
+  assert.deepEqual(allReady.fallbacks, [])
+  assert.deepEqual(allReady.skippedSlots, [])
+
+  const notInstalled = selectReviewerPanel({
+    reviewersConfig,
+    installedAgents: ['codex', 'claude'],
+  })
+  assert.equal(notInstalled.ok, true)
+  assert.deepEqual(notInstalled.seats, [{ agent: 'codex' }, { agent: 'claude' }])
+  assert.equal(notInstalled.fallbacks.length, 1)
+  assert.equal(notInstalled.fallbacks[0].slot, 1)
+  assert.deepEqual(notInstalled.fallbacks[0].skipped, [{ seat: { agent: 'antigravity' }, reason: 'not_installed' }])
+
+  const quotaOrUnconfigured = selectReviewerPanel({
+    reviewersConfig,
+    installedAgents: ['codex', 'antigravity', 'claude'],
+    unavailable: (seat) => (seat.agent === 'antigravity' ? 'quota_exhausted' : null),
+  })
+  assert.equal(quotaOrUnconfigured.ok, true)
+  assert.deepEqual(quotaOrUnconfigured.seats, [{ agent: 'codex' }, { agent: 'claude' }])
+  assert.match(quotaOrUnconfigured.reasons[0], /slot 2: fell back to claude.*antigravity: quota_exhausted/)
+
+  const slotExhausted = selectReviewerPanel({
+    reviewersConfig,
+    installedAgents: ['codex', 'antigravity', 'claude'],
+    unavailable: { antigravity: 'agent_unconfigured', claude: 'rate_limited' },
+  })
+  assert.equal(slotExhausted.ok, true)
+  assert.equal(slotExhausted.mode, 'configured')
+  assert.deepEqual(slotExhausted.seats, [{ agent: 'codex' }])
+  assert.equal(slotExhausted.skippedSlots.length, 1)
+  assert.equal(slotExhausted.skippedSlots[0].slot, 1)
+
+  const allSlotsFailed = selectReviewerPanel({
+    reviewersConfig: [[{ agent: 'antigravity' }, { agent: 'claude' }]],
+    installedAgents: ['codex', 'antigravity', 'claude'],
+    unavailable: new Set(['antigravity', 'claude']),
+    leadAgent: 'claude',
+  })
+  assert.equal(allSlotsFailed.ok, true)
+  assert.equal(allSlotsFailed.mode, 'auto-fallback')
+  assert.deepEqual(allSlotsFailed.seats, [{ agent: 'codex' }])
+
+  const autoDefault = selectReviewerPanel({
+    reviewersConfig: undefined,
+    installedAgents: ['claude', 'codex', 'antigravity'],
+    leadAgent: 'codex',
+  })
+  assert.equal(autoDefault.ok, true)
+  assert.equal(autoDefault.mode, 'auto')
+  assert.deepEqual(autoDefault.seats, [{ agent: 'claude' }, { agent: 'antigravity' }])
+
+  const noneAvailable = selectReviewerPanel({
+    reviewersConfig: [{ agent: 'codex' }],
+    installedAgents: ['codex'],
+    unavailable: ['codex'],
+    leadAgent: 'codex',
+  })
+  assert.equal(noneAvailable.ok, false)
+  assert.equal(noneAvailable.reason, 'no_available_reviewers')
+  assert.deepEqual(noneAvailable.seats, [])
 })
 
 test('validateRouting accepts ordered primary + backup lists for single roles and canonicalizes 1-seat arrays', () => {

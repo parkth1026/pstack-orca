@@ -238,7 +238,7 @@ const OVERRIDES = {
   code: [{ agent: 'claude', model: LONG_MODEL.id, effort: 'xhigh' }, { agent: 'codex', model: 'gpt-5.4', effort: 'high' }],
   judgment: { agent: 'claude', model: 'gone-model-that-no-longer-exists-in-the-catalog' },
   swarm: { agent: 'copilot' },
-  reviewers: [{ agent: 'claude', model: LONG_MODEL.id, effort: 'high' }, { agent: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh' }],
+  reviewers: [{ agent: 'codex' }, [{ agent: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh' }, { agent: 'claude', model: LONG_MODEL.id, effort: 'high' }]],
   judge: [{ agent: 'codex' }, { agent: 'antigravity' }],
 }
 
@@ -1068,13 +1068,64 @@ const checks = {
     await eventually(() => panel.host.saves().at(-1)?.judge, [{ agent: 'antigravity' }, { agent: 'claude' }])
     await panel.openRole('reviewers')
     await panel.button('Add seats').click()
-    await panel.button('Add').click()
+    await panel.button('Add slot').click()
     await eventually(() => panel.host.saves().at(-1)?.reviewers, [{ agent: 'claude' }, { agent: 'codex' }])
-    assert.equal(await panel.button('Move up reviewers No. 2').count(), 0, 'reviewers run in parallel, so they have no order')
-    await panel.button('Remove reviewers No. 1').click()
+    assert.equal(await panel.button('Move up reviewers Slot 2').count(), 0, 'reviewer slots run in parallel, so slots have no order')
+    await panel.button('Remove reviewers Slot 1').click()
     await eventually(() => panel.host.saves().at(-1)?.reviewers, [{ agent: 'codex' }])
     await panel.button('Reset all').click()
     await eventually(() => panel.host.saves().at(-1), {})
+  },
+
+  'roles: reviewers supports per-slot primary + ordered backup fallback chains in EN and ZH': async ({ openSetup }) => {
+    const panel = await openSetup({ routing: { judge: [{ agent: 'codex' }] } })
+    const savedReviewers = () => panel.host.saves().at(-1)?.reviewers
+    await panel.openRole('reviewers')
+    await panel.button('Add seats').click()
+    await panel.by('combobox', 'reviewers Slot 1 CLI').selectOption('codex')
+    await eventually(savedReviewers, [{ agent: 'codex' }])
+    await panel.button('Add slot').click()
+    await panel.by('combobox', 'reviewers Slot 2 CLI').selectOption('antigravity')
+    await eventually(savedReviewers, [{ agent: 'codex' }, { agent: 'antigravity' }])
+
+    await panel.button('Add backup reviewers Slot 2').click()
+    await eventually(savedReviewers, [{ agent: 'codex' }, [{ agent: 'antigravity' }, { agent: 'claude' }]])
+    await panel.shows('fallback chain')
+
+    await panel.by('combobox', 'reviewers Slot 2 Backup 1 Model').selectOption('opus')
+    await panel.by('combobox', 'reviewers Slot 2 Backup 1 effort').selectOption('high')
+    await eventually(savedReviewers, [
+      { agent: 'codex' },
+      [{ agent: 'antigravity' }, { agent: 'claude', model: 'opus', effort: 'high' }],
+    ])
+
+    await panel.button('Move up reviewers Slot 2 Backup 1').click()
+    await eventually(savedReviewers, [
+      { agent: 'codex' },
+      [{ agent: 'claude', model: 'opus', effort: 'high' }, { agent: 'antigravity' }],
+    ])
+    await panel.button('Move up reviewers Slot 2 Backup 1').click()
+    await eventually(savedReviewers, [
+      { agent: 'codex' },
+      [{ agent: 'antigravity' }, { agent: 'claude', model: 'opus', effort: 'high' }],
+    ])
+
+    await panel.button('Done reviewers').click()
+    await panel.shows('1. Codex · Use Orca settings', '2. Antigravity · Use Orca settings → Claude · Opus · high')
+
+    await panel.button(LANG_SWITCH.en).click()
+    await panel.shows('1. Codex · 用 Orca 设置', '2. Antigravity · 用 Orca 设置 → Claude · Opus · high')
+    await panel.ui.getByRole('button', { name: '修改 reviewers', exact: true }).click()
+    await panel.shows('席位 2', '主备顺延', '主席位', '备用 1')
+
+    await panel.button(LANG_SWITCH.zh).click()
+    await panel.button('Remove reviewers Slot 2 Primary').click()
+    await eventually(savedReviewers, [{ agent: 'codex' }, { agent: 'claude', model: 'opus', effort: 'high' }])
+
+    const unavailablePanel = await openSetup({
+      routing: { reviewers: [{ agent: 'codex' }, [{ agent: 'copilot' }, { agent: 'claude' }]] },
+    })
+    await unavailablePanel.shows('copilot not detected', 'Each slot falls over to its next backup on unavailability or quota failure')
   },
 
   'roles: unavailable seats say what happens instead, and unreadable model lists say so': async ({ openSetup }) => {

@@ -19,8 +19,11 @@ Seat shape: `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` (`eff
 - `code`: `feature`, `refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, and code-writing work in `investigation`, `prototype`, `eval`, `shipping`, `autonomous-run`.
 - `judgment`: `judgment and prose`, delegated read-only repository lookups, docs, commit messages, and pure design/analysis delegation.
 - `swarm`: `swarm workers`, verification, mechanical edits, and `comment-sicko` (`no-comments`).
-- `reviewers`: replaces `arena runners` and `interrogate reviewers`. Omitted -> other installed first-class CLIs (`claude`, `codex`, `antigravity`). Configured list -> start one worker per entry (same-CLI multiple models allowed; never subset; max 4 concurrent, queue extras). Skip unavailable entries and say why; if all fail, fall back to auto selection and say why. `/arena` needs >= 2 candidates (add on lead CLI if fewer and say so).
-- `judge`: ordered list of seats for cross-vendor judging; omitted -> auto cross-vendor selection below.
+- `reviewers`: replaces `arena runners` and `interrogate reviewers`. Omitted -> other installed first-class CLIs (`claude`, `codex`, `antigravity`). Configured list -> each entry is one parallel slot: a single seat or an ordered `[primary, backup, ...]` chain.
+  - Evaluate each slot independently and start at most one worker per slot (the first candidate installed via `orca agent installed`, not hitting `agent_unconfigured`, and within quota/available; never launch a slot's backups in parallel).
+  - Fall back to that slot's next candidate on unavailability or pre-edit startup/quota failure (same-CLI multiple models across slots allowed; never subset slots; max 4 concurrent, queue extras).
+  - Skip a slot only when all its candidates fail and say why; if every slot fails, fall back to auto selection and say why. `/arena` needs >= 2 candidates (add on lead CLI if fewer and say so).
+- `judge`: ordered list of seats for single-seat cross-vendor judging; omitted -> auto cross-vendor selection below.
 
 **Precedence and dispatch:** Current user choices override configured seats. Ignore deprecated `.mdc` files, `# defaults: 3`, Fable exceptions, dynamic effort and upstream model retry rules.
 
@@ -66,7 +69,7 @@ Scope: <absolute paths to files or directory>
 2. Clean up with `orca orchestration worker-stop` if still open or `orca orchestration worker-release` if failed with a residual terminal. Start the next configured backup via a fresh `worker-start`. Never pass `--retry-of` because it carries over the failed model and effort.
 3. If every configured seat fails this way, including a single seat, start ONE fresh `worker-start` without `--retry-of`, `--model` or `--effort`. Keep `--agent <cli>` when installed and quota is available, otherwise use the current CLI. Explain each fallback.
 
-List roles do not use this default fallback. `reviewers` follows the list rule above and `judge` follows Arena Phase C (never falling back to a same-vendor default).
+List roles do not use this default fallback. `reviewers` evaluates each slot independently using that slot's ordered `[primary, backup, ...]` chain (cleaning up failed starts without `--retry-of` before trying the slot's next candidate) and skips a slot only when every candidate in that slot fails. `judge` follows Arena Phase C (never falling back to a same-vendor default).
 
 **Receipts and verification:** Check `launch.effective` from `worker-start` (and `worker-show` runtime settings when inspecting) and report in the reply whenever the actual model or effort differs from the requested override.
 In manual lead sessions, verify edits directly with `git diff` and tests; zero-read project Bots obtain the same Git and test evidence via read-only workers or worker receipts. Outside Orca, run native Markdown skills and roles directly and note that routing overrides and cross-CLI steps did not apply.

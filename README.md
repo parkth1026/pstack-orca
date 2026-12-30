@@ -36,7 +36,7 @@ orca plugin install parkth1026/pstack-orca
 Open **pstack setup**, the only sidebar panel. It opens on **Quick Start** once a CLI is installed. A first install, legacy files or an invalid config open **Setup** instead.
 
 1. **Install** detects local CLIs. Sync skills to Codex, Antigravity or Claude Code.
-2. **Role Overrides** optionally sets the five roles in `$XDG_CONFIG_HOME/pstack-orca/config.json` or, by default, `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles.
+2. **Role Overrides** optionally sets the five roles in `$XDG_CONFIG_HOME/pstack-orca/config.json` or, by default, `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles and per-slot reviewer fallbacks.
 3. **Quick Start** lists 14 task examples with their limits, 40 skills and 24 callable principles. Pick a tab, or search in everyday English or Chinese (`slow`, `修bug`, `换会话`). Fill in the blanks inside the command, select `$` for Codex or `/` for Claude Code and Antigravity, then click **Copy** or press Enter. If the clipboard fails, the command is selected so you can press Ctrl/⌘+C.
 
 Use `/pstack-autopilot` (`$pstack-autopilot` in Codex) or the [project Bot template](docs/orca-bot-contract.md) to run the same workflow. Both use these role settings and stop at a verified local branch. Code changes need an independent reviewer from another model vendor by default.

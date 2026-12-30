@@ -36,8 +36,11 @@ Legacy monolithic `config.json` files (containing both `routing` and `installed`
     "judgment": { "agent": "claude" },
     "swarm": { "agent": "claude", "model": "opus", "effort": "high" },
     "reviewers": [
-      { "agent": "claude", "model": "fable", "effort": "high" },
-      { "agent": "codex" }
+      { "agent": "codex" },
+      [
+        { "agent": "antigravity" },
+        { "agent": "claude", "model": "opus", "effort": "high" }
+      ]
     ],
     "judge": [
       { "agent": "antigravity" },
@@ -48,8 +51,9 @@ Legacy monolithic `config.json` files (containing both `routing` and `installed`
 ```
 
 - Single roles (`code`, `judgment`, `swarm`): one seat `{ "agent": "<cli>", "model"?: "<id>", "effort"?: "<level>" }` or a non-empty ordered `[primary, backup, ...]` array (a 1-element array canonicalizes to a single seat object). Setting `effort` requires `model`. On startup or turn-1 pre-edit model/quota failure, dispatch advances to the next configured backup seat before falling back to Orca defaults.
-- `reviewers`: non-empty list of seats. Omitted picks the other installed first-class CLIs (`claude`, `codex`, `antigravity`). Same-CLI multiple models are allowed; up to 4 run concurrently.
+- `reviewers`: non-empty list of parallel slots, where each slot is a single seat or a non-empty ordered `[primary, backup, ...]` array (a 1-element slot array canonicalizes to a single seat object). Omitted picks the other installed first-class CLIs (`claude`, `codex`, `antigravity`). Each slot is evaluated independently to launch at most one worker (its first installed, configured, within-quota candidate, falling back within the slot on `agent_unconfigured`, unavailability, or pre-edit quota/startup failure); same-CLI multiple models across slots are allowed and up to 4 run concurrently.
 - `judge`: ordered non-empty list of seats. Omitted runs automatic cross-vendor selection. Seats with `model` resolve vendor from `resolvedModel || model` first; seats without `model` use the two-step catalog check. Never falls back to a same-vendor default.
+- Agent IDs are validated strictly by lowercase slug syntax (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) rather than a hardcoded CLI allowlist, keeping `config.json` portable across machines and forward-compatible with custom or future Orca CLIs.
 - Legacy 3-field configs (`worker`, `reviewers`, `judge`) are auto-migrated fail-closed on read (mixed legacy/new keys or invalid types fail with `invalid_config`).
 - Manually corrupted `routing` falls back to `{}` at runtime, reports `routingError` in `status`, and is preserved untouched across `sync` and `remove` until overwritten by `save-routing`.
 - `install-state.json` -> `installed.<host>.files`: exact path to SHA-256 map used for unmanaged/modified protection and reference-counted removal.

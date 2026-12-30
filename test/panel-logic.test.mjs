@@ -3,7 +3,9 @@ import { existsSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import { exampleGroups, quickStartIndex } from '../ui/catalog.mjs'
 import { blanksLeft, cleanFill, composeCommand } from '../ui/command.mjs'
-import { addSeat, evaluatePreset, moveSeatUp, removeSeat, replaceSeat, seatProblem, seatsOf, withSeats } from '../ui/routing.mjs'
+import {
+  addReviewerSlot, addSeat, addSlotBackup, allSeatsOf, evaluatePreset, moveSeatUp, moveSlotSeatUp, removeSeat, removeSlotSeat, replaceSeat, replaceSlotSeat, reviewerSlotsOf, seatProblem, seatsOf, withReviewerSlots, withSeats,
+} from '../ui/routing.mjs'
 import { strings } from '../ui/strings.mjs'
 
 const examples = exampleGroups.flatMap((group) => group.items)
@@ -223,6 +225,52 @@ test('seat edits that no longer apply return the same routing, so nothing is sav
   assert.equal(moveSeatUp(routing, 'code', 1), routing)
   assert.equal(removeSeat(routing, 'code', 1), routing)
   assert.equal(removeSeat(routing, 'swarm', 0), routing)
+  assert.equal(addSlotBackup(routing, 0, { agent: 'codex' }), routing)
+  assert.equal(replaceSlotSeat(routing, 0, 0, { agent: 'codex' }), routing)
+  assert.equal(moveSlotSeatUp(routing, 0, 0), routing)
+  assert.equal(removeSlotSeat(routing, 0, 0), routing)
+})
+
+test('reviewer slot edits build, reorder, canonicalize, and delete per-slot fallback chains immutably', () => {
+  const start = Object.freeze({ judge: Object.freeze([{ agent: 'codex' }]) })
+  assert.deepEqual(reviewerSlotsOf(start), [])
+
+  const oneSlot = addReviewerSlot(start, { agent: 'codex' })
+  assert.deepEqual(oneSlot.reviewers, [{ agent: 'codex' }])
+
+  const twoSlots = addReviewerSlot(oneSlot, { agent: 'antigravity' })
+  assert.deepEqual(twoSlots.reviewers, [{ agent: 'codex' }, { agent: 'antigravity' }])
+
+  const withBackup = addSlotBackup(twoSlots, 1, { agent: 'claude' })
+  assert.deepEqual(withBackup.reviewers, [
+    { agent: 'codex' },
+    [{ agent: 'antigravity' }, { agent: 'claude' }],
+  ])
+  assert.deepEqual(allSeatsOf(withBackup, 'reviewers'), [
+    { agent: 'codex' },
+    { agent: 'antigravity' },
+    { agent: 'claude' },
+  ])
+
+  const editedBackup = replaceSlotSeat(withBackup, 1, 1, { agent: 'claude', model: 'opus', effort: 'high' })
+  assert.deepEqual(editedBackup.reviewers[1], [
+    { agent: 'antigravity' },
+    { agent: 'claude', model: 'opus', effort: 'high' },
+  ])
+
+  const moved = moveSlotSeatUp(editedBackup, 1, 1)
+  assert.deepEqual(moved.reviewers[1], [
+    { agent: 'claude', model: 'opus', effort: 'high' },
+    { agent: 'antigravity' },
+  ])
+  assert.equal(moveSlotSeatUp(moved, 1, 0), moved)
+
+  const promoted = removeSlotSeat(moved, 1, 0)
+  assert.deepEqual(promoted.reviewers, [{ agent: 'codex' }, { agent: 'antigravity' }])
+
+  const emptied = removeSlotSeat(removeSlotSeat(promoted, 1, 0), 0, 0)
+  assert.deepEqual(emptied, { judge: [{ agent: 'codex' }] })
+  assert.deepEqual(withReviewerSlots(start, [[], []]), { judge: [{ agent: 'codex' }] })
 })
 
 test('both languages define the same strings', () => {

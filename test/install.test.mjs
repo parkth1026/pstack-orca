@@ -710,6 +710,192 @@ test('CLI save-routing supports --routing-file, --reset, legacy flags, rejects m
   assert.match(brokenHuman.stdout, /Routing:\s+all default \(ignored invalid routing: .*reviewer.*\)/)
 })
 
+test('saveRouting and CLI persist per-slot reviewer fallback chains, canonicalize 1-seat slots, and reject malformed slots fail-closed', (t) => {
+  const home = makeTempHome(t)
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const routingFile = join(home, 'slot-routing.json')
+  const badFile = join(home, 'bad-slot-routing.json')
+  writeFileSync(
+    routingFile,
+    JSON.stringify({
+      judge: [{ agent: 'codex' }],
+      reviewers: [
+        [{ agent: 'codex' }],
+        [{ agent: 'antigravity' }, { agent: 'claude', model: 'opus', effort: 'high' }],
+      ],
+    }),
+    'utf8'
+  )
+  writeFileSync(
+    badFile,
+    JSON.stringify({
+      reviewers: [{ agent: 'codex' }, []],
+    }),
+    'utf8'
+  )
+
+  const saved = runInstallCli(home, 'save-routing', '--routing-file', routingFile)
+  assert.equal(saved.status, 0, saved.stderr)
+  assert.match(saved.stdout, /Saved routing: reviewers=codex,antigravity>claude\/opus\/high \| judge=codex \| others default/)
+
+  const onDisk = JSON.parse(readFileSync(configPath, 'utf8'))
+  assert.deepEqual(onDisk, {
+    version: 1,
+    routing: {
+      judge: [{ agent: 'codex' }],
+      reviewers: [
+        { agent: 'codex' },
+        [{ agent: 'antigravity' }, { agent: 'claude', model: 'opus', effort: 'high' }],
+      ],
+    },
+  })
+  assert.deepEqual(statusReport({ home }).routing, onDisk.routing)
+
+  const beforeBad = readFileSync(configPath, 'utf8')
+  const rejected = runInstallCli(home, 'save-routing', '--routing-file', badFile)
+  assert.equal(rejected.status, 1)
+  assert.match(rejected.stderr, /ERROR \[invalid_config\]/)
+  assert.equal(readFileSync(configPath, 'utf8'), beforeBad)
+})
+
+test('CLI save-routing and disk status reject empty-key-first unsupported fields without altering prior files', (t) => {
+  const home = makeTempHome(t)
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const validFile = join(home, 'valid-routing.json')
+  writeFileSync(
+    validFile,
+    JSON.stringify({
+      judge: [{ agent: 'codex' }],
+      reviewers: [{ agent: 'codex' }, [{ agent: 'antigravity' }, { agent: 'claude' }]],
+    }),
+    'utf8'
+  )
+  assert.equal(runInstallCli(home, 'save-routing', '--routing-file', validFile, '--json').status, 0)
+
+  const priorConfigBytes = readFileSync(configPath)
+  const priorStateBytes = readFileSync(statePath)
+
+  const invalidCases = [
+    '{"":1}',
+    '{"":1,"bad":true}',
+    '{"":1,"__proto__":{}}',
+    '{"":1,"constructor":{}}',
+    '{"code":{"":1,"agent":"claude"}}',
+    '{"code":{"":1,"bad":true,"agent":"claude"}}',
+    '{"code":{"":1,"__proto__":{},"agent":"claude"}}',
+    '{"code":{"":1,"constructor":{},"agent":"claude"}}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":1,"agent":"claude"}]]}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":1,"bad":true,"agent":"claude"}]]}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":true,"agent":"claude","__proto__":{}}]]}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":1,"constructor":{},"agent":"claude"}]]}',
+  ]
+
+  for (let i = 0; i < invalidCases.length; i += 1) {
+    const badPath = join(home, `empty-key-${i}.json`)
+    writeFileSync(badPath, invalidCases[i], 'utf8')
+    const res = runInstallCli(home, 'save-routing', '--routing-file', badPath, '--json')
+    assert.equal(res.status, 1, invalidCases[i])
+    const body = JSON.parse(res.stdout)
+    assert.equal(body.ok, false, invalidCases[i])
+    assert.equal(body.code, 'invalid_config', invalidCases[i])
+    assert.deepEqual(readFileSync(configPath), priorConfigBytes, invalidCases[i])
+    assert.deepEqual(readFileSync(statePath), priorStateBytes, invalidCases[i])
+  }
+
+  for (const rawRouting of [
+    '{"":1,"__proto__":{}}',
+    '{"code":{"":1,"constructor":{},"agent":"claude"}}',
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"":true,"agent":"claude","__proto__":{}}]]}',
+  ]) {
+    const rawDisk = `{"version":1,"routing":${rawRouting}}`
+    writeFileSync(configPath, rawDisk, 'utf8')
+    const st = runInstallCli(home, 'status', '--json')
+    assert.equal(st.status, 0, st.stderr)
+    const stJson = JSON.parse(st.stdout)
+    assert.equal(stJson.ok, true)
+    assert.deepEqual(stJson.routing, {})
+    assert.match(stJson.routingError, /Unsupported/)
+
+    const synced = syncHosts({ home, hosts: ['codex'] })
+    assert.equal(synced.ok, true)
+    assert.equal(readFileSync(configPath, 'utf8'), rawDisk)
+  }
+})
+
+test('CLI save-routing and disk status handle non-coercible objects without TypeError and preserve disk files', (t) => {
+  const home = makeTempHome(t)
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+
+  const configPath = join(home, '.config', 'pstack-orca', 'config.json')
+  const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
+  const validFile = join(home, 'valid-routing.json')
+  writeFileSync(
+    validFile,
+    JSON.stringify({
+      judge: [{ agent: 'codex' }],
+      reviewers: [{ agent: 'codex' }, [{ agent: 'antigravity' }, { agent: 'claude' }]],
+    }),
+    'utf8'
+  )
+  assert.equal(runInstallCli(home, 'save-routing', '--routing-file', validFile, '--json').status, 0)
+
+  const priorConfigBytes = readFileSync(configPath)
+  const priorStateBytes = readFileSync(statePath)
+
+  const badObjects = [
+    '{"toString":0}',
+    '{"valueOf":0,"toString":null}',
+  ]
+  const invalidCases = badObjects.flatMap((bad) => [
+    `{"code":{"agent":${bad}}}`,
+    `{"code":{"agent":"codex","model":${bad}}}`,
+    `{"code":{"agent":"codex","model":"gpt-5.4","effort":${bad}}}`,
+    `{"reviewers":[{"agent":${bad}}]}`,
+    `{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"agent":${bad}}]]}`,
+    `{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"agent":"claude","model":${bad}}]]}`,
+    `{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"agent":"claude","model":"opus","effort":${bad}}]]}`,
+    `{"worker":${bad},"reviewers":[],"judge":"auto"}`,
+    `{"worker":"current","reviewers":[${bad}],"judge":"auto"}`,
+    `{"worker":"current","reviewers":[],"judge":${bad}}`,
+  ])
+
+  for (let i = 0; i < invalidCases.length; i += 1) {
+    const badPath = join(home, `non-coercible-${i}.json`)
+    writeFileSync(badPath, invalidCases[i], 'utf8')
+    const res = runInstallCli(home, 'save-routing', '--routing-file', badPath, '--json')
+    assert.equal(res.status, 1, invalidCases[i])
+    const body = JSON.parse(res.stdout)
+    assert.equal(body.ok, false, invalidCases[i])
+    assert.equal(body.code, 'invalid_config', invalidCases[i])
+    assert.deepEqual(readFileSync(configPath), priorConfigBytes, invalidCases[i])
+    assert.deepEqual(readFileSync(statePath), priorStateBytes, invalidCases[i])
+  }
+
+  for (const rawRouting of [
+    '{"reviewers":[{"agent":"codex"},[{"agent":"antigravity"},{"agent":{"toString":0}}]]}',
+    '{"reviewers":[{"agent":{"valueOf":0,"toString":null}}]}',
+    '{"code":{"agent":"codex","model":{"toString":0}}}',
+    '{"code":{"agent":"codex","model":"gpt-5.4","effort":{"valueOf":0,"toString":null}}}',
+    '{"worker":{"toString":0},"reviewers":[],"judge":"auto"}',
+  ]) {
+    const rawDisk = `{"version":1,"routing":${rawRouting}}`
+    writeFileSync(configPath, rawDisk, 'utf8')
+    const st = runInstallCli(home, 'status', '--json')
+    assert.equal(st.status, 0, st.stderr)
+    const stJson = JSON.parse(st.stdout)
+    assert.equal(stJson.ok, true)
+    assert.deepEqual(stJson.routing, {})
+    assert.match(stJson.routingError, /Invalid/)
+
+    const syncCli = runInstallCli(home, 'sync', '--hosts', 'codex', '--json')
+    assert.equal(syncCli.status, 0, syncCli.stderr)
+    assert.equal(readFileSync(configPath, 'utf8'), rawDisk)
+  }
+})
+
 function installedFixture(t, hosts = ['codex']) {
   const home = makeTempHome(t)
   assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
