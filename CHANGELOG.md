@@ -11,7 +11,9 @@ All notable changes to `pstack-orca` are documented in this file.
 - Full Chinese translation of the upstream guide (overview and 10 chapters) in the Visual Guide. Chapters follow the page language, and a button in each chapter swaps the original and the translation. Links to a section land on the same heading in both languages. `guide/chapters-zh/` holds the translations, and the build fails when one is missing, incomplete, or older than its upstream chapter.
 
 ### Changed
-- **pstack setup** opens on Quick Start when a CLI is installed and nothing needs attention, otherwise on Setup. Category filters replace the collapsed groups. Copy and details buttons stay in a fixed column, and details show the full command in place.
+- **pstack setup** is a new HTML panel. It opens on Quick Start when a CLI is installed and nothing needs attention, otherwise on Setup. All 14 task examples fit on one screen at common sidebar sizes, each with its limit beside the title. Skills and principles are grouped.
+- The panel, Visual Guide and store images share a cool graphite and ice-blue theme with system sans-serif type. Light and dark text reaches at least 4.5:1 contrast, including on hovered buttons.
+- The command stays visible at the bottom. Fill in its blanks in place, switch between `/` and `$`, and copy with one button or Enter. When the clipboard fails, the full command is selected for Ctrl/⌘+C.
 - Examples follow their playbooks more closely. Merging a stack requires an independent verifier's pass, the no-merge queue verifies each change independently, and worktree cleanup only previews. The overnight template now names `figure-it-out`.
 - Activation migrates valid legacy routing and picks up new files in the same version without repeatedly retrying conflicts.
 - Sync keeps shared file ownership consistent across host upgrades, repairs interrupted updates and removes retired files after their last owner drops them. User edits are preserved.

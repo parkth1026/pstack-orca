@@ -11,12 +11,15 @@ node scripts/verify.mjs --json
 node scripts/verify-store-readiness.mjs --strict-orca --json
 ```
 
-Run the strict store check on a clean commit. It checks the tracked files, store images, docs, Node tests and all five Orca commands. Without `--strict-orca`, an absent CLI is reported as skipped. See the [release checklist](docs/release-checklist.md).
+Run the strict store check on a clean commit. It checks the tracked files, store images, docs, Node tests and all five Orca commands. Without `--strict-orca`, an absent CLI is reported as skipped. `verify.mjs` also runs the panel in Playwright's Chromium headless shell and reports `panel-browser` as skipped when `playwright-core` is missing. See the [release checklist](docs/release-checklist.md).
 
 Run individual checks directly to diagnose failures.
 
 ```sh
 node --test test/*.test.mjs
+node scripts/build-panel.mjs --check
+node .agents/skills/verify-pstack-orca/scripts/panel-browser.mjs
+node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
 orca plugin validate . --json
 orca plugin inspect . --json
 orca plugin check . --json
@@ -37,9 +40,19 @@ bun test watch-pr
 
 The guide check and store renderer use Playwright's Chromium headless shell. Set `PLAYWRIGHT_CORE` to the absolute path of a `playwright-core` package directory, or use a local or global installation. The launcher also looks inside a global `@playwright/cli` installation. Run `npx playwright install chromium` with the matching Playwright version. Keep `PLAYWRIGHT_BROWSERS_PATH` the same for installation and verification.
 
-Run `node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs` to check the guide. Both scripts stop if the shell is missing. Neither falls back to a system browser.
+Launch browsers only through `scripts/browser.mjs`. It never starts the installed Chrome or Edge, because Chromium 153 and later test an empty Windows password on each new profile and can [lock the account](https://issues.chromium.org/issues/541310282).
 
-On Windows, full Chromium 153 and later can trigger a failed sign-in on each new profile. Use [the shared launcher](scripts/browser-launch.mjs) for all browser scripts. If you need a specific browser, set `GUIDE_BROWSER_CHANNEL` to `chrome`, `msedge`, or `chromium` for that command only. The launcher adds both Autofill protections to Playwright's disabled features and stops if it cannot read the defaults.
+## Change the setup panel
+
+Edit `ui/template.html` or the `ui/*.mjs` modules, then rebuild `ui/panel.html` and check both pages.
+
+```sh
+node scripts/build-panel.mjs
+node .agents/skills/verify-pstack-orca/scripts/panel-browser.mjs
+node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
+```
+
+Set `PANEL_CHECK` to part of a check name to run only the matching checks, and pass `--out <dir>` to keep screenshots. The checks load the page under Orca's content security policies with a fake worker. `orca plugin check` and `orca plugin test` do not render an HTML panel. Check a live Orca window by hand before a release.
 
 ## Regenerate the store images
 
@@ -51,7 +64,7 @@ node scripts/render-store-assets.mjs ../store-assets-preview.html
 
 The script renders [the cover](scripts/store-art.html) offline at 2× and averages each 2×2 block into one pixel. Chrome can round text edges differently between runs. The script tries up to 20 fresh browser processes and writes `images/cover.png` only when the RGB pixels match the approved hash. It reads and validates the 512×512 avatar and four screenshots without rewriting them. Omit the HTML path to skip the preview.
 
-To replace the screenshots too, add `--screenshots`. This requires Orca Desktop with `plugin shot --scenario` support. Maximize Orca, then minimize it before running the command in a separate terminal. Check the [panel crops](scripts/store-panels.html) for the [fresh and normal scenarios](ui/panel.check.ts) and both [guide](guide/index.html) themes before committing.
+Use `--screenshots` to regenerate the cover and screenshots together. Use `--screenshots-only` to verify the existing cover against its approved RGB hash and replace just the four screenshots. The renderer captures `ui/panel.html` through the [test fixture](test/panel-fixture.mjs). Check the [panel crops](scripts/store-panels.html) and both [guide](guide/index.html) themes before committing.
 
 For a newly approved design, update `approvedCoverRGB` in the renderer with the SHA-256 of the approved cover's raw RGB bytes in row order. Update the PNG file hashes and copy in [the listing test](test/store-readiness.test.mjs) after approval.
 

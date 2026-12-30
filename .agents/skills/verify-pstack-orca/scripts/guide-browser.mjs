@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { loadPlaywright } from '../../../../scripts/browser-launch.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+const { launchHeadlessShell, runChecks } = await import(pathToFileURL(join(ROOT, 'scripts', 'browser.mjs')))
 const { startGuideServer } = await import(pathToFileURL(join(ROOT, 'scripts', 'guide-server.mjs')))
 const { BUILTIN_PROMPTS } = await import(pathToFileURL(join(ROOT, 'scripts', 'prompts.mjs')))
 const FILE_URL = pathToFileURL(join(ROOT, 'guide', 'index.html')).href
@@ -16,8 +16,7 @@ const outIndex = process.argv.indexOf('--out')
 const outDir = outIndex === -1 ? null : resolve(process.argv[outIndex + 1])
 if (outDir) mkdirSync(outDir, { recursive: true })
 
-const { launchBrowser } = loadPlaywright()
-const browser = await launchBrowser()
+const browser = await launchHeadlessShell()
 
 const fakeClipboard = (works) => {
   window.copied = []
@@ -53,8 +52,39 @@ const sectionTop = (page, id) => page.evaluate((s) => document.getElementById(s)
 const settled = (page) => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)) }))
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 const background = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-const LIGHT = 'rgb(250, 249, 245)'
-const DARK = 'rgb(38, 38, 36)'
+const LIGHT = 'rgb(248, 249, 251)'
+const DARK = 'rgb(16, 16, 20)'
+
+function lowContrast() {
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const parse = (color) => {
+    canvas.clearRect(0, 0, 1, 1)
+    canvas.fillStyle = color
+    canvas.fillRect(0, 0, 1, 1)
+    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data
+    return [r, g, b, a / 255]
+  }
+  const over = ([r, g, b, a], under) => [r, g, b].map((channel, i) => channel * a + under[i] * (1 - a))
+  const luminance = (color) => color.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
+  const backdrop = (el) => {
+    if (!el) return [255, 255, 255]
+    const color = parse(getComputedStyle(el).backgroundColor)
+    return color[3] === 1 ? color.slice(0, 3) : over(color, backdrop(el.parentElement))
+  }
+  const behind = (el) => {
+    const svgBox = el.closest('g')?.querySelector('rect')
+    return svgBox ? over(parse(getComputedStyle(svgBox).fill), backdrop(el)) : backdrop(el)
+  }
+  return [...new Set([...document.querySelectorAll('body *')].flatMap((el) => {
+    const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('')
+    if (!text || !el.checkVisibility({ checkVisibilityCSS: true }) || el.closest('script, style, noscript, option')) return []
+    const style = getComputedStyle(el)
+    const under = behind(el)
+    const [a, b] = [luminance(over(parse(el.closest('svg') ? style.fill : style.color), under)), luminance(under)]
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    return ratio < 4.5 ? [`${ratio.toFixed(2)} ${el.className?.baseVal ?? el.className} ${text.slice(0, 30)}`] : []
+  }))]
+}
 
 async function assertInView(page, id) {
   const top = await sectionTop(page, id)
@@ -437,33 +467,20 @@ const checks = {
     }
   },
 
-  'contrast: every visible text reaches 4.5:1 in both themes': async (t) => {
+  'contrast: every visible text reaches 4.5:1 in both themes, also while Copy is hovered': async (t) => {
     const server = await serve(t)
     for (const colorScheme of ['light', 'dark']) {
       const page = await open(`${server.url}#autonomy?lang=zh`, { colorScheme })
       await page.click('#chapterTabs-02-poteto-mode')
       await page.locator('[data-gate]').first().check()
-      const low = await page.evaluate(() => {
-        for (const el of document.querySelectorAll('details')) el.open = true
-        const parse = (color) => color.match(/[\d.]+/g).map(Number)
-        const luminance = ([r, g, b]) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
-        const isOpaque = (color) => { const [, , , a = 1] = parse(color); return a === 1 }
-        const behind = (el) => {
-          const svgBox = el.closest('g')?.querySelector('rect')
-          if (svgBox) return getComputedStyle(svgBox).fill
-          for (let node = el; node; node = node.parentElement) if (isOpaque(getComputedStyle(node).backgroundColor)) return getComputedStyle(node).backgroundColor
-          return 'rgb(255, 255, 255)'
-        }
-        return [...document.querySelectorAll('body *')].flatMap((el) => {
-          const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('')
-          if (!text || !el.checkVisibility({ checkVisibilityCSS: true }) || el.closest('script, style, noscript, option')) return []
-          const style = getComputedStyle(el)
-          const [a, b] = [luminance(parse(el.closest('svg') ? style.fill : style.color)), luminance(parse(behind(el)))]
-          const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-          return ratio < 4.5 ? [`${ratio.toFixed(2)} ${el.className?.baseVal ?? el.className} ${text.slice(0, 30)}`] : []
-        })
-      })
-      assert.deepEqual([...new Set(low)], [], colorScheme)
+      await page.evaluate(() => { for (const el of document.querySelectorAll('details')) el.open = true })
+      assert.deepEqual(await page.evaluate(lowContrast), [], colorScheme)
+      const copy = page.locator('#ladderGrid [data-act=copy]').first()
+      const fill = () => copy.evaluate((el) => getComputedStyle(el).backgroundColor)
+      const resting = await fill()
+      await copy.hover()
+      assert.notEqual(await fill(), resting, `${colorScheme}: hovering Copy changes nothing`)
+      assert.deepEqual(await page.evaluate(lowContrast), [], `${colorScheme} hovered`)
       await page.context().close()
     }
   },
@@ -537,27 +554,7 @@ const checks = {
   },
 }
 
-const started = Date.now()
-const only = process.env.GUIDE_CHECK
-let failed = 0
-const queue = Object.entries(checks).filter(([name]) => !only || name.includes(only))
-const total = queue.length
-await Promise.all(Array.from({ length: 4 }, async () => {
-  while (queue.length > 0) {
-    const [name, check] = queue.shift()
-    const cleanups = []
-    try {
-      await check({ after: (fn) => cleanups.push(fn) })
-      console.log(`PASS ${name}`)
-    } catch (err) {
-      failed += 1
-      console.log(`FAIL ${name}\n${err.stack}`)
-    } finally {
-      for (const cleanup of cleanups) cleanup()
-    }
-  }
-}))
-console.log(`${total - failed}/${total} passed in Chromium ${browser.version()}, ${((Date.now() - started) / 1000).toFixed(1)}s`)
+const failed = await runChecks(browser, checks, process.env.GUIDE_CHECK)
 await browser.close()
 assert.deepEqual(unexpectedRequests, [])
 process.exit(failed ? 1 : 0)

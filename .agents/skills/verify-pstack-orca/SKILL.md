@@ -5,11 +5,11 @@ description: Verify pstack-orca v1 CLI and Orca plugin behavior in this repo. Us
 
 # Verify pstack-orca
 
-Verify the CLI in `scripts/install.mjs` and the only sidebar panel, **pstack setup**. The worker in `main.mjs` exposes seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`), the commands `parkth1026-pstack.status` and `parkth1026-pstack.guide`, and the `parkth1026-pstack` status bar item. The manifest requests no additional capabilities. Test the default view, Quick Start search, category filters, in-place details, command copying and guide navigation in `ui/panel.tsx`. Check both catalogs against `tree/skills/*/SKILL.md` with `node --test test/build-sync.test.mjs`. Only live desktop testing can verify actual sidebar clicks.
+Verify the CLI in `scripts/install.mjs` and the only sidebar panel, **pstack setup**. The worker in `main.mjs` exposes seven handlers (`status`, `agent-models`, `sync`, `remove`, `save-routing`, `cleanup-legacy`, and `open-guide`), the commands `parkth1026-pstack.status` and `parkth1026-pstack.guide`, and the `parkth1026-pstack` status bar item. The manifest requests no additional capabilities. Test the panel in `ui/panel.html` with `panel-browser.mjs`, which covers Quick Start, copying, Setup and layout in the Chromium headless shell with a fake worker. Check both catalogs against `tree/skills/*/SKILL.md` with `node --test test/build-sync.test.mjs`. A live Orca window is still a manual check.
 
 ## Launch
 
-No build step and no dependency install. Requirements: Node.js >= 22 (`node --version`), the repository root as the working directory, and `orca` on `PATH` for plugin/catalog checks.
+No dependency install. After editing the panel sources in `ui/`, run `node scripts/build-panel.mjs`. Requirements: Node.js >= 22 (`node --version`), the repository root as the working directory, and `orca` on `PATH` for plugin/catalog checks.
 
 The CLI needs no resident server. The browser checks compare the standalone static file with the identical page on read-only loopback, including all 11 bilingual chapters and 25 copy templates. Launch means creating an isolated scratch home, syncing the current checkout into it, and running each short-lived CLI command with `--home "$HOME_DIR"`.
 
@@ -42,10 +42,16 @@ node --test test/*.test.mjs
 
 The scratch home is healthy when `status --json` exits `0` with `ok: true`, `legacy.detected: false`, and each synced host reports `installed: true` with expected file counts (`claude`: 182, `codex`: 241, `antigravity`: 182). On a fresh uninstalled scratch home, `status --json` exits `0` with all three hosts reporting `installed: false` and `fileCount: 0`.
 
+Run the browser checks when `playwright-core` and its Chromium headless shell are available:
+
+```bash
+node .agents/skills/verify-pstack-orca/scripts/panel-browser.mjs
+node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
+```
+
 When `orca` is available, also run the repo plugin checks from `CONTRIBUTING.md`:
 
 ```bash
-node .agents/skills/verify-pstack-orca/scripts/guide-browser.mjs
 orca plugin validate . --json
 orca plugin inspect . --json
 orca plugin check . --json

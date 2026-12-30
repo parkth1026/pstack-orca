@@ -12,7 +12,7 @@
 ## How to get to it (user POV)
 
 - Run `node scripts/install.mjs save-routing --routing-file <path> [--home <dir>] [--json]` or `--reset` in a terminal (legacy `--worker <current|agent-id> --reviewers <csv> --judge <auto|agent-id>` also works, but cannot be mixed with `--routing-file` or `--reset`).
-- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, **Routing** tab) where changes save immediately, or invoke `/setup-pstack` (`$setup-pstack` in Codex).
+- In Orca, open the **pstack setup** sidebar panel (`pstack-setup`, **Setup** view, **Role Overrides** section) where changes save immediately, or invoke `/setup-pstack` (`$setup-pstack` in Codex).
 
 ## Driving it with CLI
 

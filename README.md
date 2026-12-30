@@ -37,11 +37,11 @@ Open **pstack setup**, the only sidebar panel. It opens on **Quick Start** once 
 
 1. **Install** detects local CLIs. Sync skills to Codex, Antigravity or Claude Code.
 2. **Role Overrides** optionally sets the five roles in `$XDG_CONFIG_HOME/pstack-orca/config.json` or, by default, `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles.
-3. **Quick Start** lists 14 task examples, 40 skills and 24 callable principles in one flat list. Filter by category, or search in everyday English or Chinese (`slow`, `修bug`, `换会话`). Select `$` for Codex or `/` for Claude Code and Antigravity, then copy the command. Enter copies the result when only one matches.
+3. **Quick Start** lists 14 task examples with their limits, 40 skills and 24 callable principles. Pick a tab, or search in everyday English or Chinese (`slow`, `修bug`, `换会话`). Fill in the blanks inside the command, select `$` for Codex or `/` for Claude Code and Antigravity, then click **Copy** or press Enter. If the clipboard fails, the command is selected so you can press Ctrl/⌘+C.
 
 Use `/pstack-autopilot` (`$pstack-autopilot` in Codex) or the [project Bot template](docs/orca-bot-contract.md) to run the same workflow. Both use these role settings and stop at a verified local branch. Code changes need an independent reviewer from another model vendor by default.
 
-Select **Guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 25 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
+Select **Full guide** to read the overview and ten chapters in Orca. Switch between Chinese and English within a chapter, explore four stages of autonomy, six workflows and three flowcharts, search the catalog or fill in and copy any of 25 templates. To share the same guide, send [guide/index.html](guide/index.html). It works offline by double-clicking the file.
 
 Or run the direct installer CLI from a checkout:
 
@@ -51,7 +51,7 @@ node scripts/install.mjs status
 node scripts/install.mjs remove --hosts codex
 ```
 
-If a legacy `~/.parkth1026-pstack-orca` or `~/.pstack-orca` directory exists, `sync` stops with `legacy_detected`. Review the listed paths and run `node scripts/install.mjs cleanup-legacy --confirm` (or click **Clean up legacy files** in the panel).
+If a legacy `~/.parkth1026-pstack-orca` or `~/.pstack-orca` directory exists, `sync` stops with `legacy_detected`. Review the listed paths and run `node scripts/install.mjs cleanup-legacy --confirm` (or click **Clean up old files** in the panel).
 
 ## First-class hosts
 
@@ -80,7 +80,7 @@ Update in place. The three `watch-pr` tests use `.spec.ts` in the repository and
 
 ## Uninstall
 
-1. In **pstack setup**, expand **1. Install** with **Manage**. Click **Remove** for each installed host.
+1. In **pstack setup**, open **Setup**. Under **Install**, click **Remove** for each installed host.
 2. Review shared skills, user-modified files, optional Bun dependencies and `config.json`. Codex and Antigravity share skills until the last owner is removed. Keep any settings or edits you need.
 3. Run `orca plugin uninstall parkth1026.parkth1026-pstack-orca`. This removes the Orca plugin. External files can remain.
 

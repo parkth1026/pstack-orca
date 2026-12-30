@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 const require = createRequire(import.meta.url)
 const disableFeatures = '--disable-features='
 
-function findCore() {
+export function findCore() {
   if (process.env.PLAYWRIGHT_CORE) return resolve(process.env.PLAYWRIGHT_CORE)
   try {
     return dirname(require.resolve('playwright-core/package.json'))
@@ -17,10 +17,14 @@ function findCore() {
   }
 }
 
-export async function launchOptions(chromium, channel, args = []) {
+export function validateArgs(args) {
   if (args.some(arg => arg.startsWith('--disable-features') || arg.startsWith('--enable-features'))) {
     throw new Error('Only the browser launcher may set Chromium features')
   }
+}
+
+export async function launchOptions(chromium, channel, args = []) {
+  validateArgs(args)
   const options = { headless: true }
   if (args.length) options.args = args
   if (!channel) return options
@@ -56,14 +60,5 @@ export function loadPlaywright() {
     process.exit(2)
   }
   const { chromium } = require(core)
-  async function launchBrowser(args) {
-    const options = await launchOptions(chromium, process.env.GUIDE_BROWSER_CHANNEL, args)
-    try {
-      return await chromium.launch(options)
-    } catch (cause) {
-      if (options.channel) throw cause
-      throw new Error('Cannot start the headless shell. Run npx playwright install chromium for this Playwright version and check PLAYWRIGHT_BROWSERS_PATH.', { cause })
-    }
-  }
-  return { core, launchBrowser }
+  return chromium
 }

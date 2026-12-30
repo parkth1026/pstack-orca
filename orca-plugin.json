@@ -16,13 +16,13 @@
   "screenshots": [
     {
       "path": "images/setup-light.png",
-      "alt": "The light pstack setup panel lists Codex and Antigravity with a shared skills folder and Claude Code with its own folder.",
-      "caption": "Choose which CLIs get pstack",
+      "alt": "The light Quick Start panel lists tasks with their limits. Fix a bug is selected, with a blank for the symptom and a Copy button.",
+      "caption": "Pick a task, fill in the blanks and copy the command",
       "theme": "light"
     },
     {
       "path": "images/setup-dark.png",
-      "alt": "The dark Role Overrides panel shows Claude as the primary coding agent, Codex as its backup and two reviewers.",
+      "alt": "The dark Role Overrides section shows Claude as the primary coding agent, Codex as its backup and two reviewers.",
       "caption": "Set a backup for coding and choose reviewers",
       "theme": "dark"
     },
@@ -50,7 +50,7 @@
       { "id": "parkth1026-pstack.guide", "title": "pstack: Open visual guide" }
     ],
     "panels": [
-      { "id": "pstack-setup", "title": "pstack setup", "icon": "blocks", "entry": "ui/panel.tsx", "ui": "components" }
+      { "id": "pstack-setup", "title": "pstack setup", "icon": "blocks", "entry": "ui/panel.html", "ui": "html" }
     ],
     "statusBarItems": [
       { "id": "parkth1026-pstack", "text": "pstack", "tooltip": "pstack: Show installed status", "command": "parkth1026-pstack.status" }

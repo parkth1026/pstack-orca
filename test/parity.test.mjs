@@ -35,8 +35,6 @@ const VERSION_FILES = [
   ['docs/reference.md', /"pluginVersion":\s*"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)"/g],
   ['docs/reference.zh-CN.md', /"pluginVersion":\s*"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)"/g],
   ['.agents/skills/verify-pstack-orca/features/plugin-ui.md', /version:\s*"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)"/g],
-  ['ui/panel.check.ts', /version:\s*'(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)'/g],
-  ['ui/panel.test.tsx', /(?:version:\s*'|text:\s*'v)(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)'/g],
 ]
 
 test('main.mjs registered panel handlers and exact count match all docs', () => {

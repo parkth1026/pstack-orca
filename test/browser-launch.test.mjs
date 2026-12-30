@@ -18,7 +18,7 @@ test('only the shared launcher may start Chromium or select a browser executable
   for (const file of files) {
     if (!/\.(?:[cm]?[jt]sx?|json)$/i.test(file)) continue
     let source = readFileSync(join(cwd, file), 'utf8')
-    if (file === 'scripts/browser-launch.mjs') source = source.replace(/chromium\.launch\(options\)/, '')
+    if (file === 'scripts/browser.mjs') source = source.replace(/chromium\.launch\(\{ headless: true, args \}\)/, '')
     for (const rule of unsafe) {
       for (const match of source.matchAll(rule)) {
         violations.push(file + ':' + source.slice(0, match.index).split('\n').length)
