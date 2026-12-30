@@ -116,6 +116,8 @@ const zh = {
   skippedBody: '这些文件不是 pstack 装的，或者你改过。',
   legacyTitle: '发现旧版 pstack',
   legacyBody: '先清理旧版文件，才能安装或更新。会删除：',
+  legacyAdvisoryTitle: '发现未标记的旧版网关文件（需手动确认）',
+  legacyAdvisoryBody: '以下文件与旧版 pstack-orca 网关模板一致，不会阻塞安装也不会被自动删除，请自行检查并按需手动删除：',
   cleanup: '清理旧版文件',
   cleaned: (n) => `已清理 ${n} 处旧版文件。`,
   roles: {
@@ -245,6 +247,8 @@ const en = {
   skippedBody: 'pstack did not install these files, or you edited them.',
   legacyTitle: 'Old pstack version found',
   legacyBody: 'Clean up the old files before you install or update. This deletes:',
+  legacyAdvisoryTitle: 'Unmarked legacy gateway files found (manual cleanup)',
+  legacyAdvisoryBody: 'These files match a legacy pstack-orca gateway template. They do not block sync and are never auto-deleted. Review and remove them manually if unused:',
   cleanup: 'Clean up old files',
   cleaned: (n) => `Cleaned up ${n} old ${n === 1 ? 'path' : 'paths'}.`,
   roles: {

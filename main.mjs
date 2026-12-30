@@ -189,8 +189,9 @@ export default async function activate(orca) {
     if (!report.ok) return `pstack error [${report.code}]: ${report.message}`
     const installed = report.firstClassHosts.filter((h) => h.installed).map((h) => h.id)
     const legacyNote = report.legacy.detected ? ` Legacy paths: ${report.legacy.paths.length}.` : ''
+    const advisoryNote = report.legacy.advisoryPaths?.length ? ` Legacy advisories (manual cleanup): ${report.legacy.advisoryPaths.length}.` : ''
     const routingNote = report.routingError ? ` Routing error (using default): ${report.routingError}.` : ''
-    return `pstack v${PLUGIN_VERSION} | installed: ${installed.join(', ') || 'none'} | routing: ${formatRouting(report.routing)}.${routingNote}${legacyNote}`
+    return `pstack v${PLUGIN_VERSION} | installed: ${installed.join(', ') || 'none'} | routing: ${formatRouting(report.routing)}.${routingNote}${legacyNote}${advisoryNote}`
   })
 
   orca.panels.handle('status', async () => {

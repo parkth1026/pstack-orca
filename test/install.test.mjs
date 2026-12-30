@@ -247,135 +247,219 @@ test('legacy directories and markers block sync until confirmed cleanup', (t) =>
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
 })
 
-test('detectLegacy and cleanupLegacy remove orphaned legacy pstack-orca/SKILL.md gateways without touching unrelated skills', (t) => {
-  const home = makeTempHome(t)
-  const makeGateway = (command) => [
+function makeTemplate1Gateway(releaseRoot) {
+  return [
     '---',
     'name: pstack-orca',
-    'description: "In Orca, use the community pstack port when explicitly asked for pstack-orca."',
+    'description: "In Orca, use the community pstack port when explicitly asked for pstack-orca. Accept an agent ID, a skill name and a goal."',
     'disable-model-invocation: true',
     '---',
     '',
-    command,
+    'Use this entry only in Orca. Determine your actual Orca agent ID. Stop if unknown or different from the requested ID.',
+    'Use poteto-help when no skill was named, setup-pstack for setup, or poteto-mode for a coding goal.',
+    'Use only lowercase agent and skill IDs with letters, digits and hyphens. Never put a goal into the command.',
+    `Run node "${releaseRoot}/runtime/check.mjs" <actual-host> <skill-name> from the task directory.`,
+    'Stop on failure, a different host, a different gateway path or a different release.',
+    "Read the returned adapter and then the returned path in full. Follow them for the user's goal.",
+    'Check each nested skill and role separately. Never substitute a same-name skill or role from another installation.',
     '',
   ].join('\n')
-  const gatewayBody = makeGateway(
-    'Run node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" <actual-host> <skill-name> from the task directory.'
-  )
-  const apostropheGatewayBody = makeGateway(
-    'Run node "X:/O\'Connor/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" <actual-host> <skill-name> from the task directory.'
-  )
-  const singleQuotedPosixGatewayBody = makeGateway(
-    "Run node '/tmp/O'\\''Connor/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs' <actual-host> <skill-name> from the task directory."
-  )
+}
 
-  const orphanDir = join(home, '.agents', 'skills', 'pstack-orca')
-  const orphanFile = join(orphanDir, 'SKILL.md')
-  mkdirSync(orphanDir, { recursive: true })
-  writeFileSync(orphanFile, apostropheGatewayBody, 'utf8')
-
-  const portableDir = join(home, '.kiro', 'skills', 'pstack-orca')
-  const portableFile = join(portableDir, 'SKILL.md')
-  const portableSibling = join(portableDir, 'notes.md')
-  mkdirSync(portableDir, { recursive: true })
-  writeFileSync(portableFile, apostropheGatewayBody, 'utf8')
-  writeFileSync(portableSibling, '# keep my notes\n', 'utf8')
-
-  const standardDir = join(home, '.continue', 'skills', 'pstack-orca')
-  const standardFile = join(standardDir, 'SKILL.md')
-  mkdirSync(standardDir, { recursive: true })
-  writeFileSync(standardFile, gatewayBody, 'utf8')
-
-  const posixDir = join(home, '.augment', 'skills', 'pstack-orca')
-  const posixFile = join(posixDir, 'SKILL.md')
-  mkdirSync(posixDir, { recursive: true })
-  writeFileSync(posixFile, singleQuotedPosixGatewayBody, 'utf8')
-
-  const customSameNameDir = join(home, '.claude', 'skills', 'pstack-orca')
-  const customSameNameFile = join(customSameNameDir, 'SKILL.md')
-  const customSameNameText = '---\nname: pstack-orca\ndescription: custom user notes\n---\n\nRun node "./runtime/check.mjs" codex why\n'
-  mkdirSync(customSameNameDir, { recursive: true })
-  writeFileSync(customSameNameFile, customSameNameText, 'utf8')
-
-  const customMapSuffixDir = join(home, '.trae-cn', 'skills', 'pstack-orca')
-  const customMapSuffixFile = join(customMapSuffixDir, 'SKILL.md')
-  const customMapSuffixText = [
+function makeTemplate2Gateway(baseRoot) {
+  return [
     '---',
     'name: pstack-orca',
-    'description: custom source map reference',
+    'description: "Use the community pstack port when explicitly asked for pstack-orca."',
+    'disable-model-invocation: true',
     '---',
     '',
-    'Run node "./runtime/check.mjs.map" codex why',
-    'Inspect node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs.map" codex why',
+    'Replace <skill-name> with the requested lowercase skill name using only letters, digits and hyphens. Use poteto-help for help, setup-pstack for setup or poteto-mode for a coding goal. Never include the goal in the command.',
+    `From the task directory run \`node "${baseRoot}/entry.mjs" <skill-name>\` alone. Stop on failure, mismatched entry or host, or authority other than execution.`,
+    'Read the returned adapter first, then the private instructions at the returned path in full. Do not reload an already imported source. Resolve links from that file.',
+    'Check each nested skill and role separately with the same command and its own name (role:<name> for roles). Stop on a release change. Keep role checks separate from model selection. Never substitute another installation.',
     '',
   ].join('\n')
-  mkdirSync(customMapSuffixDir, { recursive: true })
-  writeFileSync(customMapSuffixFile, customMapSuffixText, 'utf8')
+}
 
-  const unrelatedDir = join(home, '.agents', 'skills', 'my-audit')
-  const unrelatedFile = join(unrelatedDir, 'SKILL.md')
-  const unrelatedText = '---\nname: my-audit\n---\n\nRun node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" codex why\n'
-  mkdirSync(unrelatedDir, { recursive: true })
-  writeFileSync(unrelatedFile, unrelatedText, 'utf8')
+test('unmarked Template 1 orphaned legacy gateways are report-only advisories and never block sync or get deleted', (t) => {
+  const home = makeTempHome(t)
+  const standardBody = makeTemplate1Gateway('/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0')
+  const apostropheBody = makeTemplate1Gateway("X:/O'Connor/.parkth1026-pstack-orca/releases/0.6.0")
+  const crlfBody = standardBody.replace(/\n/g, '\r\n')
+
+  const standardFile = join(home, '.agents', 'skills', 'pstack-orca', 'SKILL.md')
+  const apostropheFile = join(home, '.kiro', 'skills', 'pstack-orca', 'SKILL.md')
+  const crlfFile = join(home, '.continue', 'skills', 'pstack-orca', 'SKILL.md')
+  for (const [file, content] of [
+    [standardFile, standardBody],
+    [apostropheFile, apostropheBody],
+    [crlfFile, crlfBody],
+  ]) {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, content, 'utf8')
+  }
+
+  const expected = [standardFile, apostropheFile, crlfFile].map((p) => p.replaceAll('\\', '/')).sort()
+  const st = statusReport({ home })
+  assert.equal(st.ok, true)
+  assert.equal(st.legacy.detected, false)
+  assert.deepEqual(st.legacy.paths, [])
+  assert.deepEqual(st.legacy.advisoryPaths.sort(), expected)
+
+  const cliStatus = runInstallCli(home, 'status')
+  assert.equal(cliStatus.status, 0, cliStatus.stderr)
+  assert.match(cliStatus.stdout, /Legacy:\s+none/)
+  assert.match(cliStatus.stdout, /Advisory:.*manual review and removal \(never auto-deleted\)/)
+  for (const p of expected) assert.ok(cliStatus.stdout.includes(p))
+
+  const synced = syncHosts({ home, hosts: ['codex'] })
+  assert.equal(synced.ok, true)
+
+  const cleaned = cleanupLegacy({ home, confirm: true })
+  assert.equal(cleaned.ok, true)
+  assert.deepEqual(cleaned.removedPaths, [])
+  assert.equal(readFileSync(standardFile, 'utf8'), standardBody)
+  assert.equal(readFileSync(apostropheFile, 'utf8'), apostropheBody)
+  assert.equal(readFileSync(crlfFile, 'utf8'), crlfBody)
+})
+
+test('unmarked Template 2 (entry.mjs) orphaned legacy gateways are report-only advisories and never get deleted', (t) => {
+  const home = makeTempHome(t)
+  const standardBody = makeTemplate2Gateway('/Users/example-user/.parkth1026-pstack-orca')
+  const apostropheBody = makeTemplate2Gateway("X:/O'Connor/.pstack-orca")
+
+  const standardFile = join(home, '.agents', 'skills', 'pstack-orca', 'SKILL.md')
+  const apostropheFile = join(home, '.augment', 'skills', 'pstack-orca', 'SKILL.md')
+  for (const [file, content] of [
+    [standardFile, standardBody],
+    [apostropheFile, apostropheBody],
+  ]) {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, content, 'utf8')
+  }
+
+  const expected = [standardFile, apostropheFile].map((p) => p.replaceAll('\\', '/')).sort()
+  const st = statusReport({ home })
+  assert.equal(st.ok, true)
+  assert.equal(st.legacy.detected, false)
+  assert.deepEqual(st.legacy.paths, [])
+  assert.deepEqual(st.legacy.advisoryPaths.sort(), expected)
+
+  assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
+  const cleaned = cleanupLegacy({ home, confirm: true })
+  assert.equal(cleaned.ok, true)
+  assert.deepEqual(cleaned.removedPaths, [])
+  assert.equal(readFileSync(standardFile, 'utf8'), standardBody)
+  assert.equal(readFileSync(apostropheFile, 'utf8'), apostropheBody)
+})
+
+test('custom pstack-orca skills quoting legacy commands or relative/map paths trigger neither legacy paths nor advisories', (t) => {
+  const home = makeTempHome(t)
+  const template1 = makeTemplate1Gateway('/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0')
+  const cases = [
+    [
+      join(home, '.agents', 'skills', 'pstack-orca', 'SKILL.md'),
+      [
+        '---',
+        'name: pstack-orca',
+        'description: Warning note for teammates',
+        '---',
+        '',
+        'Do not run old gateway commands:',
+        '```sh',
+        'node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs" <actual-host> <skill-name>',
+        'node "/Users/example-user/.parkth1026-pstack-orca/entry.mjs" <skill-name>',
+        '```',
+        '',
+      ].join('\n'),
+    ],
+    [
+      join(home, '.claude', 'skills', 'pstack-orca', 'SKILL.md'),
+      '---\nname: pstack-orca\ndescription: custom relative runner\n---\n\nRun node "./runtime/check.mjs" codex why\n',
+    ],
+    [
+      join(home, '.trae-cn', 'skills', 'pstack-orca', 'SKILL.md'),
+      '---\nname: pstack-orca\ndescription: custom source map reference\n---\n\nRun node "./runtime/check.mjs.map" codex why\n',
+    ],
+    [
+      join(home, '.kiro', 'skills', 'pstack-orca', 'SKILL.md'),
+      makeTemplate1Gateway('.'),
+    ],
+    [
+      join(home, '.continue', 'skills', 'pstack-orca', 'SKILL.md'),
+      template1.replace('/runtime/check.mjs"', '/runtime/check.mjs.map"'),
+    ],
+    [
+      join(home, '.openclaude', 'skills', 'pstack-orca', 'SKILL.md'),
+      `${template1}\nExtra custom note.\n`,
+    ],
+    [
+      join(home, '.agents', 'skills', 'my-audit', 'SKILL.md'),
+      template1,
+    ],
+  ]
+
+  for (const [file, content] of cases) {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, content, 'utf8')
+  }
 
   const extDir = join(home, 'external-gateway')
   const linkedDir = join(home, '.codex', 'skills', 'pstack-orca')
   mkdirSync(extDir, { recursive: true })
   mkdirSync(join(home, '.codex', 'skills'), { recursive: true })
-  writeFileSync(join(extDir, 'SKILL.md'), gatewayBody, 'utf8')
+  writeFileSync(join(extDir, 'SKILL.md'), template1, 'utf8')
   symlinkSync(extDir, linkedDir, process.platform === 'win32' ? 'junction' : 'dir')
 
   const st = statusReport({ home })
   assert.equal(st.ok, true)
-  assert.equal(st.legacy.detected, true)
-  assert.deepEqual(
-    st.legacy.paths.sort(),
-    [orphanFile, portableFile, standardFile, posixFile].map((p) => p.replaceAll('\\', '/')).sort()
-  )
+  assert.equal(st.legacy.detected, false)
+  assert.deepEqual(st.legacy.paths, [])
+  assert.deepEqual(st.legacy.advisoryPaths, [])
+
+  const cleaned = cleanupLegacy({ home, confirm: true })
+  assert.equal(cleaned.ok, true)
+  assert.deepEqual(cleaned.removedPaths, [])
+  for (const [file, content] of cases) assert.equal(readFileSync(file, 'utf8'), content)
+  assert.equal(readFileSync(join(extDir, 'SKILL.md'), 'utf8'), template1)
+})
+
+test('marked and directory-backed legacy installs still block sync and get removed while co-existing unmarked orphan gateways stay untouched', (t) => {
+  const home = makeTempHome(t)
+  const legacyDir = join(home, '.parkth1026-pstack-orca')
+  const markedDir = join(home, '.codex', 'skills', 'poteto-mode')
+  const orphanFile = join(home, '.agents', 'skills', 'pstack-orca', 'SKILL.md')
+  const orphanBody = makeTemplate1Gateway('/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0')
+
+  mkdirSync(legacyDir, { recursive: true })
+  mkdirSync(markedDir, { recursive: true })
+  mkdirSync(dirname(orphanFile), { recursive: true })
+  writeFileSync(join(legacyDir, '.hosts.json'), '{}', 'utf8')
+  writeFileSync(join(markedDir, '.parkth1026-pstack-orca.json'), '{}', 'utf8')
+  writeFileSync(orphanFile, orphanBody, 'utf8')
+
+  const before = statusReport({ home })
+  assert.equal(before.legacy.detected, true)
+  assert.equal(before.legacy.paths.length, 2)
+  assert.deepEqual(before.legacy.advisoryPaths, [orphanFile.replaceAll('\\', '/')])
 
   const blocked = syncHosts({ home, hosts: ['codex'] })
   assert.equal(blocked.ok, false)
   assert.equal(blocked.code, 'legacy_detected')
-
-  assert.equal(cleanupLegacy({ home, confirm: false }).code, 'confirmation_required')
-  assert.equal(existsSync(orphanFile), true)
+  assert.equal(blocked.paths.length, 2)
 
   const cleaned = cleanupLegacy({ home, confirm: true })
   assert.equal(cleaned.ok, true)
-  assert.equal(existsSync(orphanFile), false)
-  assert.equal(existsSync(orphanDir), false)
-  assert.equal(existsSync(portableFile), false)
-  assert.equal(existsSync(standardFile), false)
-  assert.equal(existsSync(standardDir), false)
-  assert.equal(existsSync(posixFile), false)
-  assert.equal(existsSync(posixDir), false)
-  assert.equal(readFileSync(portableSibling, 'utf8'), '# keep my notes\n')
-  assert.equal(readFileSync(customSameNameFile, 'utf8'), customSameNameText)
-  assert.equal(readFileSync(customMapSuffixFile, 'utf8'), customMapSuffixText)
-  assert.equal(readFileSync(unrelatedFile, 'utf8'), unrelatedText)
-  assert.equal(readFileSync(join(extDir, 'SKILL.md'), 'utf8'), gatewayBody)
+  assert.equal(existsSync(legacyDir), false)
+  assert.equal(existsSync(markedDir), false)
+  assert.equal(readFileSync(orphanFile, 'utf8'), orphanBody)
 
-  assert.equal(statusReport({ home }).legacy.detected, false)
+  const after = statusReport({ home })
+  assert.equal(after.legacy.detected, false)
+  assert.deepEqual(after.legacy.paths, [])
+  assert.deepEqual(after.legacy.advisoryPaths, [orphanFile.replaceAll('\\', '/')])
   assert.equal(syncHosts({ home, hosts: ['codex'] }).ok, true)
-})
-
-test('detectLegacy preserves custom .agents/skills/pstack-orca skills referencing ./runtime/check.mjs or .mjs.map', (t) => {
-  for (const body of [
-    'Run node "./runtime/check.mjs" <actual-host> <skill-name> from the task directory.',
-    'Run node "./runtime/check.mjs.map" <actual-host> <skill-name> from the task directory.',
-    'Run node "/Users/example-user/.parkth1026-pstack-orca/releases/0.6.0/runtime/check.mjs.map" <actual-host> <skill-name>',
-  ]) {
-    const home = makeTempHome(t)
-    const dir = join(home, '.agents', 'skills', 'pstack-orca')
-    const file = join(dir, 'SKILL.md')
-    const content = `---\nname: pstack-orca\ndescription: custom user skill\n---\n\n${body}\n`
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(file, content, 'utf8')
-
-    assert.equal(statusReport({ home }).legacy.detected, false)
-    assert.deepEqual(cleanupLegacy({ home, confirm: true }).removedPaths, [])
-    assert.equal(readFileSync(file, 'utf8'), content)
-  }
 })
 
 test('saveRouting validates sparse and legacy inputs, preserves key order, and rejects mixed or invalid arguments', (t) => {

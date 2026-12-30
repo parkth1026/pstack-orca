@@ -42,7 +42,8 @@ Override **Opening a PR** and every downstream external action in all briefs.
 Stop at a verified local frozen branch. Require explicit authorization for each push, merge, PR/MR, release or other external write.
 Resolve `routing.code` once per author via the adapter, including ordered backups and the current CLI default.
 Before creating a child in manual sessions, check `git status`. Confirm whether to include pending edits via a WIP commit or explicitly exclude them.
-Default to `--worktree new-child --base-branch <agreed-ref>`. For single-tree or non-pure-Git repos with heavy gitignored setup, reuse an existing worktree via a stable selector (`id:`/`path:`) with scoped cleanliness and zero concurrent writers; any worktree lock covers only the active write/review window and must never extend across human approval waits.
+Default to `--worktree new-child --base-branch <agreed-ref>`. Verify the base SHA and actual launch receipt after any fallback.
+For single-tree or non-pure-Git repos with heavy gitignored setup, reuse an existing worktree via a stable selector (`id:`/`path:`) with scoped cleanliness and zero concurrent writers; any worktree lock covers only the active write/review window and must never extend across human approval waits.
 Give the writer the adapter's Playbook-Owner brief, mark it as the selected `code` author and require direct implementation.
 Keep helper roles and gates, and forbid authors from starting their own final verifier, including in figure-it-out Phase C.
 Globally, `active workers + unused reserved helper quotas <= 4`. Queue extras. Never substitute native subagents for overridden roles.

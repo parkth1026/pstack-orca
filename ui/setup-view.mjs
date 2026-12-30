@@ -35,9 +35,13 @@ export function issuesHtml({ s, state, quick }) {
 
 export function calloutsHtml({ s, state }) {
   const { status, skipped, busy } = state
+  const advisories = status?.legacy?.advisoryPaths ?? []
   return (status?.legacy.detected
     ? callout('warning', s.legacyTitle, `<p>${s.legacyBody}</p>${paths(status.legacy.paths)}<div class="acts">${button(s.cleanup, { act: 'cleanup', look: 'risky', disabled: Boolean(busy) })}</div>`)
     : '')
+    + (advisories.length
+      ? callout('warning', s.legacyAdvisoryTitle, `<p>${s.legacyAdvisoryBody}</p>${paths(advisories)}`)
+      : '')
     + (skipped.length ? callout('warning', s.skipped(skipped.length), `<p>${s.skippedBody}</p>${paths(skipped.slice(0, 20).map(({ path }) => path))}`) : '')
 }
 

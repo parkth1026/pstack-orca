@@ -18,11 +18,43 @@ const LEGACY_SCAN_ROOTS = [
   '.continue', '.trae-cn', '.augment', '.codebuddy', '.kiro', '.openclaude',
 ]
 const LEGACY_GATEWAY_DIR = 'pstack-orca'
-const LEGACY_GATEWAY_PATH_SUFFIX = String.raw`[\\/]\.(?:parkth1026-)?pstack-orca[\\/]releases[\\/][^\\/\r\n"']+[\\/]runtime[\\/]check\.mjs`
-const LEGACY_GATEWAY_CHECK_RE = new RegExp(
-  String.raw`\bnode\s+(?:"[^\r\n"]*${LEGACY_GATEWAY_PATH_SUFFIX}"|'(?:[^'\r\n]|'\\'')*${LEGACY_GATEWAY_PATH_SUFFIX}'|[^\s"'\x60]*${LEGACY_GATEWAY_PATH_SUFFIX})\s+(?:<actual-host>|[a-z0-9][a-z0-9-]*)\s+(?:<skill-name>|[a-z0-9][a-z0-9-]*)(?=$|[\s\x60])`,
-  'i',
-)
+const LEGACY_GATEWAY_TEMPLATES = [
+  {
+    prefix: [
+      '---',
+      'name: pstack-orca',
+      'description: "In Orca, use the community pstack port when explicitly asked for pstack-orca. Accept an agent ID, a skill name and a goal."',
+      'disable-model-invocation: true',
+      '---',
+      '',
+      'Use this entry only in Orca. Determine your actual Orca agent ID. Stop if unknown or different from the requested ID.',
+      'Use poteto-help when no skill was named, setup-pstack for setup, or poteto-mode for a coding goal.',
+      'Use only lowercase agent and skill IDs with letters, digits and hyphens. Never put a goal into the command.',
+    ],
+    lineRe: /^Run node "(?:\/|[A-Za-z]:\/)[^"\r\n]+\/runtime\/check\.mjs" <actual-host> <skill-name> from the task directory\.$/,
+    suffix: [
+      'Stop on failure, a different host, a different gateway path or a different release.',
+      "Read the returned adapter and then the returned path in full. Follow them for the user's goal.",
+      'Check each nested skill and role separately. Never substitute a same-name skill or role from another installation.',
+    ],
+  },
+  {
+    prefix: [
+      '---',
+      'name: pstack-orca',
+      'description: "Use the community pstack port when explicitly asked for pstack-orca."',
+      'disable-model-invocation: true',
+      '---',
+      '',
+      'Replace <skill-name> with the requested lowercase skill name using only letters, digits and hyphens. Use poteto-help for help, setup-pstack for setup or poteto-mode for a coding goal. Never include the goal in the command.',
+    ],
+    lineRe: /^From the task directory run `node "(?:\/|[A-Za-z]:\/)[^"$`\\\r\n]+\/entry\.mjs" <skill-name>` alone\. Stop on failure, mismatched entry or host, or authority other than execution\.$/,
+    suffix: [
+      'Read the returned adapter first, then the private instructions at the returned path in full. Do not reload an already imported source. Resolve links from that file.',
+      'Check each nested skill and role separately with the same command and its own name (role:<name> for roles). Stop on a release change. Keep role checks separate from model selection. Never substitute another installation.',
+    ],
+  },
+]
 const MAX_DESCRIPTION = 1024
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -161,19 +193,34 @@ function walkTreeFiles(dir) {
   return out
 }
 
+function matchesGatewayTemplate(lines, { prefix, lineRe, suffix }) {
+  if (lines.length !== prefix.length + 1 + suffix.length) return false
+  for (let i = 0; i < prefix.length; i += 1) {
+    if (lines[i] !== prefix[i]) return false
+  }
+  if (!lineRe.test(lines[prefix.length])) return false
+  const tailStart = prefix.length + 1
+  for (let i = 0; i < suffix.length; i += 1) {
+    if (lines[tailStart + i] !== suffix[i]) return false
+  }
+  return true
+}
+
+function isLegacyGatewayTemplate(raw) {
+  const lines = raw.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n')
+  return LEGACY_GATEWAY_TEMPLATES.some((template) => matchesGatewayTemplate(lines, template))
+}
+
 function isLegacyGatewayFile(filePath, home) {
   if (pathConflict(filePath, home)) return false
   const st = lstatOrNull(filePath)
   if (!st?.isFile()) return false
-  const raw = readFileSync(filePath, 'utf8')
-  const match = raw.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
-  if (!match) return false
-  const [, fm, body] = match
-  return /^name:\s*["']?pstack-orca["']?\s*$/m.test(fm) && LEGACY_GATEWAY_CHECK_RE.test(body)
+  return isLegacyGatewayTemplate(readFileSync(filePath, 'utf8'))
 }
 
 function detectLegacy(home) {
   const paths = []
+  const advisoryPaths = []
   for (const dirName of ['.parkth1026-pstack-orca', '.pstack-orca']) {
     const candidate = join(home, dirName)
     if (lstatOrNull(candidate)) paths.push(toPosix(candidate))
@@ -198,11 +245,11 @@ function detectLegacy(home) {
       }
       if (!matchedMarker && name.toLowerCase() === LEGACY_GATEWAY_DIR) {
         const gatewayPath = join(skillDir, 'SKILL.md')
-        if (isLegacyGatewayFile(gatewayPath, home)) paths.push(toPosix(gatewayPath))
+        if (isLegacyGatewayFile(gatewayPath, home)) advisoryPaths.push(toPosix(gatewayPath))
       }
     }
   }
-  return { detected: paths.length > 0, paths }
+  return { detected: paths.length > 0, paths, advisoryPaths }
 }
 
 function parseFrontmatter(raw) {
@@ -647,16 +694,9 @@ export function cleanupLegacy({ home: explicitHome, confirm } = {}) {
     const home = resolveHome(explicitHome)
     const legacy = detectLegacy(home)
     const targets = new Set()
-    const gatewayFiles = new Set()
     for (const p of legacy.paths) {
       const abs = resolve(p)
-      if (LEGACY_MARKERS.some((m) => abs.endsWith(`${sep}${m}`))) {
-        targets.add(dirname(abs))
-      } else if (abs.endsWith(`${sep}SKILL.md`)) {
-        gatewayFiles.add(abs)
-      } else {
-        targets.add(abs)
-      }
+      targets.add(LEGACY_MARKERS.some((m) => abs.endsWith(`${sep}${m}`)) ? dirname(abs) : abs)
     }
     const removedPaths = []
     const skipped = []
@@ -669,22 +709,6 @@ export function cleanupLegacy({ home: explicitHome, confirm } = {}) {
       }
       rmSync(target, { recursive: true, force: true })
       removedPaths.push(toPosix(target))
-    }
-    for (const gatewayFile of gatewayFiles) {
-      const st = lstatOrNull(gatewayFile)
-      if (!st) continue
-      if (st.isSymbolicLink() || pathConflict(gatewayFile, home)) {
-        skipped.push({ path: toPosix(gatewayFile), reason: 'symlink_refused' })
-        continue
-      }
-      unlinkSync(gatewayFile)
-      const dir = dirname(gatewayFile)
-      if (readdirSync(dir).length === 0) {
-        rmdirSync(dir)
-        removedPaths.push(toPosix(dir))
-      } else {
-        removedPaths.push(toPosix(gatewayFile))
-      }
     }
     return { ok: true, removedPaths, skipped }
   } catch (err) {
@@ -777,6 +801,9 @@ function printHuman(cmd, res) {
     console.log(`Installed: ${installed.length ? installed.join(', ') : 'none'}`)
     console.log(`Routing:   ${summary}${suffix}`)
     console.log(`Legacy:    ${res.legacy.detected ? res.legacy.paths.join(', ') : 'none'}`)
+    if (res.legacy.advisoryPaths?.length) {
+      console.log(`Advisory:  unmarked legacy pstack-orca gateway file(s) require manual review and removal (never auto-deleted): ${res.legacy.advisoryPaths.join(', ')}`)
+    }
   } else if (cmd === 'sync') {
     console.log(`Synced hosts: ${res.synced.join(', ')} (${res.writtenFiles} written, ${res.skipped.length} skipped)`)
   } else if (cmd === 'remove') {

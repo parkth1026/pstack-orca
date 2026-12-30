@@ -96,6 +96,7 @@ test('autopilot enforces Wave 2 orchestration boundaries without bloat or legacy
   assert.match(text, /must never extend across human approval waits/i)
   assert.match(text, /Forbid repository file edits while permitting out-of-repo scratch and evidence outputs/i)
   assert.match(text, /exact code `SHA` and environment fingerprint match/i)
+  assert.match(text, /Verify the base SHA and actual launch receipt after any fallback\./)
 })
 
 test('autopilot selects one judge and requires the same gates for both passing verdicts', () => {
