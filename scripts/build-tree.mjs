@@ -16,7 +16,7 @@ const GITHUB_REPO = 'https://github.com/parkth1026/pstack-orca/blob/main'
 const OMITTED_PREFIXES = ['docs/guide/images/', 'skills/statechart/scripts/test/']
 const FORBIDDEN_RE = /\b(?:check\.mjs|entry check|models\.mjs|plan-worker|start-worker|inspect-worker)\b/
 const CURSOR_MODEL_SLUG_RE = /\bclaude-(?:opus|sonnet|haiku|fable)-\d[\w-]*/
-const LINK_RE = /\]\(([^)\s]+)\)/g
+const LINK_RE = /(?<=\]\()[^)\s]+(?=(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\))/g
 const ORCA_POINTER = 'In Orca, read [orca.md](../poteto-mode/orca.md) first; its tool, path, and dispatch mappings take precedence.'
 
 export const UPSTREAM_ANCHORS = {
@@ -217,37 +217,37 @@ function buildSetupPstackSkill() {
 }
 
 function rewriteGuideLinks(text) {
-  return text.replace(LINK_RE, (full, href) => {
-    if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) return full
+  return text.replace(LINK_RE, href => {
+    if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) return href
     const qIdx = href.search(/[#?]/)
     const rawTarget = qIdx === -1 ? href : href.slice(0, qIdx)
     const suffix = qIdx === -1 ? '' : href.slice(qIdx)
     if (rawTarget.startsWith('./images/')) {
-      return `](${GITHUB_PSTACK}/docs/guide/${rawTarget.slice(2)}${suffix})`
+      return `${GITHUB_PSTACK}/docs/guide/${rawTarget.slice(2)}${suffix}`
     }
     if (rawTarget.startsWith('../../automations/')) {
-      return `](${GITHUB_PSTACK}/${rawTarget.slice(6)}${suffix})`
+      return `${GITHUB_PSTACK}/${rawTarget.slice(6)}${suffix}`
     }
     if (rawTarget === '../harness/claude-code.md') {
-      return `](../../../poteto-mode/orca.md${suffix})`
+      return `../../../poteto-mode/orca.md${suffix}`
     }
     if (rawTarget.startsWith('../../skills/')) {
-      return `](../../../${rawTarget.slice('../../skills/'.length)}${suffix})`
+      return `../../../${rawTarget.slice('../../skills/'.length)}${suffix}`
     }
     if (rawTarget.startsWith('../../agents/')) {
-      return `](../../../poteto-mode/${rawTarget.slice('../../agents/'.length)}${suffix})`
+      return `../../../poteto-mode/${rawTarget.slice('../../agents/'.length)}${suffix}`
     }
-    return full
+    return href
   })
 }
 
 function rewriteHelpLinks(text) {
-  return text.replace(LINK_RE, (full, href) => {
-    if (href === '../../README.md') return `](${GITHUB_REPO}/README.md)`
-    if (href === '../../docs/harness/claude-code.md') return '](../poteto-mode/orca.md)'
+  return text.replace(LINK_RE, href => {
+    if (href === '../../README.md') return `${GITHUB_REPO}/README.md`
+    if (href === '../../docs/harness/claude-code.md') return '../poteto-mode/orca.md'
     const guideMatch = href.match(/^\.\.\/\.\.\/docs\/guide\/([^#?]+)(.*)$/)
-    if (guideMatch) return `](references/guide/${guideMatch[1]}${guideMatch[2]})`
-    return full
+    if (guideMatch) return `references/guide/${guideMatch[1]}${guideMatch[2]}`
+    return href
   })
 }
 
@@ -490,7 +490,7 @@ export function validate(files, { source, adapterText, oldCommit, upstreamSkillM
       if (!/disable-model-invocation:\s*true/.test(text)) problems.push('setup-pstack missing disable-model-invocation: true')
       if (/~\/\.cursor\/rules\/pstack-models\.mdc/.test(text)) problems.push('setup-pstack references ~/.cursor/rules/pstack-models.mdc')
     }
-    for (const [, href] of text.matchAll(LINK_RE)) {
+    for (const [href] of text.matchAll(LINK_RE)) {
       if (/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href)) continue
       const target = posix.normalize(posix.join(posix.dirname(relPath), href.replace(/[#?].*/, ''))).replace(/\/$/, '')
       if (target.startsWith('..')) {

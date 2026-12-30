@@ -54,9 +54,9 @@ Activation checks installed hosts for new bundled paths even at the same version
 
 ## Quick Start catalog
 
-Quick Start lists 14 task examples first, then 38 skills and all 24 `principle-*` commands. Category filters show live counts. Search covers both languages and the `keywords` aliases on each entry. It ranks an exact command or alias first, then alias, title, description and group matches. Abbreviations of one or two letters match whole words first. The default is `/` unless Codex is the only installed host. In that case it is `$`. The prefix also applies to commands inside examples.
+Quick Start lists 14 task examples first, then 40 skills and all 24 `principle-*` commands. Category filters show live counts. Search covers both languages and the `keywords` aliases on each entry. It ranks an exact command or alias first, then alias, title, description and group matches. Abbreviations of one or two letters match whole words first. The default is `/` unless Codex is the only installed host. In that case it is `$`. The prefix also applies to commands inside examples.
 
-The build compares names in the merged `tree/skills/*/SKILL.md` output with [the sidebar catalog](../ui/catalog.mjs) and the Visual Guide. The guide includes 38 skills (including `/deslop`), 22 playbooks and 24 principles. Examples and playbooks do not count as skills. Run `node scripts/build-tree.mjs <upstream> --check` to verify both outputs.
+The build compares names in the merged `tree/skills/*/SKILL.md` output with [the sidebar catalog](../ui/catalog.mjs) and the Visual Guide. The guide includes 40 skills (including `/deslop`), 22 playbooks and 24 principles. Examples and playbooks do not count as skills. Run `node scripts/build-tree.mjs <upstream> --check` to verify both outputs.
 
 ## Handlers
 

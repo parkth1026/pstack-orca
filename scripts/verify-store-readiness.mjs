@@ -5,6 +5,7 @@ import { extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { runOrcaChecks, stepUnitTests } from './verify.mjs'
+import { principleGroups, skillGroups } from '../ui/catalog.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const pluginId = 'parkth1026-pstack-orca'
@@ -95,6 +96,7 @@ function checkAssets(manifest, files, images, onDisk) {
 
 function checkMetadata(files) {
   const hits = []
+  const skillCount = [...skillGroups, ...principleGroups].flatMap(group => group.items).length
   const common = ['Claude Code', 'Codex', 'Antigravity', 'pstack setup']
   const permissions = [catalog, 'trusted-worker', 'capabilities: []', 'statusBar.update', '127.0.0.1', 'Host',
     'main.mjs', '`orca`', 'watch-pr', 'bun install --frozen-lockfile', '~/.config/pstack-orca/', '~/.agents/',
@@ -109,7 +111,7 @@ function checkMetadata(files) {
     const text = files.get(path)?.toString('utf8') ?? ''
     if (/42\s+portable entries|(?:five|5)\s+native profiles/i.test(text)) hits.push(`${path}: stale description`)
     const zh = path.endsWith('zh-CN.md')
-    const counts = zh ? ['62 个 Markdown', '2 个原生角色'] : ['62 Markdown', '2 native roles']
+    const counts = zh ? [`${skillCount} 个 Markdown`, '2 个原生角色'] : [`${skillCount} Markdown`, '2 native roles']
     for (const term of [...common, ...counts, ...required]) if (!text.includes(term)) hits.push(`${path}: missing ${term}`)
     if (path === 'NOTICE.md') continue
     const remove = text.indexOf(zh ? '**移除**' : '**Remove**')

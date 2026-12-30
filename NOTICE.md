@@ -8,7 +8,7 @@ Initial Orca Plugin v2 base scaffold (`orca-plugin.json`, `main.mjs`, `skill-pla
 
 `tree/` is generated from [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan, MIT license. `tree/VERSION` names the pstack version and the `cursor/plugins` commit it came from. `scripts/build-tree.mjs` adapts setup instructions and links to `adapter/orca.md`. It omits guide images and the statechart test corpus, names the Bun tests `.spec.ts` and adapts their mock GitHub CLI for Windows.
 
-The **pstack setup** panel syncs 62 Markdown skill entries with companion scripts and 2 native roles (`poteto-agent` and `comment-sicko`) to Claude Code, Codex and Antigravity. See the [README](./README.md#permissions-and-local-files) for trusted-worker access and per-host removal.
+The **pstack setup** panel syncs 64 Markdown skill entries with companion scripts and 2 native roles (`poteto-agent` and `comment-sicko`) to Claude Code, Codex and Antigravity. See the [README](./README.md#permissions-and-local-files) for trusted-worker access and per-host removal.
 
 `scripts/build-tree.mjs` is adapted from `scripts/generate-pstack-harness-trees.mjs` in [Tauri-EPO/pstack-orca](https://github.com/Tauri-EPO/pstack-orca), MIT license.
 

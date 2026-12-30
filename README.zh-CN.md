@@ -19,7 +19,7 @@
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-插件向三个直装宿主同步 62 个 Markdown 技能入口、配套脚本和 2 个原生角色（`poteto-agent`、`comment-sicko`）。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。不配置时（`routing: {}`）全部职责沿用 Orca **Settings > Agents** 默认值；需要时可按职责稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge` 的 CLI、模型与 effort，并可单项恢复默认。
+插件向三个直装宿主同步 64 个 Markdown 技能入口、配套脚本和 2 个原生角色（`poteto-agent`、`comment-sicko`）。跨 CLI 任务通过 `orca orchestration worker-start` 与 `--spec-file` 注入角色指令。不配置时（`routing: {}`）全部职责沿用 Orca **Settings > Agents** 默认值；需要时可按职责稀疏覆盖 `code`、`judgment`、`swarm`、`reviewers`、`judge` 的 CLI、模型与 effort，并可单项恢复默认。
 
 ## 安装
 
@@ -35,7 +35,7 @@ orca plugin install parkth1026/pstack-orca
 
 1. **安装** 会检测本机 CLI（命令行工具）。选择 Codex、Antigravity 或 Claude Code 同步技能。
 2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色选择主备 Agent。设置优先保存在 `$XDG_CONFIG_HOME/pstack-orca/config.json`，未设置该变量时使用 `~/.config/pstack-orca/config.json`。
-3. **速查（Quick Start）** 平铺列出 14 条场景示例、38 个普通技能和 24 条可手动调用的工程原则。可按分类筛选，也可直接搜口语，例如“修bug”“慢”“换会话”。Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再一键复制命令。只剩一条结果时，按回车即可复制。
+3. **速查（Quick Start）** 平铺列出 14 条场景示例、40 个普通技能和 24 条可手动调用的工程原则。可按分类筛选，也可直接搜口语，例如“修bug”“慢”“换会话”。Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再一键复制命令。只剩一条结果时，按回车即可复制。
 
 手动运行 `/pstack-autopilot`（Codex 用 `$pstack-autopilot`），或让项目 Bot 使用[四行模板](docs/orca-bot-contract.md)。两者共用上述角色设置，默认由另一模型厂商独立盲审代码改动，完成验证后停在本地分支。
 

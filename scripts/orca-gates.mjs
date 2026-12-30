@@ -16,6 +16,22 @@ const reviewedTaskLines = [
   '38caa6e05f80f50985f1372af2f415ac3d35b57b7eec73708df563056528cf65',
 ]
 
+const reviewedBugbotLines = [
+  '43fbf0431204a6ff94af31ff556ccefb96b9a52b8a08ad0f5acd05444eec5f82',
+  'fbb30276c7e00776b0ef535f51687b3eb9957cd0ca6f2970bbc9c8d1e7fa1895',
+  '5c03eeaeb4dc5c767e9c989d3dae24c09b93fb3a87fd7e64b7f1e76f408095c0',
+  'b26652a395c41143c48a3c66f910854eed74fc9244e710bfe0bb283e22a2823d',
+  '8205ce2e826cd0b192904220ddcf6c04f1cc7cf338e4b70b21ef626635f07a8f',
+  '004ccf2be92d7377bbbd40724a7237326ca88e3a17c59078f8060f8237223e05',
+  '7585e77a77fdca02e4185955405abb9a9f0c77cb4d2d8c39505914357dd1c785',
+  '1d07f9b6cc98d78a67ca6703db6a0b939afecfdf47189db5897e2a4479baa243',
+  'ce0e8741c0bf18a5b0426e44e9dc34c90925b46094a7ed20216786509753d06d',
+  'c64c255c8ad37b7653f4c2a4e00c30e7e7c17a144b972e5b236ffa7f23fe5167',
+  'a9c04b685f2a4dc78b0961dc281593f97f5634ee3d090440aad31237f7c118eb',
+  'b3244aa35e7e1f3d09e9357ac90d9f5c5afac2bb032e0d8ad0e33b00f85ee499',
+  'a575b39a504f6721ee90eae299ead00ccdd766ff4164a38a268f70644e10c50c',
+]
+
 const banned = [
   /cursor|\.mdc\b|inherit-parent|Fable|claude-(?:opus|sonnet|haiku)-\d|gemini-\d|# defaults:|readonly strips MCP/i,
   /`Task`|Task (?:tool|subagent|call)|AskQuestion|SendToUser|subagent_type|run_in_background|cloud_base_branch|cloud agent|agent-transcripts|file_attachments|update_state|\bCanvas\b|Bugbot|create-skill|`\/loop`/i,
@@ -23,14 +39,15 @@ const banned = [
 ]
 
 export function checkPilot(files, corpus, adapter, problems) {
-  const remaining = new Set(reviewedTaskLines)
+  const remainingTasks = new Set(reviewedTaskLines)
+  const remainingBugbot = new Set(reviewedBugbotLines)
   for (const line of corpus.split(/\r?\n/)) {
     if (/\bCanvas\b|\bupdate_state\b/.test(line) && ![
       'Call `update_state` with target `routine` and action `create`. Set these fields:',
       'If `update_state` shows a confirm card, wait for the user to confirm.',
     ].includes(line)) problems.push('Unmapped upstream tool: ' + line)
-    if (/\bTask\b/.test(line) && !remaining.delete(sha256Normalized(line))) problems.push('Unreviewed Task instruction: ' + line)
-    if (/Bugbot/i.test(line) && /approv|must pass|require.*merge|merge.*requir/i.test(line)) problems.push('Bugbot cannot gate merging: ' + line)
+    if (/\bTask\b/.test(line) && !remainingTasks.delete(sha256Normalized(line))) problems.push('Unreviewed Task instruction: ' + line)
+    if (/Bugbot/i.test(line) && !remainingBugbot.delete(sha256Normalized(line))) problems.push('Unreviewed Bugbot instruction: ' + line)
     for (const [name] of line.matchAll(/\bcontrol-[a-z-]+/g)) {
       if (name !== 'control-notes' && !files.has('skills/' + name + '/SKILL.md')) problems.push('Unmapped verification skill: ' + name)
     }

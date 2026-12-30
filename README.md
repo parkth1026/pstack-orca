@@ -21,7 +21,7 @@ Skip it for copy edits, throwaway prototypes or tight budgets for time or tokens
 [![CI](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/parkth1026/pstack-orca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-Sync 62 Markdown skill entries with companion scripts and 2 native roles (`poteto-agent` and `comment-sicko`) to three first-class hosts. One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults; optional sparse overrides let you customize per-role CLI, model, and effort (`code`, `judgment`, `swarm`, `reviewers`, `judge`) and reset any role back to default.
+Sync 64 Markdown skill entries with companion scripts and 2 native roles (`poteto-agent` and `comment-sicko`) to three first-class hosts. One CLI writes the change. Other CLIs review or judge it through `orca orchestration worker-start` and `--spec-file` role injection. Out of the box (`routing: {}`), every role uses Orca **Settings > Agents** defaults; optional sparse overrides let you customize per-role CLI, model, and effort (`code`, `judgment`, `swarm`, `reviewers`, `judge`) and reset any role back to default.
 
 ## Install
 
@@ -37,7 +37,7 @@ Open **pstack setup**, the only sidebar panel. It opens on **Quick Start** once 
 
 1. **Install** detects local CLIs. Sync skills to Codex, Antigravity or Claude Code.
 2. **Role Overrides** optionally sets the five roles in `$XDG_CONFIG_HOME/pstack-orca/config.json` or, by default, `~/.config/pstack-orca/config.json`. Preview the upstream `large`, `medium` or `small` presets, or choose primary and backup agents for single roles.
-3. **Quick Start** lists 14 task examples, 38 skills and 24 callable principles in one flat list. Filter by category, or search in everyday English or Chinese (`slow`, `修bug`, `换会话`). Select `$` for Codex or `/` for Claude Code and Antigravity, then copy the command. Enter copies the result when only one matches.
+3. **Quick Start** lists 14 task examples, 40 skills and 24 callable principles in one flat list. Filter by category, or search in everyday English or Chinese (`slow`, `修bug`, `换会话`). Select `$` for Codex or `/` for Claude Code and Antigravity, then copy the command. Enter copies the result when only one matches.
 
 Use `/pstack-autopilot` (`$pstack-autopilot` in Codex) or the [project Bot template](docs/orca-bot-contract.md) to run the same workflow. Both use these role settings and stop at a verified local branch. Code changes need an independent reviewer from another model vendor by default.
 
