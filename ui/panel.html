@@ -1408,7 +1408,8 @@ function quick() {
   const index = query.searching ? query : quickStartIndex('', lang(), prefix(), state.kind)
   const items = index.groups.flatMap((group) => group.items)
   const wanted = query.searching ? state.found : state.chosen[state.kind]
-  return { ...index, items, item: items.find(({ id }) => id === wanted) ?? items[0] }
+  const active = query.searching ? state.filter : state.kind
+  return { ...index, items, active, item: items.find(({ id }) => id === wanted) ?? items[0] }
 }
 
 const fillKeyInLanguage = (item) => `${lang()}:${item.id}`
@@ -1720,7 +1721,7 @@ async function openGuide() {
   state.guideBusy = true
   state.errors.guide = ''
   render()
-  const section = view() !== 'quick' ? 'autonomy' : state.kind === 'example' ? 'prompts' : 'catalog'
+  const section = view() !== 'quick' ? 'autonomy' : (quick().active || state.kind) === 'example' ? 'prompts' : 'catalog'
   try {
     await ask('open-guide', { section, lang: lang() }, { timeoutMs: 30000 })
   } catch (err) {
@@ -1734,7 +1735,7 @@ async function openGuide() {
 
 function renderQuick(s) {
   const model = quick()
-  const { item, searching, counts } = model
+  const { item, active, counts } = model
   const shared = { s, prefix: prefix(), item }
   $('q').placeholder = s.quickSearch
   $('q').setAttribute('aria-label', s.quickSearch)
@@ -1742,7 +1743,7 @@ function renderQuick(s) {
   $('clear').hidden = !state.query
   $('hint').hidden = Boolean(state.query)
   $('kinds').setAttribute('aria-label', s.viewQuick)
-  paint($('kinds'), kindsHtml({ s, counts, active: searching ? state.filter : state.kind }))
+  paint($('kinds'), kindsHtml({ s, counts, active }))
   paint($('list'), listHtml({ ...model, ...shared, kind: state.kind, fold: state.folds[state.kind], selected: item?.id }))
   $('q').setAttribute('aria-activedescendant', $(`o-${item?.id}`)?.id ?? '')
   $('dock').hidden = !item
