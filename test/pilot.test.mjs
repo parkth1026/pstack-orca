@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { sha256Normalized } from '../scripts/upstream.mjs'
+import { readPinnedVersion, sha256Normalized } from '../scripts/upstream.mjs'
 import { buildTree, render, validate } from '../scripts/build-tree.mjs'
 import { createFixture } from './build-fixture.mjs'
 
@@ -185,8 +185,10 @@ const escalation = 'Never merge if that automated review has not approved the PR
 const agentTools = 'Require Bugbot approval. Call `Task` and `Canvas`.'
 
 test('Set C and D input changes stop before replacing either output', async t => {
-  const { base, source, inputHashes } = createFixture()
+  const { base, source, inputHashes } = createFixture('RUNNER~1')
   t.after(() => rmSync(base, { recursive: true, force: true }))
+  const quotedSource = "'" + source.replaceAll('\\', '/').replaceAll("'", "'\\''") + "'"
+  const review = `git -C ${quotedSource} diff ${readPinnedVersion().commit}..HEAD -- `
   const outDir = join(base, 'tree')
   const book = 'pstack/' + babysit
   const append = text => original => original + '\n' + text + '\n'
@@ -230,8 +232,7 @@ test('Set C and D input changes stop before replacing either output', async t =>
       }
       const result = buildTree({ source, outDir, inputHashes })
       assert.equal(result.code, 'validation_failed')
-      const review = 'git -C ' + source.replaceAll('\\', '/') + ' diff '
-      assert.ok(result.problems.some(p => p.includes(review) && p.includes('..HEAD -- ' + rel)), result.problems.join('\n'))
+      assert.ok(result.problems.some(p => p.endsWith(review + rel)), result.problems.join('\n'))
       assert.equal(existsSync(outDir), false)
     })
   }

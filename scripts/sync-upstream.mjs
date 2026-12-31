@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { EXPECTED_AGENTS, readInputs, readPinnedVersion } from './upstream.mjs'
@@ -104,7 +104,7 @@ function main(argv) {
   const report = { ok: false, source, dryRun, pinned }
   const fail = (stage, error) => {
     emit(Object.assign(report, { stage, error }), asJson)
-    process.exit(1)
+    process.exitCode = 1
   }
 
   const prep = prepareSource(source, noFetch)
@@ -143,6 +143,6 @@ function main(argv) {
   emit(report, asJson)
 }
 
-if (process.argv[1] && resolvePath(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (existsSync(process.argv[1] ?? '') && realpathSync(process.argv[1]) === import.meta.filename) {
   main(process.argv.slice(2))
 }

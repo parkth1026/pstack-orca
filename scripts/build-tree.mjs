@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { EXPECTED_AGENTS, readInputs, readNormalizedBytes } from './upstream.mjs'
 import { destinations, rewriteLinks } from './markdown-links.mjs'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildGuide, DEFAULT_GUIDE_OUT, renderGuide } from './build-guide.mjs'
@@ -484,7 +484,8 @@ function runCli(argv) {
     } else {
       for (const p of res.problems) console.error(`FAIL ${p}`)
     }
-    process.exit(1)
+    process.exitCode = 1
+    return
   }
   if (dryRun) {
     console.log(`Dry-run OK: ${res.skillCount} skills (${res.cursorSkillCount} Cursor-dependent with orca.md pointer), ${res.fileCount} files`)
@@ -495,6 +496,6 @@ function runCli(argv) {
   }
 }
 
-if (process.argv[1] && resolvePath(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (existsSync(process.argv[1] ?? '') && realpathSync(process.argv[1]) === import.meta.filename) {
   runCli(process.argv.slice(2))
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -36,8 +36,8 @@ function writeTranslations(source, guideDir) {
   return dir
 }
 
-function runNode(script, args) {
-  return spawnSync(process.execPath, [script, ...args], { cwd: ROOT, encoding: 'utf8' })
+function runNode(script, args, flags = []) {
+  return spawnSync(process.execPath, [...flags, script, ...args], { cwd: ROOT, encoding: 'utf8' })
 }
 
 test('clean build + --check + sync-upstream dry-run pass against isolated fixture', () => {
@@ -132,6 +132,29 @@ test('adding pstack/agents/new-role.md triggers unexpected-agent failure', () =>
   } finally {
     rmSync(fixture.base, { recursive: true, force: true })
   }
+})
+
+test('build and sync drain diagnostics larger than 64 KiB before exiting on failure', t => {
+  const { base, source } = createFixture()
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const extras = join(source, 'pstack/docs/guide/sub')
+  mkdirSync(extras, { recursive: true })
+  for (let i = 0; i < 256; i++) writeFileSync(join(extras, `extra-${i}.md`), 'changed')
+
+  const hold = `for (const stream of [process.stdout, process.stderr]) {
+    stream.cork()
+    process.once('beforeExit', () => stream.uncork())
+  }`
+  const preload = '--import=data:text/javascript,' + encodeURIComponent(hold)
+  const built = runNode(BUILD_SCRIPT, [source, '--dry-run'], [preload])
+  assert.equal(built.status, 1)
+  assert.equal(built.stdout, '')
+  assert.ok(Buffer.byteLength(built.stderr) > 65536)
+  const synced = runNode(SYNC_SCRIPT, ['--source', source, '--no-fetch', '--dry-run', '--skip-tests', '--json'], [preload])
+  assert.equal(synced.status, 1)
+  const payload = JSON.parse(synced.stdout)
+  assert.equal(payload.stage, 'build')
+  assert.equal(payload.error, built.stderr.trim())
 })
 
 test('mutating pstack/agents/poteto-agent.md catches anchor drift and leaked Cursor refs or frontmatter fields', () => {
@@ -482,16 +505,19 @@ test('the build and sync commands regenerate the guide, and --check names a stal
     cpSync(join(ROOT, path), join(repo, path), { recursive: true })
   }
   writeTranslations(fixture.source, join(repo, 'guide'))
-  const script = join(repo, 'scripts', 'build-tree.mjs')
+  const alias = join(fixture.base, 'linked-repo')
+  symlinkSync(repo, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  const script = join(alias, 'scripts', 'build-tree.mjs')
   writeFileSync(join(repo, 'scripts/upstream-hashes.json'), JSON.stringify(fixture.inputHashes))
 
-  const sync = () => runNode(join(repo, 'scripts', 'sync-upstream.mjs'), ['--source', fixture.source, '--no-fetch', '--skip-tests', '--json'])
+  const sync = () => runNode(join(alias, 'scripts', 'sync-upstream.mjs'), ['--source', fixture.source, '--no-fetch', '--skip-tests', '--json'])
   const nested = join('pstack-autopilot', 'references', 'details.md')
   const sourceNote = join(repo, 'local-skills', nested)
   mkdirSync(dirname(sourceNote), { recursive: true })
   writeFileSync(sourceNote, 'one\r\ntwo\r\n')
   const synced = sync()
   assert.equal(synced.status, 0, synced.stdout)
+  assert.equal(JSON.parse(synced.stdout).ok, true)
   assert.equal(readFileSync(join(repo, 'tree', 'skills', nested), 'utf8'), 'one\ntwo\n')
   const index = join(repo, 'guide', 'index.html')
   const local = join('pstack-autopilot', 'SKILL.md')

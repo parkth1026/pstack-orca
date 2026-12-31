@@ -40,9 +40,9 @@ function copyFiltered(src, dest) {
   })
 }
 
-export function createFixture() {
+export function createFixture(sourceName = 'upstream') {
   const base = mkdtempSync(join(tmpdir(), 'pstack-build-sync-'))
-  const source = join(base, 'upstream')
+  const source = join(base, sourceName)
   const localUpstream = findLocalUpstream()
 
   if (localUpstream) {
