@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+const PLUGIN_VERSION = JSON.parse(readFileSync(join(ROOT, 'orca-plugin.json'), 'utf8')).version
 const load = (...path) => import(pathToFileURL(join(ROOT, ...path)))
 const { launchHeadlessShell, runChecks } = await load('scripts', 'browser.mjs')
 const { AGENTS, EFFORTS, MODELS, fakeHost, openPanel } = await load('test', 'panel-fixture.mjs')
@@ -1010,7 +1011,7 @@ const checks = {
 
   'setup: it names the version, passthrough CLIs, missing CLIs and every role in both languages': async ({ openSetup }) => {
     const panel = await openSetup({ agents: AGENTS.filter(({ id }) => id !== 'antigravity'), installed: ['codex'] })
-    await panel.shows('pstack v0.7.1', 'OpenCode', 'CLI not detected', 'Also detected, not installed yet: Claude Code.', 'Single roles', 'Panel roles',
+    await panel.shows(`pstack v${PLUGIN_VERSION}`, 'OpenCode', 'CLI not detected', 'Also detected, not installed yet: Claude Code.', 'Single roles', 'Panel roles',
       'judge · Blind review and Arena cross-judge', 'judgment and prose', 'swarm workers', 'arena runners, interrogate reviewers',
       /Manual skills.*Bots.*pstack-autopilot.*code for writing.*judge.*one cross-vendor blind reviewer.*Arena judge.*reviewers.*full multi-model panel.*judgment.*read-only lookup/)
     await panel.button(LANG_SWITCH.en).click()

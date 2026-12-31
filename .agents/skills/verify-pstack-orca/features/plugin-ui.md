@@ -31,7 +31,7 @@ Preconditions:
 - A working `orca` CLI on `PATH` (or `$ORCA_CLI_COMMAND`) for `orca plugin ...` checks.
 - An evidence folder under `.audit/verify-pstack-orca/<run-id>/`.
 
-- **Validate plugin manifest.** Run `orca plugin validate . --json > "$EVIDENCE/plugin-validate.json" 2> "$EVIDENCE/plugin-validate.err"; echo "exit=$?" > "$EVIDENCE/plugin-validate.exit"`. Exit code is `0` and JSON reports a valid manifest (`id: "parkth1026-pstack-orca"`, `version: "0.7.1"`).
+- **Validate plugin manifest.** Run `orca plugin validate . --json > "$EVIDENCE/plugin-validate.json" 2> "$EVIDENCE/plugin-validate.err"; echo "exit=$?" > "$EVIDENCE/plugin-validate.exit"`. Exit code is `0` and JSON reports a valid manifest (`id: "parkth1026-pstack-orca"`, `version: "0.7.2"`).
 - **Run plugin static checks.** Run `orca plugin check . --json > "$EVIDENCE/plugin-check.json" 2> "$EVIDENCE/plugin-check.err"; echo "exit=$?" > "$EVIDENCE/plugin-check.exit"`. Exit code is `0` with no errors.
 - **Run the panel in a real browser.** Run `node .agents/skills/verify-pstack-orca/scripts/panel-browser.mjs --out "$EVIDENCE/panel" > "$EVIDENCE/panel-browser.txt" 2>&1; echo "exit=$?" > "$EVIDENCE/panel-browser.exit"`. Exit code is `0` and the final count shows that all checks passed. Exit code `2` means the checks did not run.
 - **Run the plugin tests.** Run `orca plugin test . --json > "$EVIDENCE/plugin-test.json" 2> "$EVIDENCE/plugin-test.err"; echo "exit=$?" > "$EVIDENCE/plugin-test.exit"`. Exit code is `0`.

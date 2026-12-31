@@ -3,7 +3,7 @@
   "execution": "trusted-worker",
   "id": "parkth1026-pstack-orca",
   "name": "pstack for Orca",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Coding workflows that ask agents to prove their work. For Claude Code, Codex and Antigravity, with optional review by another model provider and an English/Chinese guide. Community port of @poteto's pstack.",
   "author": { "name": "parkth1026", "url": "https://github.com/parkth1026" },
   "repository": "https://github.com/parkth1026/pstack-orca",

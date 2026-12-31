@@ -41,6 +41,9 @@ test('the cover and screenshot headers contain no counts or versions', () => {
   }
 })
 
+const pluginVersion = JSON.parse(readFileSync('orca-plugin.json', 'utf8')).version
+const currentChangelogBoundary = new RegExp(`^## (?!Unreleased\\b|\\[${pluginVersion.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\])`, 'm')
+
 for (const [path, totals, groups] of [
   ['README.md', 1, 1],
   ['README.zh-CN.md', 1, 1],
@@ -53,7 +56,7 @@ for (const [path, totals, groups] of [
 ]) {
   test('skill counts match the bundle in ' + path, () => {
     const doc = readFileSync(path, 'utf8')
-    const text = path === 'CHANGELOG.md' ? doc.split(/^## (?!Unreleased)/m)[0] : doc
+    const text = path === 'CHANGELOG.md' ? doc.split(currentChangelogBoundary)[0] : doc
     const counts = pattern => [...text.matchAll(pattern)].map(match => Number(match[1]))
     assert.deepEqual(counts(/(\d+) (?:Markdown skill entries|个 Markdown 技能入口|skills, zero legacy)/g), Array(totals).fill(skills.length))
     assert.deepEqual(counts(/(\d+) (?:skills (?:and|\()|个普通技能)/g), Array(groups).fill(regular))

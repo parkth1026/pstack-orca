@@ -20,7 +20,7 @@ Settings are split into two files so AI sessions read only lightweight routing o
 ```json
 {
   "version": 1,
-  "pluginVersion": "0.7.1",
+  "pluginVersion": "0.7.2",
   "installed": {}
 }
 ```
