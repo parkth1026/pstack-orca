@@ -668,8 +668,8 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
   },
   {
    "name": "/pstack-autopilot",
-   "when": "Run one task in chat or through a project Bot. Stop at a frozen local branch after verification and cross-vendor blind review.",
-   "zh": "单任务自动执行，在会话或项目 Bot 中完成验证和跨厂商盲审，停在冻结的本地分支。"
+   "when": "Product-angle triage, no-blind-box previews (cards, HTML reports, UI mockups), audited autonomous defaults, and cross-vendor blind review on a local branch.",
+   "zh": "按产品视角过滤低价值问题、先出卡片/HTML 报告/高保真预览再拍板（拒绝开盲盒），自主默认项四层留痕，经跨厂商盲审停在本地分支。"
   },
   {
    "name": "/control-ui",
@@ -1099,12 +1099,12 @@ footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border
    "skill": "/pstack-autopilot",
    "zh": {
     "title": "单任务自动执行，停在本地分支",
-    "when": "在 Orca 中委派一项改动，验收后自行决定是否合并。Codex 中用 $pstack-autopilot 开头。",
+    "when": "在 Orca 会话或项目 Bot 中委派一项改动：按产品视角过滤低价值问题，先用卡片、HTML 对比报告或高保真预览消除盲盒，自动留痕可逆默认项，验证并跨厂商盲审后停在本地分支。Codex 中用 $pstack-autopilot 开头。",
     "template": "/pstack-autopilot 从 \u003c基线分支> 开始完成 \u003c目标>。范围限于 \u003c范围>。运行 \u003c验证命令>，确认 \u003c预期结果>。通过跨厂商盲审后交付本地分支和冻结提交，不推送、不合并。"
    },
    "en": {
     "title": "Verify one change and stop at a local branch",
-    "when": "Delegate one task in Orca and decide later whether to merge. In Codex, start with $pstack-autopilot.",
+    "when": "Delegate one task in Orca chat or a project Bot with product-angle triage, no-blind-box previews (cards, interactive HTML reports, or UI mockups), a 4-layer autonomous decision trail, and cross-vendor blind review on a local branch. In Codex, start with $pstack-autopilot.",
     "template": "/pstack-autopilot Start from \u003cbase branch> and complete \u003cgoal>. Limit changes to \u003cscope>. Run \u003cchecks> and confirm \u003cexpected result>. After cross-vendor blind review, report the local branch and frozen commit. Do not push or merge."
    }
   },

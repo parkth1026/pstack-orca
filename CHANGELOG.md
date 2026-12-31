@@ -5,6 +5,7 @@ All notable changes to `pstack-orca` are documented in this file.
 ## Unreleased
 
 ### Added
+- Upgraded `pstack-autopilot` (`SKILL.md` + companion `decisions.md`, synced to `tree/skills/pstack-autopilot/`) with a "No Blind Box" high-quality decision workflow: product-angle triage filtering low-level trivia (`>70%` reversible defaults auto-selected with a 4-layer audit trail via `orca bot item comment`, checkpoint rollups, light previews, and `orca bot item link`), 3-tier decision artifacts (structured cards with `100%` calibrated percentages, standalone interactive HTML comparison reports, and high-fidelity UI/UX previews), and Orca native dual-track delivery (`ORCA_CHAT_SCRATCH_DIR` + `::orca-visual` inline paired with `Needs you --file` co-attachment).
 - Per-slot ordered fallback chains for `routing.reviewers` (`Seat | Seat[]` per parallel slot, backward-compatible with flat `Seat[]` lists) with strict fail-closed validation, `pstack setup` UI per-slot backup editing/reordering, and explicit runtime per-slot selection semantics in `adapter/orca.md` and `pstack-autopilot`.
 - Manual sessions and project Bots can use `pstack-autopilot` with the same role settings and a single cross-vendor blind reviewer.
 - Quick Start lists 14 task examples, 40 skills and 24 callable principles in English and Chinese. Everyday phrases such as `slow`, `修bug` or `换会话` find the right entry, and `pr` lists pull request workflows first.

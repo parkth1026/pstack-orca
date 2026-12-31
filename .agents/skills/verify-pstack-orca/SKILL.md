@@ -26,7 +26,7 @@ The CLI needs no resident server. The browser checks compare the standalone stat
    node scripts/install.mjs sync --home "$HOME_DIR" --hosts codex,antigravity,claude --json
    ```
 
-   The home is usable when the command exits `0`, returns `"ok": true`, `"skipped": []`, and `"writtenFiles": 425`, `<HOME_DIR>/.config/pstack-orca/config.json` exists with lightweight `"version": 1` + `"routing"` (no `"installed"`), and `<HOME_DIR>/.config/pstack-orca/install-state.json` exists with `"version": 1`, `"pluginVersion"`, and `"installed"`.
+   The home is usable when the command exits `0`, returns `"ok": true`, `"skipped": []`, and `"writtenFiles": 427`, `<HOME_DIR>/.config/pstack-orca/config.json` exists with lightweight `"version": 1` + `"routing"` (no `"installed"`), and `<HOME_DIR>/.config/pstack-orca/install-state.json` exists with `"version": 1`, `"pluginVersion"`, and `"installed"`.
 3. Teardown: run the Cleanup command when done. Nothing stays resident between commands.
 
 `HOME_DIR` and every path printed by Node are native OS paths. Do not pass Git Bash `/tmp/...` paths to `node` commands; native `node.exe` can resolve them against the current drive root.
@@ -40,7 +40,7 @@ node scripts/install.mjs status --home "$HOME_DIR" --json
 node --test test/*.test.mjs
 ```
 
-The scratch home is healthy when `status --json` exits `0` with `ok: true`, `legacy.detected: false`, and each synced host reports `installed: true` with expected file counts (`claude`: 182, `codex`: 241, `antigravity`: 182). On a fresh uninstalled scratch home, `status --json` exits `0` with all three hosts reporting `installed: false` and `fileCount: 0`.
+The scratch home is healthy when `status --json` exits `0` with `ok: true`, `legacy.detected: false`, and each synced host reports `installed: true` with expected file counts (`claude`: 183, `codex`: 242, `antigravity`: 183). On a fresh uninstalled scratch home, `status --json` exits `0` with all three hosts reporting `installed: false` and `fileCount: 0`.
 
 Run the browser checks when `playwright-core` and its Chromium headless shell are available:
 

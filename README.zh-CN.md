@@ -37,7 +37,7 @@ orca plugin install parkth1026/pstack-orca
 2. **Role Overrides（角色覆盖）** 可选配五个角色。可预览上游 `large`、`medium`、`small` 三档预设，也可为单角色和 `reviewers` 逐席位配置主备 Agent。设置优先保存在 `$XDG_CONFIG_HOME/pstack-orca/config.json`，未设置该变量时使用 `~/.config/pstack-orca/config.json`。
 3. **速查（Quick Start）** 列出 14 条带边界说明的场景示例、40 个普通技能和 24 条可手动调用的工程原则。可切换分类，也可直接搜口语，例如“修bug”“慢”“换会话”。直接在命令里填空，Codex 选 `$`，Claude Code 和 Antigravity 选 `/`，再点 **复制** 或按回车。写入剪贴板失败时，面板会选中整条命令，按 Ctrl/⌘+C 即可复制。
 
-手动运行 `/pstack-autopilot`（Codex 用 `$pstack-autopilot`），或让项目 Bot 使用[四行模板](docs/orca-bot-contract.md)。两者共用上述角色设置，默认由另一模型厂商独立盲审代码改动，完成验证后停在本地分支。
+手动运行 `/pstack-autopilot`（Codex 用 `$pstack-autopilot`），或让项目 Bot 使用[四行模板](docs/orca-bot-contract.md)。两者共用上述角色设置，把 `poteto` 工程纪律封装成面向普通用户的开箱即用体验：按产品视角过滤底层细节（可逆且把握 `>70%` 的默认项自主推进并四层留痕），以三级输入机制拒绝“开盲盒”（结构化卡片、交互式 HTML 对比报告或高保真 UI 预览，通过 `::orca-visual` 与 `Needs you --file` 双轨呈现），并默认由另一模型厂商独立盲审代码改动后停在已验证的本地分支。
 
 点击 **完整指南**，在 Orca 中阅读总览和 10 章全文。每章都能切换中英文，还可查看四阶段自主工作路线、六个场景和三张流程图，检索目录，填写并复制 25 条提示词模板。把 [guide/index.html](guide/index.html) 单文件发给同事，双击即可离线使用。
 

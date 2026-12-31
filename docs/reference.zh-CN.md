@@ -58,7 +58,16 @@
 - 手工改坏的 `routing` 按 `{}` 运行并在 `status` 中报告 `routingError`，`sync` 与 `remove` 保留原损坏字段不动，直到重新 `save-routing` 覆盖。
 - `install-state.json` 中的 `installed.<host>.files`：逐文件绝对路径与 SHA-256 清单，用于未受管/已改动文件保护及共享目录引用计数移除。
 
-手动会话与[项目 Bot](orca-bot-contract.md) 共用 `pstack-autopilot` 设置。`code` 作者直接写入，委派只读查证用 `judgment`。`judge` 负责 Arena 裁判，也按实际作者的模型厂商选择一名异厂商盲审员。Arena 和 Interrogate 使用 `reviewers` 全部席位。
+手动会话与[项目 Bot](orca-bot-contract.md) 共用 `pstack-autopilot` 设置与配套决策协议（`local-skills/pstack-autopilot/SKILL.md` 及 `decisions.md`，同步发布于 `tree/skills/pstack-autopilot/`）。`code` 作者直接写入，委派只读查证用 `judgment`。`judge` 负责 Arena 裁判，也按实际作者的模型厂商选择一名异厂商盲审员。Arena 和 Interrogate 使用 `reviewers` 全部席位。
+
+## `pstack-autopilot` 决策工作流
+
+`pstack-autopilot` 将 `poteto` 工程实践封装为非专业用户也可直接享用的高质决策体验，核心底线是**拒绝“开盲盒”**：
+
+- **产品视角分诊与噪音过滤**：提问仅围绕产品方向、需求边界、交付形态、用户影响与工作习惯变化，不把底层实现细节甩给用户。可逆、范围内、零红线且把握 `>70%` 的默认项自主推进并留痕；仅把真正有争议（`<=70%`）、不可逆/外部写入或跨仓产品意图交给用户，且每次均附已知事实、明确推荐、各选项用户影响以及总和为 `100%` 的校准推荐百分比。
+- **三级“拒绝开盲盒”决策输入**：Tier 1（简单/局部权衡）用结构化 `Needs you` 卡片或精炼选项加 `100%` 校准百分比；Tier 2（复杂/高影响技术或架构取舍）先深度调研并交付独立交互式 HTML 可视化对比报告；Tier 3（UI/视觉/交互决策）先产出高保真预览（生成效果图或贴近最终态的交互式 HTML 原型），让用户先看到结果再拍板。
+- **Orca 原生双轨通道矩阵**：仅当 `ORCA_CHAT_SCRATCH_DIR` 已设置且可写时，将独立 HTML 报告/原型（`< 512 KB`、零外网请求；纯 PNG/WebP 效果图须包裹在无外部 CDN 脚本的极简 `<img src="...">` HTML 页面中）直接写入该目录，并通过裸文件名 `::orca-visual{file="<filename.html>" title="..."}` 零跳转内联渲染，同时在 `orca bot item set <n> --status needs-you --comment-file ... --file ... --ask ... --option ... --recommended <k>` 中挂载同一份报告或原图。若 `ORCA_CHAT_SCRATCH_DIR` 未设置或不可写，则完全跳过 `::orca-visual`，改用 `--file` 附件或可打开的仓外路径交付。唤醒会话通道中，`--file` 同时支持 Slack 与飞书/Lark，但 `--choice` 按钮（及 `--card-file`）仅支持 Slack 线程（飞书/Lark 使用 `--file` 搭配带权重的编号文本选项或原生 Item 卡片）。`orca bot post --to owner --text ...` 会发送外部私信，仅在主人明确开启/预先授权外部私信时可用（未授权时停留在当前 Orca 聊天与 Item 时间线内）；`orca artifacts share '<report.html>'` 仅在用户明确要求通过 Orca 发布时调用（绝不自动分享；仅要求“链接”“页面”或外链不构成通过 Orca 发布的授权，若用户指定其他托管方或平台则优先遵循用户指定的平台；遇到 `artifact_sharing_disabled` 或 `sharing_unavailable_on_host` 时未上传任何内容，禁止重试并改用其他方式交付文件）。
+- **四层非阻塞自主决策审计链路**：（1）Bot 会话保持 `In progress`，用 `orca bot item comment <n> --text ...` 按统一四字段（所选默认项 / 实测依据 / 舍弃项 / 用户影响与回滚成本）实时记账（手动会话写入仓外决策日志）；（2）在下一个自然检查点（里程碑预览或合并前 `Needs you`）附带“自主决策总览表”供快速复核与推翻；（3）Bot 会话用不带 `--ask` 的 `orca bot item set <n> --status needs-you --comment ...`（或经主人授权的 `orca bot post --to owner --text ...`）发送无阻塞预览/摘要，手动会话则在当前聊天直接发送精炼的非阻塞内联预览/摘要；（4）由于 `ORCA_CHAT_SCRATCH_DIR` 仅在当前会话存续且 `orca bot item link <n> <ref>` 保存的是可变引用，长期决策报告与原型须落盘到稳定的仓外路径——Bot 会话通过 `orca bot item comment <n> --text ... --file ...` 附带不可变快照并通过 `orca bot item link <n> <ref>` 关联持久引用，手动会话维护仓外证据索引并在交接摘要中列出路径。
 
 激活时仅检查已安装宿主，同版本也会补齐新增的随包路径。仅存在文件冲突或符号链接时不会重复同步。
 

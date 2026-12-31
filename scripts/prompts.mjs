@@ -41,12 +41,12 @@ export const BUILTIN_PROMPTS = [
     skill: '/pstack-autopilot',
     zh: {
       title: '单任务自动执行，停在本地分支',
-      when: '在 Orca 中委派一项改动，验收后自行决定是否合并。Codex 中用 $pstack-autopilot 开头。',
+      when: '在 Orca 会话或项目 Bot 中委派一项改动：按产品视角过滤低价值问题，先用卡片、HTML 对比报告或高保真预览消除盲盒，自动留痕可逆默认项，验证并跨厂商盲审后停在本地分支。Codex 中用 $pstack-autopilot 开头。',
       template: '/pstack-autopilot 从 <基线分支> 开始完成 <目标>。范围限于 <范围>。运行 <验证命令>，确认 <预期结果>。通过跨厂商盲审后交付本地分支和冻结提交，不推送、不合并。',
     },
     en: {
       title: 'Verify one change and stop at a local branch',
-      when: 'Delegate one task in Orca and decide later whether to merge. In Codex, start with $pstack-autopilot.',
+      when: 'Delegate one task in Orca chat or a project Bot with product-angle triage, no-blind-box previews (cards, interactive HTML reports, or UI mockups), a 4-layer autonomous decision trail, and cross-vendor blind review on a local branch. In Codex, start with $pstack-autopilot.',
       template: '/pstack-autopilot Start from <base branch> and complete <goal>. Limit changes to <scope>. Run <checks> and confirm <expected result>. After cross-vendor blind review, report the local branch and frozen commit. Do not push or merge.',
     },
   },

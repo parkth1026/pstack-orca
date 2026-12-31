@@ -1,12 +1,12 @@
 ---
 name: pstack-autopilot
-description: "Run /pstack-autopilot or a project Bot task in Orca. Clarify scope once if needed, delegate the work, and deliver a verified local branch with independent cross-vendor review."
+description: "Run /pstack-autopilot or a project Bot task in Orca. Filter noise, deliver no-blind-box visual decisions with audited defaults, and stop at a verified local branch with cross-vendor blind review."
 ---
 
 # pstack-autopilot
 
-Read [the Orca adapter](../poteto-mode/orca.md) first. Apply this workflow only to this invocation.
-Direct calls to other skills keep their own workflows. Use the same routing for manual and project Bot runs.
+Read [the Orca adapter](../poteto-mode/orca.md) and [the decision & channel protocol](decisions.md) first. Apply this workflow only to this invocation; direct calls to other skills keep their own workflows.
+`pstack-autopilot` combines `poteto` engineering discipline with turnkey best practices for non-experts, centered on high-quality product decisions without blind-box guessing. Use the same routing and decision protocol for manual and project Bot runs.
 Read only `routing` from `$XDG_CONFIG_HOME/pstack-orca/config.json` when the variable is nonempty, otherwise `~/.config/pstack-orca/config.json`.
 Missing or invalid routing and `{}` use Orca defaults. Never write settings or keep a Bot copy.
 On first dispatch, disclose the effective config path and whether routing uses an override or the default.
@@ -16,25 +16,26 @@ On first dispatch, disclose the effective config path and whether routing uses a
 Bots must use `orca orchestration worker-start` for `routing.judgment` lookups and `routing.code` writers, even with `{}`. Never substitute native subagents.
 Use `--repo <repo>` for new children or an explicit target worktree selector for existing trees. Have workers supply Git checks and evidence.
 For an Orca Item, link every direct worker including reviewers with `--item <n>`. Nested helpers omit it.
-Follow the caller's declared decision channel for owner approvals and merge handoffs; batch decisions with recommendations and never mark an Item `done` before agreed closure.
+Follow the caller's declared decision channel and [decisions.md](decisions.md) for visual previews, owner approvals, 4-layer autonomous audit logging, and merge handoffs; batch decisions with recommendations and never mark an Item `done` before agreed closure.
 When cross-session `question` or `handoff` mail requires delegation, send a short Turn-1 acknowledgement via `orca orchestration reply --id <msg>`.
 Pass `--for <msg>` to worker-start only for `question`, never `handoff`. Check the receipt and reply on the same message with the verified result.
 
 ## Decide what needs the user
 
 Check facts first. In a manual session, inspect the project directly. A Bot never reads or edits the repo itself.
-For delegated lookup, including Bot discovery, send one read-only worker via `routing.judgment` with adapter fallback.
-Use the first available configured seat and the adapter's read-only instruction.
+For delegated lookup, including Bot discovery, send one read-only worker via `routing.judgment` (first available configured seat with adapter fallback and the adapter's read-only instruction).
 For a read-only question, answer with file, line and observed evidence. Stop without planning or review.
-For a clear change, proceed. For unclear scope, confirm a one-page product brief before writing.
+Apply product-angle triage and 3-tier "no blind box" fidelity from [decisions.md](decisions.md) before every user decision or autonomous default:
 
-- State the goal, exclusions, business invariants, executable acceptance criteria, and how to verify them. Recommend defaults.
-- For a novel UI choice with no precedent, compare 2-3 disposable scratch prototypes first.
+- Ask only about product direction, boundaries, deliverable shape, user impact, and workflow changes; never burden users with low-level engineering trivia.
+- Auto-pick reversible, in-scope, zero-red-line, `>70%` evidence-backed defaults and log them via the 4-layer audit trail in [decisions.md](decisions.md) instead of interrupting the user.
+- Surface only contested tradeoffs (`<=70%`), irreversible/external-write actions, or cross-repo product intent, with known facts, recommendation, per-option user impact, and calibrated percentages summing to `100%`.
+- Match decision artifacts to complexity: Tier 1 structured card/choices + calibrated percentages; Tier 2 deep research + standalone interactive HTML comparison report; Tier 3 UI/visual/UX high-fidelity image mockup or near-final interactive HTML prototype. Pair `ORCA_CHAT_SCRATCH_DIR` + `::orca-visual` inline rendering with `Needs you --file` co-attachment per [decisions.md](decisions.md).
+- For unclear scope, confirm a one-page product brief (goal, exclusions, business invariants, executable acceptance criteria, verification plan) with recommended defaults; for work spanning modules, use [figure-it-out](../figure-it-out/SKILL.md) to propose verifiable phases and ask at most three product questions together, then work quietly until blocked or ready.
 - Preview confirmation and final merge-gate verification may be split with an explicit evidence budget (no automatic 3-tier downgrade or same-vendor bypass).
-- For work spanning modules, use [figure-it-out](../figure-it-out/SKILL.md) to propose verifiable phases. Ask at most three product questions together, then work quietly until blocked or ready.
 
 Save the confirmed brief outside the repo. Give author, fixer and blind judge the same immutable brief at that path.
-Keep routine logs and append-only verification receipts outside the repo, never overwriting prior receipts and hidden from the judge.
+Keep routine logs, autonomous decision trails, and append-only verification receipts outside the repo, never overwriting prior receipts and hidden from the judge.
 
 ## Delegate one author
 

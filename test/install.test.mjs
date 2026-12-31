@@ -111,19 +111,26 @@ test('autopilot joins both shared manifests and is removed only with their last 
   const home = makeTempHome(t)
   const hosts = ['codex', 'antigravity', 'claude']
   const shared = join(home, '.agents', 'skills', 'pstack-autopilot', 'SKILL.md')
+  const sharedDecisions = join(home, '.agents', 'skills', 'pstack-autopilot', 'decisions.md')
   const claude = join(home, '.claude', 'skills', 'pstack-autopilot', 'SKILL.md')
+  const claudeDecisions = join(home, '.claude', 'skills', 'pstack-autopilot', 'decisions.md')
   assert.deepEqual(syncHosts({ home, hosts }).skipped, [])
   const statePath = join(home, '.config', 'pstack-orca', 'install-state.json')
   const state = JSON.parse(readFileSync(statePath, 'utf8'))
   for (const host of hosts) {
     const file = host === 'claude' ? claude : shared
+    const decisions = host === 'claude' ? claudeDecisions : sharedDecisions
     assert.ok(state.installed[host].files[file.replaceAll('\\', '/')])
+    assert.ok(state.installed[host].files[decisions.replaceAll('\\', '/')])
     assert.match(readFileSync(file, 'utf8'), /name: pstack-autopilot/)
+    assert.match(readFileSync(decisions, 'utf8'), /Decision & Channel Protocol/)
   }
   for (const host of hosts) {
     assert.equal(removeHosts({ home, hosts: [host] }).ok, true)
     assert.equal(existsSync(shared), host === 'codex')
+    assert.equal(existsSync(sharedDecisions), host === 'codex')
     assert.equal(existsSync(claude), host !== 'claude')
+    assert.equal(existsSync(claudeDecisions), host !== 'claude')
   }
 })
 
@@ -973,8 +980,9 @@ test('interrupted upgrade repairs stale ownership without rewriting the desired 
 test('a blocked ancestor allows other updates, settles, and recovers when cleared', (t) => {
   const { home, state, save, skill } = installedFixture(t)
   const blocked = skill('pstack-autopilot')
+  const blockedDecisions = join(dirname(blocked), 'decisions.md').replaceAll('\\', '/')
   const missing = skill('teach')
-  for (const path of [blocked, missing]) {
+  for (const path of [blocked, blockedDecisions, missing]) {
     delete state.installed.codex.files[path]
     rmSync(path)
   }
@@ -984,13 +992,19 @@ test('a blocked ancestor allows other updates, settles, and recovers when cleare
   writeFileSync(parent, 'mine')
   const result = autoResyncIfNeeded({ home })
   assert.equal(result.ok, true, result.message)
-  assert.deepEqual(result.skipped, [{ path: blocked, reason: 'existing_unmanaged_file' }])
+  assert.deepEqual(
+    result.skipped.sort((a, b) => a.path.localeCompare(b.path)),
+    [blocked, blockedDecisions]
+      .sort((a, b) => a.localeCompare(b))
+      .map((path) => ({ path, reason: 'existing_unmanaged_file' }))
+  )
   assert.equal(existsSync(missing), true)
   assert.equal(readFileSync(parent, 'utf8'), 'mine')
   assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
   rmSync(parent)
-  assert.equal(autoResyncIfNeeded({ home }).writtenFiles, 1)
+  assert.equal(autoResyncIfNeeded({ home }).writtenFiles, 2)
   assert.equal(existsSync(blocked), true)
+  assert.equal(existsSync(blockedDecisions), true)
   assert.equal(autoResyncIfNeeded({ home }).reason, 'up_to_date')
 })
 
@@ -1315,8 +1329,9 @@ test('pilot workflows survive shared removal and leave no managed files after fi
     return output
   }
   const paths = [
-    ...['deslop', 'control-ui', 'control-cli', 'poteto-mode', 'poteto-help'].map(name => name + '/SKILL.md'),
+    ...['deslop', 'control-ui', 'control-cli', 'poteto-mode', 'poteto-help', 'pstack-autopilot'].map(name => name + '/SKILL.md'),
     ...['authoring-a-skill', 'feature', 'bug-fix', 'opening-a-pr', 'shipping'].map(name => 'poteto-mode/playbooks/' + name + '.md'),
+    'pstack-autopilot/decisions.md',
     'poteto-mode/orca.md',
   ]
   assert.deepEqual(run('sync', 'codex,antigravity,claude').skipped, [])
@@ -1329,7 +1344,7 @@ test('pilot workflows survive shared removal and leave no managed files after fi
   for (const name of ['control-ui', 'control-cli']) {
     assert.match(readFileSync(join(home, '.agents/skills', name, 'agents/openai.yaml'), 'utf8'), /allow_implicit_invocation: false/)
   }
-  assert.equal(run('remove', 'codex').keptSharedFiles, 180)
+  assert.equal(run('remove', 'codex').keptSharedFiles, 181)
   for (const path of paths) assert.ok(existsSync(join(home, '.agents/skills', path)))
   assert.deepEqual(run('remove', 'antigravity,claude').keptModified, [])
   for (const root of ['.agents', '.claude']) assert.deepEqual(walkFiles(join(home, root, 'skills')), [])
